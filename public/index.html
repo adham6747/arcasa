@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arcasa</title>
+<meta name="description" content="Scan your home, place UAE furniture that fits, and leave with a plan and shopping list.">
+<meta name="theme-color" content="#0d6f79" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101617" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Arcasa">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+<!-- Sign in -->
+<section id="authView" class="authwrap" hidden>
+  <div class="authcard panel">
+    <img src="/icons/icon-192.png" alt="" width="56" height="56" class="authicon">
+    <h1 class="wordmark">Arcasa</h1>
+    <p class="lede">Scan your home, place furniture that fits, and leave with a plan and a shopping list.</p>
+    <div class="tabs2" role="group" aria-label="Account">
+      <button class="chip" id="tabIn" aria-pressed="true" type="button">Sign in</button>
+      <button class="chip" id="tabUp" aria-pressed="false" type="button">Create account</button>
+    </div>
+    <form id="authForm" class="stack" novalidate>
+      <label class="field" id="nameField" hidden>Your name<input id="aName" autocomplete="name" maxlength="60"></label>
+      <label class="field">Email<input id="aEmail" type="email" autocomplete="email" inputmode="email" required></label>
+      <label class="field">Password<input id="aPass" type="password" autocomplete="current-password" required></label>
+      <div class="err" id="aErr" role="alert"></div>
+      <button class="btn primary big" id="aSubmit" type="submit">Sign in</button>
+    </form>
+    <button class="btn ghost" id="guestBtn" type="button">Try it without an account</button>
+    <p class="fine" id="serverState"></p>
+  </div>
+</section>
+
+<!-- Homes -->
+<section id="homesView" class="page" hidden>
+  <header class="top">
+    <div class="brand"><h1>Arcasa</h1></div>
+    <div class="actions"><span id="who" class="who"></span><button class="btn" id="signOut" type="button">Sign out</button></div>
+  </header>
+  <div id="guestNote" class="banner" hidden>Homes are saved on this device only. <button class="linkbtn" id="guestSignup" type="button">Create an account</button> to keep them on all your devices and share plans.</div>
+  <div class="homeshead">
+    <h2>Your homes</h2>
+    <form id="newHomeForm" class="row">
+      <input id="newHomeName" class="input" placeholder="e.g. 2BR, Dubai Marina" maxlength="80" aria-label="New home name">
+      <button class="btn primary" type="submit">New home</button>
+      <button class="btn" type="button" id="sampleBtn">Add sample flat</button>
+    </form>
+  </div>
+  <div id="homesList" class="homes"></div>
+  <p class="fine" style="margin-top:20px">Sample catalog: retailers and prices are placeholders.</p>
+</section>
+
+<!-- Editor -->
+<section id="editorView" class="page" hidden>
+  <header class="top">
+    <button class="btn" id="backBtn" type="button" aria-label="Back to homes">← Homes</button>
+    <label class="home-name"><span class="eyebrow">Home</span><input id="homeName" aria-label="Home name" maxlength="80"></label>
+    <span class="pill" id="saveState" aria-live="polite">Saved</span>
+    <div class="actions">
+      <label class="toggle"><input type="checkbox" id="partnerOn"> Partner mode</label>
+      <button class="btn" id="sheetBtn" type="button">Layout sheet</button>
+      <button class="btn primary" id="scanBtn" type="button">Add a room</button>
+    </div>
+  </header>
+
+  <div class="app" id="app" data-mtab="plan">
+    <aside class="panel cat" aria-label="Furniture catalog">
+      <div class="cathead">
+        <div><h2 class="h3">Furniture</h2><div class="fine" id="catRoomNote"></div></div>
+        <div class="chips" id="styleChips"></div>
+        <div class="row">
+          <select id="catSel" class="input" aria-label="Category"></select>
+          <select id="budgetSel" class="input" aria-label="Maximum price">
+            <option value="0">Any price</option><option value="600">Up to AED 600</option><option value="1200">Up to AED 1,200</option><option value="2000">Up to AED 2,000</option><option value="3000">Up to AED 3,000</option>
+          </select>
+        </div>
+        <label class="toggle"><input type="checkbox" id="fitOnly"> Only show what fits this room</label>
+      </div>
+      <div class="catlist" id="catList"></div>
+    </aside>
+
+    <section class="panel planwrap" aria-label="Room plan">
+      <div class="roombar">
+        <div id="roomTabs" role="tablist" class="row"></div>
+        <div class="viewswitch" role="group" aria-label="View">
+          <button id="v2d" type="button" aria-pressed="true">Plan</button><button id="v3d" type="button" aria-pressed="false">3D</button>
+        </div>
+      </div>
+      <div class="stage">
+        <svg id="plan" tabindex="0" aria-label="Floor plan. Drag furniture to move it." xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="three" hidden><span class="note">Drag furniture to move it. Drag empty space to orbit, pinch or scroll to zoom.</span></div>
+        <div id="emptyRoom" class="emptyroom" hidden>
+          <h3>Add your first room</h3>
+          <p>Scan it with your camera, or type in the measurements.</p>
+          <div class="row" style="justify-content:center"><button class="btn primary" id="emptyScan" type="button">Scan with camera</button><button class="btn" id="emptyAdd" type="button">Measure by hand</button></div>
+        </div>
+      </div>
+      <div class="hint"><span>Drag to move</span><span><kbd>R</kbd> rotate</span><span><kbd>←↑→↓</kbd> nudge 5 cm, <kbd>Shift</kbd> 25 cm</span><span><kbd>Del</kbd> remove</span><span>Grid squares are 50 cm</span></div>
+    </section>
+
+    <div class="side">
+      <section class="panel pad" id="inspector" aria-live="polite"></section>
+      <section class="panel pad basket" id="basket"></section>
+    </div>
+  </div>
+
+  <nav class="mnav" aria-label="Sections">
+    <button type="button" data-mtab="plan" aria-pressed="true">Plan</button>
+    <button type="button" data-mtab="cat" aria-pressed="false">Furniture</button>
+    <button type="button" data-mtab="list" aria-pressed="false">List <span id="mCount" class="mono"></span></button>
+  </nav>
+</section>
+
+<!-- Public share view -->
+<section id="shareView" class="page" hidden>
+  <header class="top">
+    <div class="brand"><h1>Arcasa</h1><span class="tag">Shared plan · view only</span></div>
+    <div class="actions"><a class="btn primary" href="/">Plan your own home</a></div>
+  </header>
+  <div class="doc" id="shareDoc"></div>
+</section>
+
+<!-- Add room -->
+<dialog id="scanDlg">
+  <div class="dhead"><h2 class="h3">Add a room</h2><button class="btn small" id="scanClose" type="button">Close</button></div>
+  <div class="dbody">
+    <div class="tabs2"><button class="chip" id="modeLidar" aria-pressed="true" type="button">Scan with camera</button><button class="chip" id="modeManual" aria-pressed="false" type="button">Measure by hand</button></div>
+    <form id="manualPane" class="stack" novalidate hidden>
+      <p class="fine">Measure wall to wall at floor level. A laser measure or tape both work.</p>
+      <label class="field">Room name<input id="mName" value="Bedroom" maxlength="40" required></label>
+      <div class="grid2">
+        <label class="field">Width (cm)<input id="mW" type="number" inputmode="numeric" value="360" min="100" max="2000"></label>
+        <label class="field">Depth (cm)<input id="mD" type="number" inputmode="numeric" value="320" min="100" max="2000"></label>
+      </div>
+      <div class="grid2">
+        <label class="field">Door on wall<select id="mDoorWall"><option value="S">Bottom</option><option value="N">Top</option><option value="W">Left</option><option value="E">Right</option></select></label>
+        <label class="field">Door width (cm)<input id="mDoorW" type="number" inputmode="numeric" value="85" min="40" max="400"></label>
+      </div>
+      <label class="field">Door distance from the left or top corner (cm)<input id="mDoorOff" type="number" inputmode="numeric" value="30" min="0"></label>
+      <div class="grid2">
+        <label class="field">Window on wall<select id="mWinWall"><option value="">No window</option><option value="N">Top</option><option value="S">Bottom</option><option value="W">Left</option><option value="E">Right</option></select></label>
+        <label class="field">Window width (cm)<input id="mWinW" type="number" inputmode="numeric" value="150" min="40" max="400"></label>
+      </div>
+      <div class="err" id="mErr" role="alert"></div>
+      <button class="btn primary big" type="submit">Add room</button>
+    </form>
+    <div id="lidarPane" class="stack">
+      <p class="fine">Open your camera and turn around the room. Arcasa traces walls, doors, windows and furniture, then builds the room for you. This demo scans a virtual sandbox room over your camera.</p>
+      <button class="btn primary big" id="scanCam" type="button">Open camera scanner</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Layout sheet -->
+<section id="sheet" hidden aria-label="Layout sheet">
+  <div class="sheetbar">
+    <button class="btn" id="sheetClose" type="button">← Back to editor</button>
+    <span class="sp"></span>
+    <button class="btn primary" id="printBtn" type="button">Print or save PDF</button>
+    <button class="btn" id="copyList" type="button">Copy shopping list</button>
+    <button class="btn" id="copyJson" type="button">Copy plan data</button>
+  </div>
+  <div class="sharebox" id="shareBox"></div>
+  <div class="doc" id="sheetDoc"></div>
+</section>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+  // Safety net: if the app hasn't shown a screen after 6 seconds, offer a clean reload.
+  setTimeout(function () {
+    if (document.querySelector("#authView:not([hidden]), .page:not([hidden])")) return;
+    var box = document.createElement("div");
+    box.style.cssText = "max-width:420px;margin:40px auto;padding:20px;font:16px/1.5 system-ui,sans-serif";
+    box.innerHTML = "<p><strong>Arcasa didn't start.</strong> This usually happens right after an update.</p><button type='button' style='font:inherit;padding:10px 16px;border-radius:8px;border:0;background:#0d6f79;color:#fff'>Reload the app</button>";
+    box.querySelector("button").onclick = function () {
+      var jobs = [];
+      if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }));
+      if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }));
+      Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+    };
+    document.body.prepend(box);
+  }, 6000);
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

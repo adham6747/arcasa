@@ -1,0 +1,92 @@
+import { CAT } from "../public/js/catalog.js";
+
+export class HttpError extends Error {
+  constructor(status, message, extra) {
+    super(message);
+    this.status = status;
+    this.extra = extra;
+  }
+}
+
+const bad = (msg) => { throw new HttpError(400, msg); };
+const str = (v, max, label, fallback) => {
+  if (v === undefined || v === null) v = "";
+  if (typeof v !== "string") bad(`${label} must be text.`);
+  const s = v.trim();
+  if (s.length > max) bad(`${label} can be at most ${max} characters.`);
+  if (!s) {
+    if (fallback !== undefined) return fallback;
+    bad(`${label} is required.`);
+  }
+  return s;
+};
+const int = (v, min, max, label) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) bad(`${label} must be a number.`);
+  const r = Math.round(n);
+  if (r < min || r > max) bad(`${label} must be between ${min} and ${max}.`);
+  return r;
+};
+const WALLS = ["N", "S", "E", "W"];
+
+function opening(o, r, label) {
+  if (!o || typeof o !== "object") bad(`${label} is not valid.`);
+  if (!WALLS.includes(o.wall)) bad(`${label} needs a wall of N, S, E or W.`);
+  const len = o.wall === "N" || o.wall === "S" ? r.w : r.d;
+  const w = int(o.w, 40, 400, `${label} width`);
+  const off = int(o.off, 0, len, `${label} position`);
+  if (off + w > len) bad(`${label} does not fit on its wall (${len} cm long).`);
+  return { wall: o.wall, off, w };
+}
+
+export function validateHome(input) {
+  if (!input || typeof input !== "object") bad("Send the home as a JSON object.");
+  const rooms = input.rooms ?? [];
+  if (!Array.isArray(rooms)) bad("rooms must be a list.");
+  if (rooms.length > 20) bad("A home can have at most 20 rooms.");
+  const seen = new Set();
+  const clean = rooms.map((r, i) => {
+    const label = `Room ${i + 1}`;
+    if (!r || typeof r !== "object") bad(`${label} is not valid.`);
+    const room = {
+      id: str(r.id, 40, `${label} id`, "r" + i),
+      name: str(r.name, 40, `${label} name`),
+      w: int(r.w, 100, 2000, `${label} width`),
+      d: int(r.d, 100, 2000, `${label} depth`),
+    };
+    if (seen.has(room.id)) bad(`${label} has a duplicate id.`);
+    seen.add(room.id);
+    const doors = r.doors ?? [], windows = r.windows ?? [], items = r.items ?? [];
+    if (!Array.isArray(doors) || doors.length > 6) bad(`${label} can have up to 6 doors.`);
+    if (!Array.isArray(windows) || windows.length > 8) bad(`${label} can have up to 8 windows.`);
+    if (!Array.isArray(items) || items.length > 150) bad(`${label} can hold up to 150 pieces.`);
+    room.doors = doors.map((o, j) => opening(o, room, `${label} door ${j + 1}`));
+    room.windows = windows.map((o, j) => opening(o, room, `${label} window ${j + 1}`));
+    room.items = items.map((it, j) => {
+      const l = `${label} piece ${j + 1}`;
+      if (!it || typeof it !== "object") bad(`${l} is not valid.`);
+      if (!CAT[it.sku]) bad(`${l} uses an unknown catalog item.`);
+      const rot = Number(it.rot) % 180 === 90 ? 90 : 0;
+      return { u: str(it.u, 40, `${l} id`), sku: it.sku, x: int(it.x, -2000, 4000, `${l} x`), y: int(it.y, -2000, 4000, `${l} y`), rot };
+    });
+    return room;
+  });
+  const p = input.partner && typeof input.partner === "object" ? input.partner : {};
+  return {
+    name: str(input.name, 80, "Home name"),
+    partner: { on: p.on === true, name: str(p.name ?? "", 60, "Studio name", "") },
+    rooms: clean,
+  };
+}
+
+export function validateCredentials(body, signup) {
+  if (!body || typeof body !== "object") bad("Send email and password.");
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) bad("Enter a valid email address.");
+  const password = typeof body.password === "string" ? body.password : "";
+  if (signup && password.length < 8) bad("Use a password of at least 8 characters.");
+  if (password.length > 200) bad("That password is too long.");
+  if (!password) bad("Enter your password.");
+  const name = signup ? str(body.name ?? "", 60, "Name", "") : "";
+  return { email, password, name };
+}
