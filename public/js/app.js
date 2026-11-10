@@ -1,7 +1,7 @@
 import { CAT, STYLES, CATS, CATALOG } from "./catalog.js";
 import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid } from "./geometry.js";
 import { sampleHome } from "./sample.js";
-import { api, session, LS } from "./api.js";
+import { api, session, LS, publicOrigin } from "./api.js";
 import { openScanner } from "./scanner.js";
 
 const $ = (s) => document.querySelector(s);
@@ -187,6 +187,7 @@ async function openHomes(resume = false) {
   const s = session.get();
   $("#who").textContent = s ? s.user.email : "Guest";
   $("#signOut").textContent = s ? "Sign out" : "Sign in";
+  $("#deleteAccount").hidden = !s;
   $("#guestNote").hidden = !!s;
   $("#homesList").innerHTML = `<p class="empty">Loading homes…</p>`;
   let homes;
@@ -234,6 +235,17 @@ $("#newHomeForm").addEventListener("submit", (e) => {
 $("#sampleBtn").onclick = () => createAndOpen(sampleHome());
 $("#signOut").onclick = () => { session.set(null); LS.del("arcasa.guest"); LS.del("arcasa.lastHome"); showAuth(); };
 $("#guestSignup").onclick = () => showAuth("up");
+$("#deleteAccount").onclick = async () => {
+  if (!confirm("Delete your Arcasa account? All your saved homes and share links will be removed for good. This cannot be undone.")) return;
+  const password = prompt("Enter your password to confirm.");
+  if (!password) return;
+  try {
+    await api("/me", { method: "DELETE", body: { password } });
+    session.set(null); LS.del("arcasa.lastHome");
+    toast("Your account has been deleted.");
+    showAuth();
+  } catch (e) { toast(e.message); }
+};
 
 /* ---------- editor ---------- */
 async function openHome(id, preloaded) {
@@ -667,7 +679,7 @@ function renderShareBox() {
   const tokn = U.home.shareToken;
   if (!tokn) { box.innerHTML = `<button class="btn" id="shareOn" type="button">Create share link</button><span class="fine">Anyone with the link can view this plan. They can't edit it.</span>`; }
   else {
-    const url = location.origin + "/share/" + tokn;
+    const url = publicOrigin() + "/share/" + tokn;
     box.innerHTML = `<input class="input mono" id="shareUrl" readonly value="${esc(url)}" aria-label="Share link"><button class="btn" id="shareCopy" type="button">Copy link</button><button class="btn danger" id="shareOff" type="button">Stop sharing</button>`;
     $("#shareCopy").onclick = () => copy(url, "Link copied");
     $("#shareUrl").onfocus = (e) => e.target.select();

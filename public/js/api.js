@@ -11,6 +11,13 @@ export const session = {
   set: (s) => (s ? LS.set(SKEY, s) : LS.del(SKEY)),
 };
 
+// Inside the iOS/Android app the page is served from capacitor://localhost (or https://localhost),
+// so API calls and share links must point at the live website instead of the page's own origin.
+export const WEB_ORIGIN = "https://arcasa-app.netlify.app";
+export const isNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const API_BASE = (isNativeApp ? WEB_ORIGIN : "") + "/api";
+export const publicOrigin = () => (isNativeApp ? WEB_ORIGIN : location.origin);
+
 export async function api(path, { method = "GET", body } = {}) {
   const s = session.get();
   const headers = {};
@@ -18,7 +25,7 @@ export async function api(path, { method = "GET", body } = {}) {
   if (s && s.token) headers.authorization = "Bearer " + s.token;
   let res;
   try {
-    res = await fetch("/api" + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(API_BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     const err = new Error("You're offline. Your changes are kept on this device and will sync later.");
     err.offline = true;

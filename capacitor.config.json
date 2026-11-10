@@ -1,0 +1,9 @@
+{
+  "appId": "com.arcasa.app",
+  "appName": "Arcasa",
+  "webDir": "public",
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

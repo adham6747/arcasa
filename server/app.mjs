@@ -95,6 +95,23 @@ export function createApp({ store, getSecret }) {
 
     ["GET", /^\/me$/, async (req) => json({ user: publicUser(await requireUser(req)) })],
 
+    // Permanently deletes the account, its homes and their share links. Apple requires in-app account deletion.
+    ["DELETE", /^\/me$/, async (req) => {
+      const user = await requireUser(req);
+      const { password } = await readJSON(req);
+      if (typeof password !== "string" || !verifyPassword(password, user.salt, user.hash)) {
+        throw new HttpError(403, "That password is not right. Enter your current password to delete your account.");
+      }
+      const { blobs } = await store.list({ prefix: `homes/${user.id}/` });
+      for (const b of blobs) {
+        const home = await store.get(b.key, { type: "json" });
+        if (home && home.shareToken) await store.delete(`shares/${home.shareToken}`);
+        await store.delete(b.key);
+      }
+      await store.delete(`users/${emailKey(user.email)}`);
+      return json({ deleted: true });
+    }],
+
     ["GET", /^\/homes$/, async (req) => {
       const user = await requireUser(req);
       const { blobs } = await store.list({ prefix: `homes/${user.id}/` });
@@ -169,7 +186,7 @@ export function createApp({ store, getSecret }) {
     }],
   ];
 
-  return async function handle(req) {
+  async function route(req) {
     try {
       const url = new URL(req.url);
       const path = url.pathname.replace(/^\/(?:\.netlify\/functions\/api|api)/, "").replace(/\/+$/, "") || "/";
@@ -187,5 +204,19 @@ export function createApp({ store, getSecret }) {
       console.error(e);
       return json({ error: "Something went wrong on the server. Try again in a moment." }, 500);
     }
+  }
+
+  return async function handle(req) {
+    const origin = req.headers.get("origin");
+    const cors = APP_ORIGINS.has(origin)
+      ? { "access-control-allow-origin": origin, "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, PUT, DELETE", "access-control-max-age": "86400", vary: "origin" }
+      : null;
+    if (req.method === "OPTIONS") return new Response(null, { status: cors ? 204 : 403, headers: cors || {} });
+    const res = await route(req);
+    if (cors) for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+    return res;
   };
 }
+
+// Origins of the native app shells (Capacitor iOS and Android). The website itself is same-origin and needs no CORS.
+const APP_ORIGINS = new Set(["capacitor://localhost", "https://localhost"]);

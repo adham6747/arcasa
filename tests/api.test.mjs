@@ -116,6 +116,40 @@ test("users cannot see each other's homes", async () => {
   assert.equal((await a.call("GET", "/homes")).body.homes.length, 0);
 });
 
+test("account deletion removes the user, homes and share links", async () => {
+  const c = client();
+  const s = await c.call("POST", "/auth/signup", { email: "gone@x.io", password: "password1" });
+  c.setToken(s.body.token);
+  const h = (await c.call("POST", "/homes", sampleHome())).body.home;
+  const share = (await c.call("POST", `/homes/${h.id}/share`)).body.token;
+
+  assert.equal((await c.call("DELETE", "/me", { password: "wrong one" })).status, 403);
+  assert.equal((await c.call("DELETE", "/me", {})).status, 403);
+  assert.equal((await c.call("GET", "/me")).status, 200);
+
+  assert.equal((await c.call("DELETE", "/me", { password: "password1" })).status, 200);
+  assert.equal((await c.call("GET", "/me")).status, 401);
+  assert.equal((await c.call("GET", "/share/" + share, undefined, false)).status, 404);
+  assert.equal((await c.call("POST", "/auth/login", { email: "gone@x.io", password: "password1" }, false)).status, 401);
+  // The same email can sign up again afterwards.
+  assert.equal((await c.call("POST", "/auth/signup", { email: "gone@x.io", password: "password2" }, false)).status, 201);
+});
+
+test("CORS: the iOS app origin is allowed, other origins are not", async () => {
+  const app = createApp({ store: memoryStore(), getSecret: async () => "test-secret" });
+  const pre = await app(new Request("http://localhost/api/homes", { method: "OPTIONS", headers: { origin: "capacitor://localhost" } }));
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get("access-control-allow-origin"), "capacitor://localhost");
+  assert.match(pre.headers.get("access-control-allow-headers"), /authorization/);
+
+  const get = await app(new Request("http://localhost/api/health", { headers: { origin: "capacitor://localhost" } }));
+  assert.equal(get.headers.get("access-control-allow-origin"), "capacitor://localhost");
+
+  const evil = await app(new Request("http://localhost/api/health", { headers: { origin: "https://evil.example" } }));
+  assert.equal(evil.headers.get("access-control-allow-origin"), null);
+  assert.equal((await app(new Request("http://localhost/api/homes", { method: "OPTIONS", headers: { origin: "https://evil.example" } }))).status, 403);
+});
+
 test("fit check flags overlaps, walls and doors", async () => {
   const { call } = client();
   const room = { id: "r", name: "Box", w: 300, d: 300, doors: [{ wall: "S", off: 0, w: 90 }], windows: [],
