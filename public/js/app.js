@@ -2,10 +2,13 @@ import { CAT, STYLES, CATS, CATALOG } from "./catalog.js";
 import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid } from "./geometry.js";
 import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
+import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 
 const $ = (s) => document.querySelector(s);
-const AED = (n) => "AED " + Math.round(n).toLocaleString("en-US");
+applyStatic();
+document.querySelectorAll("[data-setlang]").forEach((b) => (b.onclick = () => setLang(isAr ? "en" : "ar")));
+if (isAr) $("#mName").value = t("defaultRoom");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /* ============ state ============ */
@@ -33,7 +36,7 @@ const repo = {
       LS.set("arcasa.cache.list", homes);
       return homes;
     } catch (e) {
-      if (e.offline) { toast("You're offline. Showing homes saved on this device."); return LS.get("arcasa.cache.list", []); }
+      if (e.offline) { toast(t("offlineHomes")); return LS.get("arcasa.cache.list", []); }
       throw e;
     }
   },
@@ -85,7 +88,7 @@ function setSaveState(state, text) {
 }
 function scheduleSave() {
   if (!U.home) return;
-  setSaveState("saving", "Saving…");
+  setSaveState("saving", t("saving"));
   clearTimeout(U.save.timer);
   U.save.timer = setTimeout(doSave, 700);
 }
@@ -98,22 +101,22 @@ async function doSave() {
     const saved = await repo.save(snapshot);
     if (U.home && U.home.id === saved.id) { U.home.version = saved.version; U.home.updatedAt = saved.updatedAt; }
     LS.del(pendingKey(snapshot.id));
-    setSaveState("", signedIn() ? "Saved" : "Saved on this device");
+    setSaveState("", signedIn() ? t("saved") : t("savedDevice"));
   } catch (e) {
     if (e.status === 409 && e.data && e.data.home) {
       U.home = e.data.home; cacheHome(U.home); LS.del(pendingKey(snapshot.id));
       toast(e.message); renderEditor();
-      setSaveState("", "Saved");
+      setSaveState("", t("saved"));
     } else if (e.status === 401) {
       LS.set(pendingKey(snapshot.id), snapshot);
-      setSaveState("error", "Sign in to save");
-      toast("Your session ended. Sign in again and your changes will sync.");
+      setSaveState("error", t("signInToSave"));
+      toast(t("sessionEndedSync"));
     } else if (e.offline) {
       LS.set(pendingKey(snapshot.id), snapshot);
-      setSaveState("offline", "Offline, saved on this device");
+      setSaveState("offline", t("offlineSaved"));
     } else {
       LS.set(pendingKey(snapshot.id), snapshot);
-      setSaveState("error", "Not saved");
+      setSaveState("error", t("notSaved"));
       toast(e.message);
     }
   } finally {
@@ -134,7 +137,8 @@ let tt;
 function toast(m) { const t = $("#toast"); t.hidden = true; void t.offsetWidth; t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), 3200); }
 const icon = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const loader = (text) => `<div class="loading"><div class="weave" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${esc(text)}</div>`;
-const FIT = { fits: ["fit", "Fits"], tight: ["fit tight", "Tight fit"], big: ["fit big", "Too big"] };
+const attention = (n) => (n === 1 ? t("needsAttention1") : t("needAttention", { pieces: count(n, "piece") }));
+const FIT = { fits: ["fit", t("fits")], tight: ["fit tight", t("tight")], big: ["fit big", t("big")] };
 
 /* A piece's top-down footprint, drawn to its real proportions in the plan's line language.
    Tiles share one scale (0.5 units per cm) so a sofa reads bigger than a chair; small swatches fit their box. */
@@ -166,7 +170,7 @@ function homeThumb(home) {
 function showBuilding(r) {
   const box = $("#buildOverlay"), svgEl = box.querySelector(".building-plan");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const t = Math.max(r.w, r.d) / 34, pad = t * 2;
+  const wt = Math.max(r.w, r.d) / 34, pad = wt * 2; // wall thickness in plan units
   const items = (r.items || []).filter((i) => CAT[i.sku]);
   const doors = (r.doors || []).map((dr) => {
     const o = dr.off, w = dr.w;
@@ -176,10 +180,10 @@ function showBuilding(r) {
     return `M${r.w} ${o}L${r.w - w} ${o}A${w} ${w} 0 0 0 ${r.w} ${o + w}`;
   });
   svgEl.setAttribute("viewBox", `${-pad} ${-pad} ${r.w + 2 * pad} ${r.d + 2 * pad}`);
-  svgEl.innerHTML = `<rect class="bp-floor" width="${r.w}" height="${r.d}" rx="${t}"/>
-    ${doors.map((d) => `<path class="bp-open" d="${d}" stroke-width="${t / 3}" stroke-dasharray="${t} ${t * .8}"/>`).join("")}
+  svgEl.innerHTML = `<rect class="bp-floor" width="${r.w}" height="${r.d}" rx="${wt}"/>
+    ${doors.map((d) => `<path class="bp-open" d="${d}" stroke-width="${wt / 3}" stroke-dasharray="${wt} ${wt * .8}"/>`).join("")}
     ${items.map((i, n) => { const a = rectOf({ ...i, rot: i.rot || 0 }), p = CAT[i.sku]; return `<rect class="bp-piece" style="animation-delay:${(1.05 + n * 0.14).toFixed(2)}s" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${Math.min(a.w, a.d) / 5}" fill="${p.color}" ${p.cat === "rug" ? 'fill-opacity=".5"' : ""}/>`; }).join("")}
-    <rect class="bp-wall" width="${r.w}" height="${r.d}" rx="${t}" stroke-width="${t}" style="--len:${2 * (r.w + r.d) + 20}"/>`;
+    <rect class="bp-wall" width="${r.w}" height="${r.d}" rx="${wt}" stroke-width="${wt}" style="--len:${2 * (r.w + r.d) + 20}"/>`;
   // The loom: each thread segment runs mid-cell to mid-cell across one warp line. Alternate segments pass
   // over it (drawn after the warp, hiding it) or under it (drawn before, so the warp shows), offset per thread.
   const cols = 15, cw = 300 / cols, rows = [["t1", 3], ["t2", 12], ["t3", 21]];
@@ -188,7 +192,7 @@ function showBuilding(r) {
   rows.forEach(([cls, y], i) => { for (let c = 1; c < cols; c++) ((c + i) % 2 ? (over += seg(cls, c, y, i)) : (under += seg(cls, c, y, i))); });
   for (let c = 1; c < cols; c++) warp += `<line class="warp" x1="${c * cw}" x2="${c * cw}" y1="0" y2="30"/>`;
   box.querySelector(".loom").innerHTML = under + warp + over;
-  $("#buildText").innerHTML =`Setting up your ${esc(r.name.toLowerCase())}<small>${r.w} × ${r.d} cm${items.length ? ` · placing ${items.length} piece${items.length > 1 ? "s" : ""}` : ""}</small>`;
+  $("#buildText").innerHTML = `${esc(t("settingUpRoom", { room: isAr ? r.name : r.name.toLowerCase() }))}<small>${r.w} × ${cm(r.d)}${items.length ? ` · ${esc(t("placing", { pieces: count(items.length, "piece") }))}` : ""}</small>`;
   box.classList.remove("leaving"); box.hidden = false;
   // Hold until the band is fully woven and has rested a moment, longer when furniture is settling in.
   const hold = reduce ? 700 : Math.max(2800, 1500 + items.length * 140 + 700);
@@ -207,9 +211,9 @@ function setAuthMode(m) {
   $("#tabIn").setAttribute("aria-pressed", m === "in");
   $("#tabUp").setAttribute("aria-pressed", m === "up");
   $("#nameField").hidden = m !== "up";
-  $("#aSubmit").textContent = m === "up" ? "Create account" : "Sign in";
+  $("#aSubmit").textContent = m === "up" ? t("createAccount") : t("signIn");
   $("#aPass").autocomplete = m === "up" ? "new-password" : "current-password";
-  $("#aPass").placeholder = m === "up" ? "At least 8 characters" : "";
+  $("#aPass").placeholder = m === "up" ? t("passPh") : "";
   $("#aErr").textContent = "";
 }
 $("#tabIn").onclick = () => setAuthMode("in");
@@ -217,8 +221,7 @@ $("#tabUp").onclick = () => setAuthMode("up");
 function showAuth(mode = "in") {
   show("authView"); setAuthMode(mode);
   api("/health").then(() => ($("#serverState").textContent = ""), (e) => {
-    $("#serverState").textContent = e.offline ? "You're offline. You can still try Arcasa without an account."
-      : "The Arcasa server isn't reachable from this address. Accounts need the site deployed on Netlify with its functions.";
+    $("#serverState").textContent = e.offline ? t("offlineTry") : t("serverDown");
   });
 }
 $("#authForm").addEventListener("submit", async (e) => {
@@ -245,19 +248,19 @@ async function importGuestHomes() {
     try { await api("/homes", { method: "POST", body: h }); n++; } catch { /* keep it locally */ }
   }
   if (n === g.length) LS.del(GUEST);
-  if (n) toast(`Moved ${n} home${n > 1 ? "s" : ""} from this device to your account.`);
+  if (n) toast(t("movedHomes", { homes: count(n, "home") }));
 }
 
 /* ---------- homes ---------- */
 async function openHomes(resume = false) {
   show("homesView");
   const s = session.get();
-  $("#who").textContent = s ? `Signed in as ${s.user.email}` : "You're using Arcasa as a guest. Homes are saved on this phone only.";
-  $("#signOut").textContent = s ? "Sign out" : "Sign in or create an account";
+  $("#who").textContent = s ? t("signedInAs", { email: s.user.email }) : t("guestWho");
+  $("#signOut").textContent = s ? t("signOut") : t("signInOrCreate");
   $("#deleteAccount").hidden = !s;
   $("#dangerZone").hidden = !s;
   $("#guestNote").hidden = !!s;
-  $("#homesList").innerHTML = loader("Loading your homes");
+  $("#homesList").innerHTML = loader(t("loadingHomes"));
   let homes;
   try { homes = await repo.list(); }
   catch (e) { if (e.status === 401) return showAuth(); $("#homesList").innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
@@ -266,25 +269,25 @@ async function openHomes(resume = false) {
   renderHomes(homes);
 }
 function renderHomes(homes) {
-  const when = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+  const when = (d) => (d ? fmtDate(d) : "");
   const full = (id) => (signedIn() ? cachedHome(id) : guestHomes()[id]);
   $("#homesList").innerHTML = homes.length ? homes.map((h) => {
     const armed = U.confirm === "del:" + h.id;
     return `<article class="hcard">
-      <button class="thumb" type="button" data-open="${h.id}" aria-label="Open ${esc(h.name)}">${homeThumb(full(h.id))}</button>
+      <button class="thumb" type="button" data-open="${h.id}" aria-label="${esc(t("openX", { name: h.name }))}">${homeThumb(full(h.id))}</button>
       <div class="body">
-        <h2>${esc(h.name)}</h2>${h.nameAr ? `<p class="ar" lang="ar">${esc(h.nameAr)}</p>` : ""}
-        <p class="meta">${h.rooms} room${h.rooms === 1 ? "" : "s"} · ${h.area_m2} m² · ${h.items} piece${h.items === 1 ? "" : "s"} · edited ${esc(when(h.updatedAt))}${h.shared ? " · shared" : ""}</p>
+        <h2 dir="auto">${esc(h.name)}</h2>${h.nameAr ? `<p class="ar" lang="ar">${esc(h.nameAr)}</p>` : ""}
+        <p class="meta">${count(h.rooms, "room")} · ${h.area_m2} ${m2} · ${count(h.items, "piece")} · ${esc(t("edited", { date: when(h.updatedAt) }))}${h.shared ? " · " + t("shared") : ""}</p>
         <div class="foot">
-          ${h.issues ? `<span class="fit tight">${h.issues} piece${h.issues > 1 ? "s" : ""} need attention</span>` : h.items ? `<span class="fit">Everything fits</span>` : `<span class="fine">No furniture yet</span>`}
+          ${h.issues ? `<span class="fit tight">${esc(attention(h.issues))}</span>` : h.items ? `<span class="fit">${t("everythingFits")}</span>` : `<span class="fine">${t("noFurnitureYet")}</span>`}
           <span class="price">${AED(h.total_aed)}</span>
         </div>
-        <div class="row"><button class="btn small danger${armed ? " armed" : ""}" data-del="${h.id}" type="button">${armed ? "Tap again to delete" : "Delete"}</button>
-        <button class="btn small primary" data-open="${h.id}" type="button">Open</button></div>
+        <div class="row"><button class="btn small danger${armed ? " armed" : ""}" data-del="${h.id}" type="button">${armed ? t("tapAgainDelete") : t("del")}</button>
+        <button class="btn small primary" data-open="${h.id}" type="button">${t("open")}</button></div>
       </div>
     </article>`;
   }).join("")
-    : `<div class="emptyhomes"><h2>No homes yet</h2><p>Name your home below to start, or explore the furnished sample flat to see how Arcasa works.</p></div>`;
+    : `<div class="emptyhomes"><h2>${t("noHomesTitle")}</h2><p>${t("noHomesP")}</p></div>`;
   U.lastList = homes;
 }
 $("#homesList").addEventListener("click", async (e) => {
@@ -294,7 +297,7 @@ $("#homesList").addEventListener("click", async (e) => {
     const id = d.dataset.del;
     if (U.confirm !== "del:" + id) { U.confirm = "del:" + id; renderHomes(U.lastList); setTimeout(() => { if (U.confirm === "del:" + id) { U.confirm = null; renderHomes(U.lastList); } }, 4000); return; }
     U.confirm = null;
-    try { await repo.remove(id); toast("Home deleted"); if (LS.get("arcasa.lastHome") === id) LS.del("arcasa.lastHome"); openHomes(); }
+    try { await repo.remove(id); toast(t("homeDeleted")); if (LS.get("arcasa.lastHome") === id) LS.del("arcasa.lastHome"); openHomes(); }
     catch (err) { toast(err.message); }
   }
 });
@@ -305,24 +308,24 @@ async function createAndOpen(h) {
 $("#newHomeForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("#newHomeName").value.trim();
-  if (!name) { $("#newHomeName").focus(); toast("Give the home a name first, for example “2BR, Dubai Marina”."); return; }
+  if (!name) { $("#newHomeName").focus(); toast(t("nameFirst")); return; }
   $("#newHomeName").value = "";
   createAndOpen({ name, partner: { on: false, name: "" }, rooms: [] });
 });
-$("#sampleBtn").onclick = () => createAndOpen(sampleHome());
+$("#sampleBtn").onclick = () => createAndOpen(sampleHome(lang));
 $("#acctBtn").onclick = () => $("#acctDlg").showModal();
 $("#acctClose").onclick = () => $("#acctDlg").close();
 $("#signOut").onclick = () => { $("#acctDlg").close(); session.set(null); LS.del("arcasa.guest"); LS.del("arcasa.lastHome"); showAuth(); };
 $("#guestSignup").onclick = () => showAuth("up");
 $("#deleteAccount").onclick = async () => {
-  if (!confirm("Delete your Arcasa account? All your saved homes and share links will be removed for good. This cannot be undone.")) return;
-  const password = prompt("Enter your password to confirm.");
+  if (!confirm(t("confirmDeleteAcct"))) return;
+  const password = prompt(t("enterPassConfirm"));
   if (!password) return;
   try {
     await api("/me", { method: "DELETE", body: { password } });
     session.set(null); LS.del("arcasa.lastHome");
     $("#acctDlg").close();
-    toast("Your account has been deleted.");
+    toast(t("acctDeleted"));
     showAuth();
   } catch (e) { toast(e.message); }
 };
@@ -333,15 +336,16 @@ async function openHome(id, preloaded) {
   if (!home) {
     try { home = await repo.get(id); } catch (e) { if (e.status === 401) return showAuth(); toast(e.message); return openHomes(); }
   }
-  if (!home) { toast("That home isn't available on this device."); LS.del("arcasa.lastHome"); return openHomes(); }
+  if (!home) { toast(t("homeUnavailable")); LS.del("arcasa.lastHome"); return openHomes(); }
   U.home = home; U.active = home.rooms[0] ? home.rooms[0].id : null; U.sel = null;
   LS.set("arcasa.lastHome", home.id);
   show("editorView");
   $("#homeName").value = home.name;
   $("#homeNameAr").value = home.nameAr || "";
+  syncNameAr();
   requestAnimationFrame(fitName);
   $("#partnerOn").checked = !!(home.partner && home.partner.on);
-  setSaveState("", signedIn() ? "Saved" : "Saved on this device");
+  setSaveState("", signedIn() ? t("saved") : t("savedDevice"));
   if (LS.get(pendingKey(home.id), null)) doSave();
   setMTab("rooms");
   renderFilters();
@@ -349,15 +353,17 @@ async function openHome(id, preloaded) {
 }
 $("#backBtn").onclick = () => { clearTimeout(U.save.timer); if (U.home) doSave(); U.home = null; LS.del("arcasa.lastHome"); openHomes(); };
 /* The home name is a textarea so long names wrap; keep it one logical line and sized to its text. */
-const fitName = () => { for (const t of [$("#homeName"), $("#homeNameAr")]) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; } };
+const fitName = () => { for (const ta of [$("#homeName"), $("#homeNameAr")]) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; } };
+/* The Arabic-name line is for homes named in another script; hide it when the name is already Arabic and no Arabic name is set. */
+const syncNameAr = () => { $(".home-name-ar").hidden = /[\u0600-\u06FF]/.test(U.home.name) && !U.home.nameAr; };
 $("#homeNameAr").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
 $("#homeNameAr").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\s*\n\s*/g, " "); fitName(); U.home.nameAr = e.target.value.slice(0, 80).trim(); scheduleSave(); });
 $("#homeName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
-$("#homeName").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\s*\n\s*/g, " "); fitName(); U.home.name = e.target.value.slice(0, 80) || "Untitled home"; scheduleSave(); });
+$("#homeName").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\s*\n\s*/g, " "); fitName(); U.home.name = e.target.value.slice(0, 80) || t("untitled"); syncNameAr(); scheduleSave(); });
 $("#partnerOn").addEventListener("change", (e) => {
   U.home.partner = { ...(U.home.partner || {}), on: e.target.checked };
   scheduleSave();
-  toast(e.target.checked ? "Partner mode on. Your studio name appears on the layout sheet." : "Partner mode off");
+  toast(e.target.checked ? t("partnerOn") : t("partnerOff"));
 });
 
 function renderEditor() {
@@ -376,15 +382,15 @@ function renderEditor() {
 function renderRoomsPane() {
   const h = U.home, { total, n } = basketData(h);
   const area = h.rooms.reduce((s, r) => s + r.w * r.d, 0) / 10000;
-  $("#homeStats").innerHTML = `<span><b>${area.toFixed(1)}</b> m²</span><span><b>${n}</b> piece${n === 1 ? "" : "s"}</span><span><b>${AED(total)}</b></span>`;
+  $("#homeStats").innerHTML = `<span><b>${area.toFixed(1)}</b> ${m2}</span><span>${count(n, "piece")}</span><span><b>${AED(total)}</b></span>`;
   $("#roomList").innerHTML = h.rooms.length ? h.rooms.map((r) => {
     const cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
     const bad = r.items.filter((i) => issues(r, i).some((x) => x.lvl === "bad")).length, warn = r.items.filter((i) => issues(r, i).length).length;
-    const status = bad ? `<span class="fit big">${bad} need${bad > 1 ? "" : "s"} attention</span>` : warn ? `<span class="fit tight">${warn} tight</span>` : r.items.length ? `<span class="fit">Everything fits</span>` : `<span class="fine">Empty room</span>`;
+    const status = bad ? `<span class="fit big">${esc(attention(bad))}</span>` : warn ? `<span class="fit tight">${t("tightN", { n: warn })}</span>` : r.items.length ? `<span class="fit">${t("everythingFits")}</span>` : `<span class="fine">${t("emptyRoom")}</span>`;
     return `<button class="room" type="button" data-goroom="${r.id}">${thumbSvg(r)}
-      <span class="info"><b>${esc(r.name)}</b><small class="num">${r.w} × ${r.d} cm · ${r.items.length} piece${r.items.length === 1 ? "" : "s"}</small>${status}</span>
+      <span class="info"><b dir="auto">${esc(r.name)}</b><small class="num">${r.w} × ${cm(r.d)} · ${count(r.items.length, "piece")}</small>${status}</span>
       <span class="price">${AED(cost)}</span></button>`;
-  }).join("") : `<div class="emptyhomes"><h2>Add your first room</h2><p>Scan it with your camera, or type in the measurements from a tape measure.</p></div>`;
+  }).join("") : `<div class="emptyhomes"><h2>${t("addFirstRoom")}</h2><p>${t("addFirstRoomP")}</p></div>`;
 }
 $("#roomList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-goroom]"); if (!b) return;
@@ -404,11 +410,12 @@ function planMarkup(r, opts = {}) {
     const p = CAT[it.sku], a = rectOf(it), iss = issues(r, it), bad = iss.some((i) => i.lvl === "bad"), warn = iss.length && !bad, on = opts.edit && U.sel === it.u;
     const stroke = bad ? "var(--big-ink)" : warn ? "var(--tight-ink)" : on ? "var(--oxblood)" : "var(--wall)";
     s += `<g data-uid="${it.u}" style="cursor:${opts.edit ? "grab" : "default"}"><rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${Math.min(14, Math.min(a.w, a.d) / 5)}" fill="${p.color}" fill-opacity="${p.cat === "rug" ? 0.5 : 0.92}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : 0.35}" stroke-width="${on ? 5 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""}/>`;
-    let lab = p.name.split(",")[0];
+    let lab = pName(p).split(/[,،]/)[0];
     // Grow the label up to the 11 px floor when the piece has room for it; the box size is the only cap.
     const fitF = (l) => Math.min(Math.max(fs * 0.85, minU), a.w / (l.length * 0.6), a.d / 1.6);
     let lf = fitF(lab);
-    if (lf < minU) { const short = lab.split(" ")[0]; if (fitF(short) > lf) { lab = short; lf = fitF(short); } }
+    // Too small at full length: try the first two words ("طاولة قهوة", "Low TV"), then the first word alone.
+    if (lf < minU) for (const k of [2, 1]) { const short = lab.split(" ").slice(0, k).join(" "); if (short !== lab && fitF(short) > lf) { lab = short; lf = fitF(short); } if (lf >= minU) break; }
     const fill = p.cat === "rug" ? "var(--ink)" : lum(p.color) < 0.55 ? "#F6ECDD" : "#241C17";
     if (lf >= Math.max(fs * 0.34, minU)) s += `<text x="${a.x + a.w / 2}" y="${a.y + a.d / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${lf}" fill="${fill}">${esc(lab)}</text>`;
     s += `</g>`;
@@ -435,8 +442,8 @@ function planMarkup(r, opts = {}) {
   }
   const dy = -pad * 0.55, dx = -pad * 0.55;
   s += `<g stroke="var(--muted)" stroke-width="1.5"><line x1="0" x2="${r.w}" y1="${dy}" y2="${dy}"/><line x1="0" x2="0" y1="${dy - 8}" y2="${dy + 8}"/><line x1="${r.w}" x2="${r.w}" y1="${dy - 8}" y2="${dy + 8}"/><line y1="0" y2="${r.d}" x1="${dx}" x2="${dx}"/><line y1="0" y2="0" x1="${dx - 8}" x2="${dx + 8}"/><line y1="${r.d}" y2="${r.d}" x1="${dx - 8}" x2="${dx + 8}"/></g>`;
-  s += `<text x="${r.w / 2}" y="${dy - fs * 0.6}" text-anchor="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink)">${r.w} cm</text>`;
-  s += `<text transform="translate(${dx - fs * 0.6} ${r.d / 2}) rotate(-90)" text-anchor="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink)">${r.d} cm</text>`;
+  s += `<text x="${r.w / 2}" y="${dy - fs * 0.6}" text-anchor="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink)">${cm(r.w)}</text>`;
+  s += `<text transform="translate(${dx - fs * 0.6} ${r.d / 2}) rotate(-90)" text-anchor="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink)">${cm(r.d)}</text>`;
   if (opts.edit && U.sel) {
     const it = r.items.find((i) => i.u === U.sel);
     if (it) { const a = rectOf(it); s += `<text x="${a.x + a.w / 2}" y="${a.y - fs * 0.35}" text-anchor="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${Math.max(fs * 0.7, minU)}" fill="var(--oxblood)" paint-order="stroke" stroke="var(--floor)" stroke-width="${Math.max(fs * 0.7, minU) * 0.3}">${a.w}×${a.d} · ${Math.round(a.x)},${Math.round(a.y)}</text>`; }
@@ -490,7 +497,7 @@ svg.addEventListener("keydown", (e) => {
   e.preventDefault(); commit();
 });
 function rotate(it) { const a = rectOf(it); it.rot = (it.rot + 90) % 180; const b = rectOf(it); it.x = Math.round((it.x + (a.w - b.w) / 2) / 5) * 5; it.y = Math.round((it.y + (a.d - b.d) / 2) / 5) * 5; }
-function removeItem(u) { const r = room(); r.items = r.items.filter((i) => i.u !== u); if (U.sel === u) U.sel = null; commit(); toast("Removed from plan"); }
+function removeItem(u) { const r = room(); r.items = r.items.filter((i) => i.u !== u); if (U.sel === u) U.sel = null; commit(); toast(t("removedFromPlan")); }
 
 /* ---------- room tabs ---------- */
 function renderTabs() {
@@ -501,23 +508,24 @@ $("#roomTabs").addEventListener("click", (e) => { const b = e.target.closest("[d
 /* ---------- catalog ---------- */
 function renderFilters() {
   const f = U.filters;
-  $("#styleChips").innerHTML = [["all", "All styles"], ...Object.entries(STYLES)].map(([k, v]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${f.style === k}">${v}</button>`).join("");
-  $("#catSel").innerHTML = [["all", "All categories"], ...Object.entries(CATS)].map(([k, v]) => `<option value="${k}" ${f.cat === k ? "selected" : ""}>${v}</option>`).join("");
+  $("#styleChips").innerHTML = [["all", t("allStyles")], ...Object.entries(STYLES).map(([k, v]) => [k, styleName(k, v)])].map(([k, v]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${f.style === k}">${v}</button>`).join("");
+  $("#catSel").innerHTML = [["all", t("allCategories")], ...Object.entries(CATS).map(([k, v]) => [k, catName(k, v)])].map(([k, v]) => `<option value="${k}" ${f.cat === k ? "selected" : ""}>${v}</option>`).join("");
+  $("#budgetSel").innerHTML = [0, 600, 1200, 2000, 3000].map((v) => `<option value="${v}">${v ? t("upTo", { amount: AED(v) }) : t("anyPrice")}</option>`).join("");
   $("#budgetSel").value = String(f.budget);
   $("#fitOnly").checked = f.fitOnly;
 }
 const saveFilters = () => LS.set("arcasa.filters", U.filters);
 function renderCatalog() {
   const r = room(), f = U.filters;
-  $("#catRoomNote").textContent = r ? `Checking fit in ${r.name}, ${r.w} × ${r.d} cm. Sample retailers and prices.` : "Add a room first, then Arcasa checks every piece against it.";
+  $("#catRoomNote").textContent = r ? t("checkingFit", { room: r.name, size: `${r.w} × ${cm(r.d)}` }) : t("addRoomFirst");
   const list = CATALOG.filter((p) => (f.style === "all" || p.style === f.style) && (f.cat === "all" || p.cat === f.cat) && (!f.budget || p.price <= f.budget))
     .map((p) => ({ p, fit: r ? catFit(r, p) : null })).filter((x) => !f.fitOnly || !r || x.fit === "fits");
   $("#catList").innerHTML = list.length ? list.map(({ p, fit }) => `<article class="prod">
     <div class="tile">${footprint(p, { tile: true })}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}</div>
-    <div class="body"><h3 class="nm">${esc(p.name)}</h3><p class="meta num">${p.w} × ${p.d} × ${p.h} cm</p><p class="meta">${esc(p.retailer)} · ${STYLES[p.style]}</p>
-    <div class="foot"><span class="price">${AED(p.price)}</span><button class="add" type="button" data-add="${p.id}" ${!r || fit === "big" ? "disabled" : ""} aria-label="Place ${esc(p.name)} in ${r ? esc(r.name) : "a room"}">${icon("plus")}</button></div></div>
+    <div class="body"><h3 class="nm">${esc(pName(p))}</h3><p class="meta num">${p.w} × ${p.d} × ${cm(p.h)}</p><p class="meta">${esc(retailer(p.retailer))} · ${styleName(p.style, STYLES[p.style])}</p>
+    <div class="foot"><span class="price">${AED(p.price)}</span><button class="add" type="button" data-add="${p.id}" ${!r || fit === "big" ? "disabled" : ""} aria-label="${esc(t("placeIn", { name: pName(p), room: r ? r.name : t("aRoom") }))}">${icon("plus")}</button></div></div>
   </article>`).join("")
-    : `<p class="empty">Nothing matches these filters${r ? " in the " + esc(r.name.toLowerCase()) : ""}. Try another style, or turn off “Fits only”.</p>`;
+    : `<p class="empty">${t("noMatch")}</p>`;
 }
 $("#styleChips").addEventListener("click", (e) => { const b = e.target.closest("[data-style]"); if (!b) return; U.filters.style = b.dataset.style; saveFilters(); renderFilters(); renderCatalog(); });
 $("#catSel").addEventListener("change", (e) => { U.filters.cat = e.target.value; saveFilters(); renderCatalog(); });
@@ -531,7 +539,7 @@ $("#catList").addEventListener("click", (e) => {
   r.items.push(it); U.sel = it.u;
   if (window.matchMedia("(max-width:999px)").matches) setMTab("plan");
   commit();
-  toast(issues(r, it).length ? "Placed. Drag it to a clear spot to fix the warning." : "Placed " + p.name);
+  toast(issues(r, it).length ? t("placedWarn") : t("placed", { name: pName(p) }));
 });
 
 /* ---------- inspector ---------- */
@@ -541,34 +549,34 @@ function renderInspector() {
   const it = U.sel && r.items.find((i) => i.u === U.sel);
   if (it && CAT[it.sku]) {
     const p = CAT[it.sku], a = rectOf(it), iss = issues(r, it), alts = similar(p);
-    const st = iss.length ? iss.map((i) => `<p class="issue"><span class="${i.lvl === "bad" ? "fit big" : "fit tight"}">${i.lvl === "bad" ? "Doesn't fit" : "Tight"}</span>${esc(i.msg)}</p>`).join("")
-      : `<p class="issue"><span class="fit">Fits</span>Clear of the walls and the door swing</p>`;
+    const st = iss.length ? iss.map((i) => `<p class="issue"><span class="${i.lvl === "bad" ? "fit big" : "fit tight"}">${i.lvl === "bad" ? t("doesntFit") : t("tightShort")}</span>${esc(issueText(i, CAT))}</p>`).join("")
+      : `<p class="issue"><span class="fit">${t("fits")}</span>${t("fitsClear")}</p>`;
     el.classList.remove("collapsed");
     el.innerHTML = `<div class="ins-head">${fpSwatch(p)}
-        <div class="t"><h2>${esc(p.name)}</h2><p class="meta num">${esc(p.retailer)} · ${p.w} × ${p.d} × ${p.h} cm · at ${Math.round(a.x)}, ${Math.round(a.y)}${it.rot ? " · turned" : ""}</p></div>
+        <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${esc(retailer(p.retailer))} · ${p.w} × ${p.d} × ${cm(p.h)} · ${t("atXY", { x: Math.round(a.x), y: Math.round(a.y) })}${it.rot ? " · " + t("turned") : ""}</p></div>
         <span class="price">${AED(p.price)}</span></div>
       ${st}
-      <div class="ins-acts"><button class="btn quiet" id="rotBtn" type="button">${icon("rotate")}Rotate</button><button class="btn quiet" id="deselBtn" type="button">${icon("check")}Done</button><button class="btn danger" id="delBtn" type="button">${icon("trash")}Remove</button></div>
-      <div class="alts"><h3>Similar for less</h3>
-      ${alts.length ? alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t">${esc(q.name)}<small class="num">${q.w} × ${q.d} cm · ${esc(q.retailer)}</small></span><span class="save">Save ${AED(p.price - q.price)}</span><button class="btn small primary" type="button" data-swap="${q.id}">Swap</button></div>`).join("")
-        : `<p class="fine">No cheaper match within 25 cm of this size in the catalog.</p>`}</div>`;
+      <div class="ins-acts"><button class="btn quiet" id="rotBtn" type="button">${icon("rotate")}${t("rotate")}</button><button class="btn quiet" id="deselBtn" type="button">${icon("check")}${t("done")}</button><button class="btn danger" id="delBtn" type="button">${icon("trash")}${t("remove")}</button></div>
+      <div class="alts"><h3>${t("similarLess")}</h3>
+      ${alts.length ? alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t">${esc(pName(q))}<small class="num">${q.w} × ${cm(q.d)} · ${esc(retailer(q.retailer))}</small></span><span class="save">${t("saveAmount", { amount: AED(p.price - q.price) })}</span><button class="btn small primary" type="button" data-swap="${q.id}">${t("swap")}</button></div>`).join("")
+        : `<p class="fine">${t("noCheaper")}</p>`}</div>`;
     $("#rotBtn").onclick = () => { rotate(it); commit(); };
     $("#delBtn").onclick = () => removeItem(it.u);
     $("#deselBtn").onclick = () => { U.sel = null; renderEditor(); };
-    el.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(`Swapped to ${q.name}, saving ${AED(p.price - q.price)}`); it.sku = q.id; commit(); }));
+    el.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(t("swapped", { name: pName(q), amount: AED(p.price - q.price) })); it.sku = q.id; commit(); }));
     return;
   }
   const n = r.items.length, bad = r.items.filter((i) => issues(r, i).length).length, cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
   const armed = U.confirm === "room:" + r.id;
   el.classList.add("collapsed");
   el.innerHTML = `<div class="ins-head"><div class="t"><h2>${esc(r.name)}</h2>
-      <p class="roomsum num"><span><b>${((r.w * r.d) / 10000).toFixed(1)}</b> m²</span><span><b>${n}</b> piece${n === 1 ? "" : "s"}</span><span>${r.doors.length} door${r.doors.length === 1 ? "" : "s"} · ${r.windows.length} window${r.windows.length === 1 ? "" : "s"}</span></p></div>
+      <p class="roomsum num"><span><b>${((r.w * r.d) / 10000).toFixed(1)}</b> ${m2}</span><span>${count(n, "piece")}</span><span>${count(r.doors.length, "door")} · ${count(r.windows.length, "window")}</span></p></div>
       <span class="price">${AED(cost)}</span></div>
-    <p class="issue">${bad ? `<span class="fit tight">${bad} need${bad > 1 ? "" : "s"} attention</span>Tap ${bad > 1 ? "them" : "it"} on the plan to fix.` : n ? `<span class="fit">Everything fits</span>Tap a piece to move it, turn it, or find a cheaper match.` : `Empty room. Add pieces from the Furniture tab.`}</p>
-    <button class="btn small danger${armed ? " armed" : ""}" id="rmRoom" type="button" style="align-self:flex-start">${armed ? "Tap again to remove this room" : "Remove room"}</button>`;
+    <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>
+    <button class="btn small danger${armed ? " armed" : ""}" id="rmRoom" type="button" style="align-self:flex-start">${armed ? t("tapAgainRoom") : t("removeRoom")}</button>`;
   $("#rmRoom").onclick = () => {
     if (!armed) { U.confirm = "room:" + r.id; renderInspector(); setTimeout(() => { if (U.confirm === "room:" + r.id) { U.confirm = null; renderInspector(); } }, 4000); return; }
-    U.confirm = null; U.home.rooms = U.home.rooms.filter((x) => x.id !== r.id); U.active = null; commit(); toast("Room removed");
+    U.confirm = null; U.home.rooms = U.home.rooms.filter((x) => x.id !== r.id); U.active = null; commit(); toast(t("roomRemoved"));
   };
 }
 
@@ -582,20 +590,20 @@ function renderBasket() {
   const { by, total, n } = basketData(U.home);
   $("#mCount").textContent = n ? String(n) : "";
   const shops = Object.keys(by).length;
-  $("#basket").innerHTML = `<div class="total"><span>Whole home · ${n} piece${n === 1 ? "" : "s"}${shops ? ` · ${shops} retailer${shops > 1 ? "s" : ""}` : ""}</span><strong>${AED(total)}</strong></div>
-    ${n ? Object.entries(by).map(([ret, arr]) => `<section class="retailer"><div class="rh"><h3>${esc(ret)}</h3><span class="price">${AED(arr.reduce((s, x) => s + x.p.price, 0))}</span></div>
-      <ul>${arr.map((x) => `<li>${fpSwatch(x.p)}<span class="t">${esc(x.p.name)}<small>${esc(x.room)}</small></span><span class="price">${x.p.price.toLocaleString("en-US")}</span></li>`).join("")}</ul></section>`).join("")
-      : `<p class="empty">No furniture placed yet. Pieces you place in any room collect here, grouped by retailer.</p>`}
-    <p class="fine">Retailer links arrive with the real catalog. Commissions never change a fit result.</p>`;
+  $("#basket").innerHTML = `<div class="total"><span>${t("wholeHome")} · ${count(n, "piece")}${shops ? ` · ${count(shops, "retailer")}` : ""}</span><strong>${AED(total)}</strong></div>
+    ${n ? Object.entries(by).map(([ret, arr]) => `<section class="retailer"><div class="rh"><h3>${esc(retailer(ret))}</h3><span class="price">${AED(arr.reduce((s, x) => s + x.p.price, 0))}</span></div>
+      <ul>${arr.map((x) => `<li>${fpSwatch(x.p)}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}</small></span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
+      : `<p class="empty">${t("noFurniturePlaced")}</p>`}
+    <p class="fine">${t("commissionNote")}</p>`;
 }
 
 /* ---------- tabs ---------- */
-function setMTab(t) {
-  U.mtab = t; $("#app").dataset.mtab = t;
+function setMTab(tab) {
+  U.mtab = tab; $("#app").dataset.mtab = tab;
   requestAnimationFrame(fitName); // the title changes size between tabs
-  document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mtab === t));
-  if (t === "list") renderShareBox();
-  if (t === "plan") requestAnimationFrame(() => (U.mode === "3d" ? draw3D() : renderPlan())); // measured now that it's visible
+  document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mtab === tab));
+  if (tab === "list") renderShareBox();
+  if (tab === "plan") requestAnimationFrame(() => (U.mode === "3d" ? draw3D() : renderPlan())); // measured now that it's visible
 }
 document.querySelector(".tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-mtab]"); if (b) { setMTab(b.dataset.mtab); window.scrollTo(0, 0); } });
 
@@ -604,7 +612,7 @@ const T = { ok: false, groups: {}, pick: [] };
 function init3D() {
   if (T.ok) return true;
   const box = $("#three");
-  if (!window.THREE) { toast("The 3D viewer needs an internet connection the first time."); return false; }
+  if (!window.THREE) { toast(t("need3dNet")); return false; }
   T.r = new THREE.WebGLRenderer({ antialias: true });
   T.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   box.prepend(T.r.domElement);
@@ -757,77 +765,77 @@ function launchScanner() {
       addRoom(named);
       setMTab("plan");
       setView("3d");
-      toast(`${room().name} added. Drag furniture in 3D to rearrange it.`);
+      toast(t("roomAdded3d", { room: room().name }));
     },
   });
 }
 $("#manualPane").addEventListener("submit", (e) => {
   e.preventDefault();
   const err = $("#mErr");
-  const name = $("#mName").value.trim().slice(0, 40) || "Room";
+  const name = $("#mName").value.trim().slice(0, 40) || t("roomFallback");
   const w = Math.round(+$("#mW").value), d = Math.round(+$("#mD").value);
   const dw = $("#mDoorWall").value, dwd = Math.round(+$("#mDoorW").value), off = Math.round(+$("#mDoorOff").value);
   const ww = $("#mWinWall").value, wwd = Math.round(+$("#mWinW").value);
   const len = (wall) => (wall === "N" || wall === "S" ? w : d);
-  if (!(w >= 100 && w <= 2000 && d >= 100 && d <= 2000)) return (err.textContent = "Width and depth must be between 100 and 2000 cm.");
-  if (!(dwd >= 40 && dwd <= 400)) return (err.textContent = "Door width must be between 40 and 400 cm.");
-  if (!(off >= 0) || off + dwd > len(dw)) return (err.textContent = `The door does not fit on that wall. The wall is ${len(dw)} cm, so the distance can be at most ${len(dw) - dwd} cm.`);
+  if (!(w >= 100 && w <= 2000 && d >= 100 && d <= 2000)) return (err.textContent = t("errWD"));
+  if (!(dwd >= 40 && dwd <= 400)) return (err.textContent = t("errDoorW"));
+  if (!(off >= 0) || off + dwd > len(dw)) return (err.textContent = t("errDoorFit", { len: len(dw), max: len(dw) - dwd }));
   const windows = [];
   if (ww) {
-    if (!(wwd >= 40 && wwd <= len(ww))) return (err.textContent = `The window must be between 40 and ${len(ww)} cm wide on that wall.`);
+    if (!(wwd >= 40 && wwd <= len(ww))) return (err.textContent = t("errWin", { len: len(ww) }));
     windows.push({ wall: ww, off: Math.round((len(ww) - wwd) / 2), w: wwd });
   }
   err.textContent = "";
   const r = { name, w, d, doors: [{ wall: dw, off, w: dwd }], windows };
   dlg.close();
-  showBuilding(r).then(() => { addRoom(r); setMTab("plan"); toast(name + " added. Add furniture from the Furniture tab."); });
+  showBuilding(r).then(() => { addRoom(r); setMTab("plan"); toast(t("roomAddedFurn", { room: name })); });
 });
 
 /* ---------- layout sheet ---------- */
 function sheetMarkup(home, { editable = false } = {}) {
-  const { total } = basketData(home), pt = home.partner && home.partner.on, brand = pt ? home.partner.name || "Your studio" : "";
-  const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const { total } = basketData(home), pt = home.partner && home.partner.on, brand = pt ? home.partner.name || t("yourStudio") : "";
+  const date = fmtDate(Date.now(), true);
   const area = home.rooms.reduce((s, r) => s + r.w * r.d, 0) / 10000;
-  return `<header><div><h2>${esc(home.name)}</h2><p class="by" id="sheetBrand">${pt ? "Prepared by " + esc(brand) : "Home layout plan"}</p></div>
-    <div style="text-align:end;font-size:14px"><div>${date}</div><div class="num">${home.rooms.length} rooms · ${area.toFixed(1)} m²</div><div><strong>${AED(total)}</strong> furniture total</div></div></header>
-    ${pt && editable ? `<label class="field" style="max-width:320px;margin-bottom:6px">Studio name on this sheet<input id="pName" maxlength="60" value="${esc(home.partner.name)}" placeholder="e.g. Studio Rimal Interiors"></label>` : ""}
-    ${home.rooms.length ? "" : `<p class="empty">This home has no rooms yet.</p>`}
+  return `<header><div><h2 dir="auto">${esc(home.name)}</h2>${home.nameAr ? `<p class="by" lang="ar" dir="rtl">${esc(home.nameAr)}</p>` : ""}<p class="by" id="sheetBrand">${pt ? esc(t("preparedBy", { name: brand })) : t("layoutPlan")}</p></div>
+    <div style="text-align:end;font-size:14px"><div>${date}</div><div class="num">${count(home.rooms.length, "room")} · ${area.toFixed(1)} ${m2}</div><div>${t("furnitureTotal")}: <strong>${AED(total)}</strong></div></div></header>
+    ${pt && editable ? `<label class="field" style="max-width:320px;margin-bottom:6px">${t("studioName")}<input id="pName" dir="auto" maxlength="60" value="${esc(home.partner.name)}" placeholder="${esc(t("studioPh"))}"></label>` : ""}
+    ${home.rooms.length ? "" : `<p class="empty">${t("noRoomsYet")}</p>`}
     ${home.rooms.map((r, ix) => {
       const m = planMarkup(r, { k: "s" + ix }), cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
-      return `<h3>${esc(r.name)} <span class="mono" style="font-weight:400;font-size:14px;color:var(--muted)">${r.w} × ${r.d} cm</span></h3>
+      return `<h3><span dir="auto">${esc(r.name)}</span> <span class="mono" style="font-weight:400;font-size:14px;color:var(--muted)">${r.w} × ${cm(r.d)}</span></h3>
       <div class="roomsheet"><svg viewBox="${m.viewBox}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(r.name)} plan">${m.markup}</svg>
-      <div class="tbl"><table><thead><tr><th>Piece</th><th class="num">Size cm</th><th class="num">AED</th></tr></thead><tbody>
-      ${r.items.length ? r.items.filter((i) => CAT[i.sku]).map((i) => { const p = CAT[i.sku], iss = issues(r, i); return `<tr><td>${esc(p.name)}<div class="meta">${esc(p.retailer)}${iss.length ? ` · <span style="color:var(--big-ink)">${esc(iss[0].msg)}</span>` : ""}</div></td><td class="num">${p.w}×${p.d}×${p.h}</td><td class="num">${p.price.toLocaleString("en-US")}</td></tr>`; }).join("") : `<tr><td colspan="3" style="color:var(--muted)">No furniture placed</td></tr>`}
-      <tr><td><strong>Room total</strong></td><td></td><td class="num"><strong>${cost.toLocaleString("en-US")}</strong></td></tr></tbody></table></div></div>`;
+      <div class="tbl"><table><thead><tr><th>${t("thPiece")}</th><th class="num">${t("thSize")}</th><th class="num">${t("thAED")}</th></tr></thead><tbody>
+      ${r.items.length ? r.items.filter((i) => CAT[i.sku]).map((i) => { const p = CAT[i.sku], iss = issues(r, i); return `<tr><td>${esc(pName(p))}<div class="meta">${esc(retailer(p.retailer))}${iss.length ? ` · <span style="color:var(--big-ink)">${esc(issueText(iss[0], CAT))}</span>` : ""}</div></td><td class="num">${p.w}×${p.d}×${p.h}</td><td class="num">${num(p.price)}</td></tr>`; }).join("") : `<tr><td colspan="3" style="color:var(--muted)">${t("noFurnitureShort")}</td></tr>`}
+      <tr><td><strong>${t("roomTotal")}</strong></td><td></td><td class="num"><strong>${num(cost)}</strong></td></tr></tbody></table></div></div>`;
     }).join("")}
-    <div class="foot">Measurements rounded to 5 cm. Check door and window openings before ordering made-to-measure items. Prices are sample data.${pt ? " Made with Arcasa." : ""}</div>`;
+    <div class="foot">${t("sheetFoot")}${pt ? t("madeWith") : ""}</div>`;
 }
 function renderShareBox() {
   const box = $("#shareBox");
-  if (!signedIn()) { box.innerHTML = `<p class="fine">Create an account to share this plan with a view-only link.</p>`; return; }
+  if (!signedIn()) { box.innerHTML = `<p class="fine">${t("shareNeedAcct")}</p>`; return; }
   const tokn = U.home.shareToken;
-  if (!tokn) { box.innerHTML = `<button class="btn primary" id="shareOn" type="button">Create share link</button><p class="fine">Anyone with the link can view this plan. They can't edit it.</p>`; }
+  if (!tokn) { box.innerHTML = `<button class="btn primary" id="shareOn" type="button">${t("createShare")}</button><p class="fine">${t("shareNote")}</p>`; }
   else {
     const url = publicOrigin() + "/share/" + tokn;
-    box.innerHTML = `<input class="input" id="shareUrl" readonly value="${esc(url)}" aria-label="Share link"><button class="btn primary" id="shareCopy" type="button">${icon("copy")}Copy</button><button class="btn small danger" id="shareOff" type="button">Stop sharing</button>`;
-    $("#shareCopy").onclick = () => copy(url, "Link copied");
+    box.innerHTML = `<input class="input" id="shareUrl" dir="ltr" readonly value="${esc(url)}" aria-label="${t("shareLink")}"><button class="btn primary" id="shareCopy" type="button">${icon("copy")}${t("copy")}</button><button class="btn small danger" id="shareOff" type="button">${t("stopSharing")}</button>`;
+    $("#shareCopy").onclick = () => copy(url, t("linkCopied"));
     $("#shareUrl").onfocus = (e) => e.target.select();
   }
   const on = $("#shareOn"), off = $("#shareOff");
   if (on) on.onclick = async () => {
     on.disabled = true;
-    try { await doSave(); const r = await api(`/homes/${U.home.id}/share`, { method: "POST" }); U.home.shareToken = r.token; cacheHome(U.home); renderShareBox(); toast("Share link created"); }
+    try { await doSave(); const r = await api(`/homes/${U.home.id}/share`, { method: "POST" }); U.home.shareToken = r.token; cacheHome(U.home); renderShareBox(); toast(t("shareCreated")); }
     catch (e) { toast(e.message); on.disabled = false; }
   };
   if (off) off.onclick = async () => {
-    try { await api(`/homes/${U.home.id}/share`, { method: "DELETE" }); U.home.shareToken = null; cacheHome(U.home); renderShareBox(); toast("Sharing stopped. The old link no longer works."); }
+    try { await api(`/homes/${U.home.id}/share`, { method: "DELETE" }); U.home.shareToken = null; cacheHome(U.home); renderShareBox(); toast(t("sharingStopped")); }
     catch (e) { toast(e.message); }
   };
 }
 $("#sheetBtn").onclick = () => {
   $("#sheetDoc").innerHTML = sheetMarkup(U.home, { editable: true });
   const pn = $("#pName");
-  if (pn) pn.addEventListener("input", (e) => { U.home.partner.name = e.target.value.slice(0, 60); scheduleSave(); $("#sheetBrand").textContent = "Prepared by " + (U.home.partner.name || "Your studio"); });
+  if (pn) pn.addEventListener("input", (e) => { U.home.partner.name = e.target.value.slice(0, 60); scheduleSave(); $("#sheetBrand").textContent = t("preparedBy", { name: U.home.partner.name || t("yourStudio") }); });
   $("#sheet").hidden = false; $("#sheet").scrollTop = 0;
 };
 $("#sheetClose").onclick = () => ($("#sheet").hidden = true);
@@ -845,29 +853,29 @@ function planJSON(home) {
 }
 function listText(home) {
   const { by, total } = basketData(home);
-  let t = `${home.name} — shopping list\n`;
-  for (const [ret, arr] of Object.entries(by)) { t += `\n${ret}\n`; for (const x of arr) t += `  ${x.p.name} (${x.p.w}x${x.p.d} cm, ${x.room}) — ${AED(x.p.price)}\n`; }
-  return t + `\nTotal: ${AED(total)}\n`;
+  let out = t("listTitle", { home: home.name }) + "\n";
+  for (const [ret, arr] of Object.entries(by)) { out += `\n${retailer(ret)}\n`; for (const x of arr) out += `  ${pName(x.p)} (${x.p.w}x${cm(x.p.d)}, ${x.room}) — ${AED(x.p.price)}\n`; }
+  return out + `\n${t("total")}: ${AED(total)}\n`;
 }
 function copy(text, msg) {
-  const fallback = () => { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch { /* blocked */ } ta.remove(); toast(ok ? msg : "Copying was blocked. Select the text and copy it yourself."); };
+  const fallback = () => { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch { /* blocked */ } ta.remove(); toast(ok ? msg : t("copyBlocked")); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(msg), fallback); else fallback();
 }
-$("#copyList").onclick = () => copy(listText(U.home), "Shopping list copied");
-$("#copyListBtn").onclick = () => copy(listText(U.home), "Shopping list copied");
-$("#copyJson").onclick = () => copy(planJSON(U.home), "Plan data copied");
+$("#copyList").onclick = () => copy(listText(U.home), t("listCopied"));
+$("#copyListBtn").onclick = () => copy(listText(U.home), t("listCopied"));
+$("#copyJson").onclick = () => copy(planJSON(U.home), t("dataCopied"));
 
 /* ---------- public share page ---------- */
 async function openShare(token) {
   show("shareView");
-  $("#shareDoc").innerHTML = loader("Loading the shared plan");
+  $("#shareDoc").innerHTML = loader(t("loadingShared"));
   try {
     const { home } = await api("/share/" + token);
-    document.title = home.name + " · Arcasa";
-    $("#shareDoc").innerHTML = sheetMarkup(home) + `<p style="margin-top:14px"><button class="btn primary" id="sharePrint" type="button">${icon("doc")}Print or save PDF</button></p>`;
+    document.title = home.name + " · " + t("brand");
+    $("#shareDoc").innerHTML = sheetMarkup(home) + `<p style="margin-top:14px"><button class="btn primary" id="sharePrint" type="button">${icon("doc")}${t("print")}</button></p>`;
     $("#sharePrint").onclick = () => window.print();
   } catch (e) {
-    $("#shareDoc").innerHTML = `<h2>This plan isn't available</h2><p class="empty">${esc(e.message)}</p>`;
+    $("#shareDoc").innerHTML = `<h2>${t("planUnavailable")}</h2><p class="empty">${esc(e.message)}</p>`;
   }
 }
 

@@ -53,6 +53,17 @@ input,textarea{caret-color:var(--oxblood)}
 .ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 [dir="rtl"] .flip{transform:scaleX(-1)}
 
+/* Arabic: no negative tracking (it pulls joined letters apart), slightly taller lines for the script */
+html[lang="ar"] *{letter-spacing:0!important}
+html[lang="ar"] body{line-height:1.6}
+/* the loom weaves in reading direction */
+[dir="rtl"] .loom{transform:scaleX(-1)}
+
+/* language switch */
+.langbtn{align-self:flex-end;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--raised);color:var(--ink);font:700 15px/1 var(--font)}
+.langbtn:hover{background:var(--raised2)}
+.langrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:15px}
+
 /* the woven band: the one ornament */
 .weave{display:flex;height:6px;border-radius:3px;overflow:hidden}
 .weave i{flex:3;background:var(--oxblood)}
@@ -373,8 +384,8 @@ td.num,th.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowra
   #editorView{display:grid;grid-template-columns:400px minmax(0,1fr);column-gap:20px}
   #editorView>.bar,#editorView>.home-name,#editorView>.home-name-ar,#editorView>.ws{grid-column:1 / -1}
   #editorView>.home-name-ar{grid-row:3;margin-bottom:18px}
-  /* wide screens: the Arabic line sits flush under the start of the title, as one lockup */
-  #editorView>.home-name-ar textarea{text-align:left}
+  /* wide screens, English interface: the Arabic line sits flush under the start of the title, as one lockup */
+  [dir="ltr"] #editorView>.home-name-ar textarea{text-align:left}
   #editorView>.tabbar{grid-row:4;grid-column:1}
   #editorView>.ws{grid-row:5}
 }

@@ -3,20 +3,21 @@
 // sandbox room drawn over the camera. Browsers cannot read the iPhone LiDAR sensor, so the native
 // iOS app will replace the sandbox with Apple RoomPlan while keeping this same flow and output.
 import { CAT } from "./catalog.js";
+import { t, isAr, pName, cm, count } from "./i18n.js";
 
 export const SANDBOXES = [
   {
-    id: "jlt", name: "Living room", place: "Studio flat, Jumeirah Lake Towers", w: 520, d: 410, h: 265,
+    id: "jlt", name: isAr ? "غرفة المعيشة" : "Living room", place: isAr ? "شقة استوديو، أبراج بحيرات جميرا" : "Studio flat, Jumeirah Lake Towers", w: 520, d: 410, h: 265,
     doors: [{ wall: "W", off: 300, w: 90 }], windows: [{ wall: "N", off: 150, w: 220 }],
     items: [{ sku: "s2", x: 160, y: 300, rot: 0 }, { sku: "c1", x: 215, y: 185, rot: 0 }, { sku: "t2", x: 185, y: 15, rot: 0 }, { sku: "a1", x: 420, y: 170, rot: 0 }],
   },
   {
-    id: "marina", name: "Bedroom", place: "Master bedroom, Dubai Marina", w: 400, d: 360, h: 270,
+    id: "marina", name: isAr ? "غرفة النوم" : "Bedroom", place: isAr ? "غرفة النوم الرئيسية، دبي مارينا" : "Master bedroom, Dubai Marina", w: 400, d: 360, h: 270,
     doors: [{ wall: "S", off: 290, w: 85 }], windows: [{ wall: "E", off: 100, w: 180 }],
     items: [{ sku: "b2", x: 103, y: 10, rot: 0 }, { sku: "w2", x: 10, y: 290, rot: 0 }],
   },
   {
-    id: "majlis", name: "Majlis", place: "Villa majlis, Al Barsha", w: 600, d: 480, h: 300,
+    id: "majlis", name: isAr ? "المجلس" : "Majlis", place: isAr ? "مجلس فيلا، البرشاء" : "Villa majlis, Al Barsha", w: 600, d: 480, h: 300,
     doors: [{ wall: "S", off: 245, w: 110 }], windows: [{ wall: "N", off: 90, w: 160 }, { wall: "N", off: 350, w: 160 }],
     items: [{ sku: "r2", x: 220, y: 130, rot: 0 }, { sku: "s5", x: 150, y: 10, rot: 0 }, { sku: "c3", x: 265, y: 210, rot: 0 }, { sku: "a3", x: 20, y: 180, rot: 90 }],
   },
@@ -28,37 +29,37 @@ const CELL = 50;
 
 export function openScanner({ onDone, onManual, toast = () => {} }) {
   const THREE = window.THREE;
-  if (!THREE) { toast("The scanner needs an internet connection the first time it opens."); if (onManual) onManual(); return; }
+  if (!THREE) { toast(t("scNeedNet")); if (onManual) onManual(); return; }
 
   const root = document.createElement("div");
   root.className = "scanner";
   root.setAttribute("role", "dialog");
-  root.setAttribute("aria-label", "Room scanner");
+  root.setAttribute("aria-label", t("scAria"));
   root.innerHTML = `
     <video playsinline muted autoplay></video>
     <canvas class="sc-canvas"></canvas>
     <div class="sc-top">
-      <button class="sc-btn" type="button" data-cancel>Cancel</button>
+      <button class="sc-btn" type="button" data-cancel>${t("scCancel")}</button>
       <div class="sc-pct mono" aria-live="polite"></div>
-      <button class="sc-btn" type="button" data-cam hidden>Hide camera</button>
+      <button class="sc-btn" type="button" data-cam hidden>${t("scHideCam")}</button>
     </div>
     <div class="sc-reticle" hidden></div>
     <div class="sc-bottom" hidden>
       <div class="sc-found mono"></div>
       <p class="sc-hint" aria-live="polite"></p>
       <div class="sc-bar"><i></i></div>
-      <button class="btn primary big sc-finish" type="button" data-finish disabled>Finish scan</button>
+      <button class="btn primary big sc-finish" type="button" data-finish disabled>${t("scFinish")}</button>
     </div>
     <div class="sc-card" data-intro>
-      <h2>Scan a room</h2>
-      <p>Hold your phone upright and turn slowly around the room. Arcasa traces the walls, doors, windows and furniture as you go.</p>
-      <p class="fine">Browsers can't read the iPhone's LiDAR sensor, so this demo scans a virtual room shown over your camera. Your phone's motion moves the view. Real rooms arrive with the iOS app.</p>
-      <fieldset class="sc-opts"><legend>Choose a sandbox room</legend>
-        ${SANDBOXES.map((s, i) => `<label class="sc-opt"><input type="radio" name="sb" value="${s.id}" ${i === 0 ? "checked" : ""}><span><strong>${esc(s.place)}</strong><span class="mono fine">${s.w} × ${s.d} cm · ${s.items.length} pieces</span></span></label>`).join("")}
+      <h2>${t("scanARoom")}</h2>
+      <p>${t("scIntro1")}</p>
+      <p class="fine">${t("scIntro2")}</p>
+      <fieldset class="sc-opts"><legend>${t("scChoose")}</legend>
+        ${SANDBOXES.map((s, i) => `<label class="sc-opt"><input type="radio" name="sb" value="${s.id}" ${i === 0 ? "checked" : ""}><span><strong>${esc(s.place)}</strong><span class="mono fine">${s.w} × ${cm(s.d)} · ${count(s.items.length, "piece")}</span></span></label>`).join("")}
       </fieldset>
-      <button class="btn primary big" type="button" data-start>Open camera and start</button>
-      <button class="btn big" type="button" data-nocam>Start without camera</button>
-      <button class="linkbtn" type="button" data-manual>Enter measurements by hand instead</button>
+      <button class="btn primary big" type="button" data-start>${t("scOpenStart")}</button>
+      <button class="btn big" type="button" data-nocam>${t("scNoCam")}</button>
+      <button class="linkbtn" type="button" data-manual>${t("scManual")}</button>
     </div>
     <div class="sc-card" data-result hidden></div>`;
   document.body.appendChild(root);
@@ -132,7 +133,7 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     for (const m of mats.items) m.opacity = cam ? 0.42 : 1;
     renderer.setClearColor(0x0b1214, cam ? 0 : 1);
     video.hidden = !cam;
-    $("[data-cam]").textContent = cam ? "Hide camera" : "Show camera";
+    $("[data-cam]").textContent = cam ? t("scHideCam") : t("scShowCam");
   }
 
   function build() {
@@ -266,7 +267,7 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(o.w, o.oh)), lineMat);
     e.position.copy(o.mesh.position); e.rotation.copy(o.mesh.rotation); e.renderOrder = 15;
     world.add(e);
-    const lb = label(`${o.type === "door" ? "Door" : "Window"} ${o.w} cm`);
+    const lb = label(t(o.type === "door" ? "scDoor" : "scWindow", { w: o.w }));
     lb.position.set(...o.surf.pos(o.off + o.w / 2, o.y0 + o.oh / 2));
     world.add(lb);
     buzz(8);
@@ -304,13 +305,13 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
 
   function hintText() {
     const pct = coverage();
-    if (pct >= 0.9) return "Room captured. Tap Finish scan.";
-    if (pct < 0.04) return S.motion ? "Turn slowly to trace the walls." : "Drag to look around the room.";
+    if (pct >= 0.9) return t("scCaptured90");
+    if (pct < 0.04) return S.motion ? t("scTurnSlowly") : t("scDragLook");
     const walls = S.surfaces.filter((s) => !s.floor && !s.complete);
     if (!walls.length) {
       const fl = S.surfaces.find((s) => s.floor);
-      if (fl.done / fl.cells.length < 0.5) return "Tilt down to scan the floor.";
-      return "Nearly there. Sweep any gaps, then tap Finish scan.";
+      if (fl.done / fl.cells.length < 0.5) return t("scTiltDown");
+      return t("scNearly");
     }
     const target = walls.sort((a, b) => a.done / a.cells.length - b.done / b.cells.length)[0];
     const c = target.mesh.position, f = new THREE.Vector3();
@@ -319,21 +320,21 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     const fl = Math.hypot(f.x, f.z) || 1, fx = f.x / fl, fz = f.z / fl;
     const dot = (fx * tx + fz * tz) / tl, cross = (fx * tz - fz * tx) / tl;
     const has = S.openings.filter((o) => o.surf === target);
-    const name = has.some((o) => o.type === "door") ? "the wall with the door" : has.some((o) => o.type === "window") ? "the window wall" : "the plain wall";
-    if (dot > 0.8) return `Keep going, scanning ${name}.`;
-    return `${cross > 0 ? "Turn right" : "Turn left"} to scan ${name}.`;
+    const wall = t(has.some((o) => o.type === "door") ? "scWallDoor" : has.some((o) => o.type === "window") ? "scWallWindow" : "scWallPlain");
+    if (dot > 0.8) return t("scKeepGoing", { wall });
+    return t(cross > 0 ? "scTurnRight" : "scTurnLeft", { wall });
   }
 
   function updateUI() {
     const pct = coverage();
-    $(".sc-pct").textContent = S.phase === "intro" ? "" : `${Math.round(pct * 100)}% scanned`;
+    $(".sc-pct").textContent = S.phase === "intro" ? "" : t("scPct", { n: Math.round(pct * 100) });
     $(".sc-bar i").style.width = Math.round(pct * 100) + "%";
     $(".sc-hint").textContent = hintText();
     const f = S.found;
-    $(".sc-found").textContent = `${f.walls}/4 walls · ${f.doors + f.windows} openings · ${f.items} pieces`;
+    $(".sc-found").textContent = t("scFound", { walls: f.walls, openings: f.doors + f.windows, items: f.items });
     const fin = $("[data-finish]");
     fin.disabled = pct < 0.55;
-    fin.textContent = pct < 0.55 ? `Scan ${Math.round(55 - pct * 100)}% more to finish` : "Finish scan";
+    fin.textContent = pct < 0.55 ? t("scMore", { n: Math.round(55 - pct * 100) }) : t("scFinish");
   }
 
   /* ---------- looking around: motion sensors or drag ---------- */
@@ -429,13 +430,13 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     updateUI();
     setTimeout(() => {
       if (S.phase !== "scan") return;
-      if (!S.motion) toast(window.matchMedia("(pointer:coarse)").matches ? "Motion sensors aren't available, so drag with your finger to look around." : "Drag with the mouse, or use the arrow keys, to look around.");
+      if (!S.motion) toast(window.matchMedia("(pointer:coarse)").matches ? t("scMotionTouch") : t("scMotionMouse"));
     }, 1200);
   }
   $("[data-start]").onclick = async (e) => {
     e.currentTarget.disabled = true;
     const [motionOk, camOk] = await Promise.all([askMotion(), startCamera()]);
-    if (!camOk) toast("The camera isn't available, so the scan runs on the sandbox room only.");
+    if (!camOk) toast(t("scCamNA"));
     begin(camOk, motionOk);
   };
   $("[data-nocam]").onclick = async () => { const motionOk = await askMotion(); begin(false, motionOk); };
@@ -467,16 +468,16 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     const items = S.items.filter((i) => i.found);
     const missed = S.openings.filter((o) => !o.found).length;
     const card = $("[data-result]");
-    card.innerHTML = `<h2>Room captured</h2>
-      <p class="fine">Scan complete · ${Math.round(coverage() * 100)}% of the room covered</p>
-      <label class="field">Room name<input data-name maxlength="40" value="${esc(sb.name)}"></label>
-      <dl class="kv"><dt>Width</dt><dd class="mono">${w} cm</dd><dt>Depth</dt><dd class="mono">${d} cm</dd><dt>Ceiling</dt><dd class="mono">${sb.h} cm</dd>
-        <dt>Floor area</dt><dd class="mono">${((w * d) / 10000).toFixed(1)} m²</dd><dt>Doors</dt><dd class="mono">${doors.length}</dd><dt>Windows</dt><dd class="mono">${windows.length}</dd></dl>
-      ${missed ? `<p class="fine">${missed} opening${missed > 1 ? "s were" : " was"} not scanned. You can scan again, or add ${missed > 1 ? "them" : "it"} later.</p>` : ""}
-      ${items.length ? `<div><h3>Furniture found</h3><ul class="sc-list">${items.map((i) => `<li><span>${esc(i.p.name)}</span><span class="mono">${i.p.w}×${i.p.d}</span></li>`).join("")}</ul>
-        <label class="toggle"><input type="checkbox" data-keep checked> Add this furniture to the plan</label></div>` : `<p class="fine">No furniture was scanned.</p>`}
-      <button class="btn primary big" type="button" data-add>Add room</button>
-      <button class="btn big" type="button" data-again>Scan again</button>`;
+    card.innerHTML = `<h2>${t("scCaptured")}</h2>
+      <p class="fine">${t("scComplete", { n: Math.round(coverage() * 100) })}</p>
+      <label class="field">${t("roomName")}<input data-name dir="auto" maxlength="40" value="${esc(sb.name)}"></label>
+      <dl class="kv"><dt>${t("scWidth")}</dt><dd class="mono">${cm(w)}</dd><dt>${t("scDepth")}</dt><dd class="mono">${cm(d)}</dd><dt>${t("scCeiling")}</dt><dd class="mono">${cm(sb.h)}</dd>
+        <dt>${t("scFloorArea")}</dt><dd class="mono">${((w * d) / 10000).toFixed(1)} ${isAr ? "م²" : "m²"}</dd><dt>${t("scDoors")}</dt><dd class="mono">${doors.length}</dd><dt>${t("scWindows")}</dt><dd class="mono">${windows.length}</dd></dl>
+      ${missed ? `<p class="fine">${t("scMissed", { n: missed })}</p>` : ""}
+      ${items.length ? `<div><h3>${t("scFurnFound")}</h3><ul class="sc-list">${items.map((i) => `<li><span>${esc(pName(i.p))}</span><span class="mono">${i.p.w}×${i.p.d}</span></li>`).join("")}</ul>
+        <label class="toggle"><input type="checkbox" data-keep checked> ${t("scKeep")}</label></div>` : `<p class="fine">${t("scNoFurn")}</p>`}
+      <button class="btn primary big" type="button" data-add>${t("addRoomBtn")}</button>
+      <button class="btn big" type="button" data-again>${t("scAgain")}</button>`;
     card.hidden = false;
     $(".sc-pct").textContent = "";
     card.querySelector("[data-again]").onclick = () => { card.hidden = true; build(); S.phase = "scan"; S.alpha0 = S.orient ? S.orient.alpha || 0 : null; S.yawOffset = 0; S.camOn = !!S.stream; setLook(); $(".sc-bottom").hidden = false; $(".sc-reticle").hidden = false; updateUI(); };

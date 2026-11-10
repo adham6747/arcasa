@@ -33,13 +33,14 @@ const isRug = (sku) => CAT[sku] && CAT[sku].cat === "rug";
 export function issues(r, it) {
   const a = rectOf(it);
   const out = [];
-  if (!CAT[it.sku]) return [{ lvl: "bad", msg: "This item is no longer in the catalog" }];
-  if (a.x < 0 || a.y < 0 || a.x + a.w > r.w || a.y + a.d > r.d) out.push({ lvl: "bad", msg: "Sticks out past a wall" });
+  // `code` (and `with`, the other piece's sku) lets the app show the message in the user's language; `msg` stays English for the API.
+  if (!CAT[it.sku]) return [{ lvl: "bad", code: "gone", msg: "This item is no longer in the catalog" }];
+  if (a.x < 0 || a.y < 0 || a.x + a.w > r.w || a.y + a.d > r.d) out.push({ lvl: "bad", code: "wall", msg: "Sticks out past a wall" });
   if (!isRug(it.sku)) {
     for (const o of r.items) {
-      if (o.u !== it.u && !isRug(o.sku) && CAT[o.sku] && hit(a, rectOf(o))) out.push({ lvl: "bad", msg: "Overlaps " + CAT[o.sku].name });
+      if (o.u !== it.u && !isRug(o.sku) && CAT[o.sku] && hit(a, rectOf(o))) out.push({ lvl: "bad", code: "overlap", with: o.sku, msg: "Overlaps " + CAT[o.sku].name });
     }
-    if (r.doors.some((dr) => hit(a, doorZone(r, dr)))) out.push({ lvl: "warn", msg: "Blocks the door swing" });
+    if (r.doors.some((dr) => hit(a, doorZone(r, dr)))) out.push({ lvl: "warn", code: "door", msg: "Blocks the door swing" });
   }
   return out;
 }

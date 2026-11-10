@@ -1,3 +1,4 @@
+import { t, serverMsg } from "./i18n.js";
 // Small client for the Arcasa API plus safe localStorage helpers.
 export const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -27,14 +28,14 @@ export async function api(path, { method = "GET", body } = {}) {
   try {
     res = await fetch(API_BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    const err = new Error("You're offline. Your changes are kept on this device and will sync later.");
+    const err = new Error(t("offlineErr"));
     err.offline = true;
     throw err;
   }
   let data = null;
   try { data = await res.json(); } catch { /* empty body */ }
   if (!res.ok) {
-    const err = new Error((data && data.error) || `The server answered ${res.status}.`);
+    const err = new Error(serverMsg(data && data.error) || t("serverAnswered", { status: res.status }));
     err.status = res.status;
     err.data = data;
     if (res.status === 401 && path !== "/auth/login") session.set(null);
