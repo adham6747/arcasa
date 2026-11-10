@@ -88,7 +88,7 @@ export function homeSummary(h) {
     }
   }
   return {
-    id: h.id, name: h.name, rooms: (h.rooms || []).length, area_m2: Math.round(area * 10) / 10,
+    id: h.id, name: h.name, nameAr: h.nameAr || "", rooms: (h.rooms || []).length, area_m2: Math.round(area * 10) / 10,
     items, total_aed: total, issues: problems, updatedAt: h.updatedAt || null, shared: !!h.shareToken,
   };
 }

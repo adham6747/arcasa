@@ -1,0 +1,357 @@
+---
+name: Arcasa
+description: Place real furniture in your real room and know it fits, in a dim, warm majlis at dusk.
+colors:
+  ground: "#CDBFA8"
+  raised: "#DCD0BB"
+  raised2: "#E5DBC9"
+  ink: "#241C17"
+  muted: "#4A3B30"
+  line: "#B5A487"
+  oxblood: "#6E2A22"
+  on-oxblood: "#F3E6D6"
+  brass: "#B08A3E"
+  brass-hi: "#BF9A4C"
+  on-brass: "#241C17"
+  indigo: "#2E3A57"
+  indigo-2: "#3D4B6F"
+  on-indigo: "#E9EAF1"
+  fit-bg: "#BFC79B"
+  fit-ink: "#2C3D1C"
+  tight-bg: "#DFBD72"
+  tight-ink: "#4A3006"
+  big-bg: "#D8A494"
+  big-ink: "#5E1B12"
+  floor: "#E5DBC9"
+  grid: "#D3C6AE"
+  wall: "#241C17"
+  window: "#2E3A57"
+  door: "#6B5A4A"
+typography:
+  display:
+    fontFamily: "Almarai, Segoe UI, system-ui, sans-serif"
+    fontSize: "48px"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.03em"
+  headline:
+    fontFamily: "Almarai, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(34px, 8vw, 44px)"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.025em"
+  title:
+    fontFamily: "Almarai, Segoe UI, system-ui, sans-serif"
+    fontSize: "28px"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
+  title-sm:
+    fontFamily: "Almarai, Segoe UI, system-ui, sans-serif"
+    fontSize: "21px"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.015em"
+  arabic-line:
+    fontFamily: "Almarai, Segoe UI, system-ui, sans-serif"
+    fontSize: "20px"
+    fontWeight: 700
+    lineHeight: 1.35
+  body:
+    fontFamily: "Almarai, Segoe UI, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "Almarai, Segoe UI, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 700
+    lineHeight: 1.2
+  fine:
+    fontFamily: "Almarai, Segoe UI, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.5
+  figure:
+    fontFamily: "Almarai, Segoe UI, system-ui, sans-serif"
+    fontSize: "36px"
+    fontWeight: 800
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
+    fontFeature: "tnum"
+rounded:
+  s: "14px"
+  m: "20px"
+  l: "28px"
+  pill: "999px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "14px"
+  xl: "18px"
+  xxl: "28px"
+components:
+  button-primary:
+    backgroundColor: "{colors.brass}"
+    textColor: "{colors.on-brass}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "0 18px"
+    height: "44px"
+  button-primary-hover:
+    backgroundColor: "{colors.brass-hi}"
+  button-quiet:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "0 18px"
+    height: "44px"
+  button-quiet-hover:
+    backgroundColor: "{colors.raised2}"
+  button-danger:
+    backgroundColor: "transparent"
+    textColor: "{colors.oxblood}"
+    rounded: "{rounded.pill}"
+    height: "44px"
+  button-danger-armed:
+    backgroundColor: "{colors.oxblood}"
+    textColor: "{colors.on-oxblood}"
+  icon-button:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    size: "44px"
+  chip:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "0 16px"
+    height: "40px"
+  chip-selected:
+    backgroundColor: "{colors.oxblood}"
+    textColor: "{colors.on-oxblood}"
+  fit-fits:
+    backgroundColor: "{colors.fit-bg}"
+    textColor: "{colors.fit-ink}"
+    rounded: "{rounded.pill}"
+    padding: "4px 10px 4px 6px"
+  fit-tight:
+    backgroundColor: "{colors.tight-bg}"
+    textColor: "{colors.tight-ink}"
+    rounded: "{rounded.pill}"
+    padding: "4px 10px 4px 6px"
+  fit-big:
+    backgroundColor: "{colors.big-bg}"
+    textColor: "{colors.big-ink}"
+    rounded: "{rounded.pill}"
+    padding: "4px 10px 4px 6px"
+  input:
+    backgroundColor: "{colors.raised2}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.s}"
+    padding: "0 14px"
+    height: "48px"
+  card:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.l}"
+    padding: "12px"
+  total-card:
+    backgroundColor: "{colors.indigo}"
+    textColor: "{colors.on-indigo}"
+    typography: "{typography.figure}"
+    rounded: "{rounded.l}"
+    padding: "18px 20px"
+  tabbar:
+    backgroundColor: "{colors.indigo}"
+    textColor: "{colors.on-indigo}"
+    rounded: "34px"
+    padding: "6px"
+    height: "68px"
+  tab-active:
+    backgroundColor: "{colors.brass}"
+    textColor: "{colors.on-brass}"
+    rounded: "28px"
+  dialog:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.l}"
+    width: "min(480px, calc(100vw - 24px))"
+---
+
+# Design System: Arcasa
+
+## Overview
+
+**Creative North Star: "Majlis at Dusk"**
+
+Arcasa is the majlis where a family sits down at evening to decide what goes where. The room is dim and warm: a sand ground that never glares, cushion surfaces one step lighter, near-black ink. Three house colours do three separate jobs. Oxblood is identity and selection, brass is the one thing you should press, and indigo is the calm chrome that holds the app together. Everything else stays in sand.
+
+The density is generous and phone-first: big soft cards, pill controls at a 44 px minimum, a floating indigo tab bar at the thumb. Colour is flat. There are no gradients and no glass; depth comes from tonal steps of sand, with one soft shadow reserved for things that float. The single ornament is a woven band of oxblood, brass and indigo threads. It rules titles, it weaves itself while things load, and after a scan it becomes a small loom with real over/under plain weave while the room's walls draw in and the furniture settles.
+
+Dark mode follows the phone and stays just as dim and warm (ground #1F1915): the same roles, re-tuned values, never a cold black or a bright white. The rejected look is the category default: a white retailer canvas with product photos and a blue button, and the owner's earlier teal drafting-table look.
+
+**Key Characteristics:**
+- Dim sand ground (#CDBFA8 light, #1F1915 dark); warm near-black ink; no pure white anywhere.
+- Three roles, three colours: brass acts, oxblood identifies and selects, indigo holds the chrome.
+- Cushion-soft shapes (14, 20 and 28 px radii, pills for every control).
+- One ornament, the woven band; one signature moment, the scan-complete loom.
+- Almarai for Arabic and Latin alike; bilingual home titles with the Arabic line in oxblood.
+- Fit status is always colour plus ring form plus words.
+- Slow, eased, settling motion that collapses under reduced motion.
+
+## Colors
+
+A dim, warm, low-glare palette: sand neutrals carry nearly every surface, and three saturated house colours each own one job.
+
+### Primary
+- **Dusk Brass** (#B08A3E; hover Lifted Brass #BF9A4C; dark #C9A458): the only primary-action colour. Primary buttons ("Scan a room", "Plan your own home"), the add-to-room button on catalog tiles, the active pill in the tab bar, text selection, the saving dot. Ink sits on it (#241C17), never white.
+
+### Secondary
+- **Majlis Oxblood** (#6E2A22; dark #D08371): identity and selection. The wordmark and brandmark, the Arabic home-name line, selected room chips and filter chips, the selected piece's outline and its dimension readout on the plan, focus rings, the switch's on state, links, errors, the count badge, and destructive buttons (outlined, filling only when armed). Cream text (#F3E6D6) sits on it.
+
+### Tertiary
+- **Night Indigo** (#2E3A57; dark #28314A): calm chrome. The floating tab bar and the shopping-list total card, plus windows on the plan. Pale text (#E9EAF1) sits on it. Indigo-2 (#3D4B6F) is its one lifted step.
+
+### Fit Status
+- **Olive** (#BFC79B on #2C3D1C ink): fits.
+- **Saffron** (#DFBD72 on #4A3006 ink): tight, fits but leaves no free space.
+- **Faded Oxblood-Red** (#D8A494 on #5E1B12 ink): too big. On the plan, tight and too-big pieces take their status ink as a dashed outline.
+
+### Neutral
+- **Dusk Sand** (#CDBFA8): the page ground, the active segment, the scan-complete overlay.
+- **Cushion** (#DCD0BB): raised cards, room rows, chips, quiet buttons, dialogs, the inspector.
+- **Pale Cushion** (#E5DBC9): inputs, hovered cushions, nested rows inside cards, the layout document.
+- **Plan Floor** (#E5DBC9) and **Plan Grid** (#D3C6AE): every floor drawing, from 84 px thumbnails to the full plan; the grid is a 50 cm pattern.
+- **Wall Ink** (#241C17): the main ink and the plan's walls (in dark mode walls invert to the light ink #E8DCCB).
+- **Worn Leather** (#4A3B30): muted secondary text and dimension lines.
+- **Seam** (#B5A487): hairline dividers, the switch's off track, scrollbars.
+- **Door Umber** (#6B5A4A): door swings, drawn dashed.
+
+### Named Rules
+**The One Brass Rule.** Brass is the primary action and nothing else. If a surface has two brass things, one of them is wrong (the tab bar's active pill is the standing exception, as it marks where you are within the chrome).
+
+**The Three Jobs Rule.** Oxblood identifies and selects; brass acts; indigo holds. Never swap them: no oxblood primary buttons, no brass selection, no indigo content cards beyond the total.
+
+**The Dusk Rule.** No pure white and no bright surfaces. The lightest light-mode surface is Pale Cushion (#E5DBC9); dark mode never goes below #1F1915 or above the warm ink #E8DCCB.
+
+## Typography
+
+**Display Font:** Almarai 800 (with Segoe UI, system-ui, sans-serif)
+**Body Font:** Almarai 400 and 700
+**Label/Mono Font:** Almarai 700, with tabular numerals for every size, price and count
+
+**Character:** One family for both scripts, so Arabic and English sit on the same line as equals. Almarai is self-hosted (400, 700, 800, with separate Arabic and Latin subsets); headings are tight and heavy, body is plain and calm.
+
+### Hierarchy
+- **Display** (800, 48px, 1.1, -0.03em): the oxblood wordmark on the welcome screen only.
+- **Headline** (800, clamp(34px, 8vw, 44px), 1.1, -0.025em): screen titles and the editable home name (clamp(30px, 7.5vw, 40px), shrinking to 22px once you leave the Rooms pane).
+- **Arabic line** (700, 20px, 1.35, oxblood): the home's Arabic name directly under the title, right-to-left; 16px on cards and in non-Rooms panes.
+- **Title** (800, 28px pane titles; 21–24px card, dialog and empty-state titles; 19px inspector and sub-titles): balanced wrapping, negative tracking.
+- **Body** (400, 16px, 1.5): running text, inputs (16px so iOS never zooms). Ledes at 17px, max 40ch.
+- **Label** (700, 13–15px): buttons (15px), chips (14px), fields (14px), fit pills (13px), tab labels (12px).
+- **Fine** (400, 13px, muted): footnotes, meta lines, hints.
+- **Figure** (800, 36px, tabular): the list total. Prices elsewhere are 800 weight at 15–17px, always tabular.
+
+### Named Rules
+**The 11 px Floor Rule.** Text drawn on a plan or footprint is never smaller than 11 px on screen. A label that can't reach 11 px within its piece is shortened or left to the inspector, never shrunk.
+
+**The Equal Scripts Rule.** Arabic is set in the same family, weight logic and colour roles as English, never as a smaller caption or an afterthought.
+
+## Layout
+
+Phone-first, one column inside 16 px safe-area-aware side padding (max of 16 px and the device inset), with a 1240 px page max. Vertical rhythm comes from stacks with 14 px gaps; card internals use 8–12 px; generous blocks (welcome, empty states) open up to 22–28 px. The home editor reads top to bottom: back and status bar, the home title, the Arabic line in oxblood, a thin woven band, stat chips (m², pieces, AED), then the active pane.
+
+Navigation is a floating indigo tab bar pinned 12 px above the bottom safe area, max 520 px wide, and the body reserves its height so nothing hides behind it. Dialogs become bottom sheets under 640 px.
+
+At 1000 px and up, the editor becomes two columns: a 400 px left column (tab bar, then the Rooms, Furniture or List pane) beside a sticky plan that stays in view. The tab bar docks statically above the left column, and the Arabic line aligns flush under the start of the title as one lockup.
+
+Every directional property is logical (inline-start/end, block-start/end, text-align:start), so the interface mirrors for right-to-left. Directional icons flip under `dir="rtl"`; the floor plan itself never mirrors, since its geometry is the real room.
+
+## Elevation & Depth
+
+Depth is tonal first: ground, cushion, pale cushion, each one step lighter, carry hierarchy without lines. A single soft, warm shadow is reserved for things that genuinely float above the page: the tab bar, dialogs, the toast, and the 2D/3D toggle resting on the plan. Cards and rows at rest have no shadow. On wide screens the docked tab bar drops its shadow.
+
+### Shadow Vocabulary
+- **Float** (`box-shadow: 0 14px 34px -14px rgba(36,28,23,.45), 0 2px 6px -2px rgba(36,28,23,.18)`; dark `0 16px 36px -14px rgba(0,0,0,.7), 0 2px 6px -2px rgba(0,0,0,.4)`): floating chrome and overlays only.
+- **Pressed segment** (`box-shadow: 0 1px 3px rgba(36,28,23,.18)`): the selected option in a segmented control.
+
+### Named Rules
+**The Flat Cushion Rule.** Surfaces are flat colour at rest: no gradients, no glass, no blur. If it doesn't float, it doesn't cast a shadow.
+
+## Shapes
+
+Cushion-soft everywhere. Three radii: small (14px) for inputs and swatches, medium (20px) for thumbnails, nested rows and notes, large (28px) for cards, the plan stage, the inspector and dialogs. Every control (buttons, chips, segments, pills, the tab bar and its active pill) is a full pill. Icon buttons are 44 px circles. Borders are rare: a 1.5 px oxblood ring for destructive buttons and focused inputs, 1 px seam lines between list rows.
+
+Plan geometry follows the same softness: furniture pieces round at a fifth of their short side (capped at 14 units), room walls are thick ink strokes with rounded joins, and the woven band's threads are 6 px pills.
+
+## Components
+
+### Buttons
+Pill-shaped, confident, quiet unless they're the one action.
+- **Shape:** full pill (999px), 44 px minimum height; large buttons 54 px and full width; small 36 px only inside dense rows.
+- **Primary:** brass with ink text, 700 weight 15px, 0 18px padding.
+- **Hover / Focus:** brass lifts to #BF9A4C; quiet cushions lift one tone. Press scales to 0.98. Focus is a 2.5 px oxblood outline, offset 2 px.
+- **Quiet:** cushion background, ink text; inside dialogs it steps up to pale cushion.
+- **Danger:** transparent with a 1.5 px oxblood ring; it fills oxblood only when armed ("Tap again to delete") or focused.
+- **Link button:** oxblood, 700, underlined with a 3 px offset.
+
+### Chips
+- **Style:** cushion pills, 40 px tall, 14px 700 ink. Stat chips are the same pill with muted label text and 800 ink numbers.
+- **State:** selected room tabs and filter chips fill oxblood with cream text. Chip rows scroll horizontally, bleeding to the screen edge.
+
+### Fit Pills (signature)
+Status that never relies on colour alone: each pill pairs a background, an ink and a 12 px ring form with plain words.
+- **Fits:** olive, solid ring.
+- **Tight:** saffron, dashed ring.
+- **Too big:** faded oxblood-red, ring struck through on the diagonal.
+
+### Cards / Containers
+- **Corner Style:** 28px.
+- **Background:** cushion; nested rows and thumbnails step to pale cushion or plan floor.
+- **Shadow Strategy:** none at rest (see Elevation & Depth).
+- **Border:** none.
+- **Internal Padding:** 10–16px; home cards carry a 150 px plan thumbnail drawn from the home's own rooms.
+- **Total card:** the shopping-list total is the one indigo card: pale text, a 36px tabular figure.
+
+### Inputs / Fields
+- **Style:** pale cushion fill, transparent 1.5 px border, 14px radius, 48 px tall, 16px text.
+- **Focus:** the border turns oxblood; the caret is oxblood.
+- **Inline titles:** the home name and its Arabic line are borderless textareas that show a cushion tint on hover and pale cushion on focus.
+- **Switch:** 44 × 26 track, seam when off, oxblood when on.
+
+### Navigation
+- **Tab bar:** a floating indigo pill (68 px tall, 34 px radius, 6 px inset) with four tabs (Rooms, Plan, Furniture, List), icon over a 12px 700 label in pale ink. The active tab is a brass pill with ink text. The List tab carries an oxblood count badge.
+- **Top bar:** a 44 px circular back or account button at one end, a sync status pill (colour dot plus words) at the other.
+
+### Plan Drawings
+Every room is drawn the same way at every size: plan-floor fill, a 50 cm grid, thick wall-ink walls, indigo windows, dashed umber door swings, furniture as rounded rectangles in each product's own colour. The selected piece takes a 5-unit oxblood outline and an oxblood size-and-position readout; tight and too-big pieces take a dashed outline in their status ink. Room dimensions are labelled in 700 ink with muted dimension lines.
+
+### The Woven Band (the one ornament)
+A 6 px (5 px when thin) strip of four threads in 3 : 1 : 2 : 1 proportion: oxblood, brass, indigo, brass. It rules the welcome art and sits under titles. While loading, its threads weave themselves in from the start edge.
+
+### The Scan-Complete Loom (signature moment)
+When a scan or new room finishes, the screen settles into ground colour: the room's floor fades in, its walls draw themselves around the perimeter, the door swing appears, and each piece of furniture settles into place in turn. Beneath, three threads (oxblood, brass, indigo) are shuttled across a warp in a true over/under plain weave, then held for a moment as the finished band before the overlay fades to reveal the room. Under reduced motion the finished drawing and band appear at once and the hold shortens.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** keep brass for the single primary action on a surface, with ink text on it.
+- **Do** use oxblood for identity and selection: wordmark, Arabic line, selected chips and pieces, focus, destructive rings.
+- **Do** keep the ground dim sand (#CDBFA8 light, #1F1915 dark) and build hierarchy with one-step-lighter cushions.
+- **Do** show fit as colour plus ring form (solid, dashed, struck) plus words.
+- **Do** keep every touch target at 44 px or more and every on-plan label at 11 px or more on screen.
+- **Do** use logical properties so the interface mirrors for Arabic; keep the floor plan unmirrored.
+- **Do** set Arabic in Almarai at full weight, with the home's Arabic name in oxblood directly under its title.
+- **Do** make motion slow, eased (cubic-bezier(.16,1,.3,1)) and settling, and collapse it under prefers-reduced-motion.
+
+### Don't:
+- **Don't** use a white canvas, a blue primary button or retailer-style photo grids; that is the category default this world refuses.
+- **Don't** add a second ornament; the woven band is the only one.
+- **Don't** use gradients, glass or blur on surfaces.
+- **Don't** put white text on brass, or use oxblood or indigo as a primary-action fill.
+- **Don't** let a fit status rely on colour alone.
+- **Don't** shrink plan text below 11 px to make it fit; shorten it or leave it to the inspector.
+- **Don't** cast shadows from cards or rows at rest; only floating chrome and overlays get the float shadow.

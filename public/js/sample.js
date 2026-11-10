@@ -5,6 +5,7 @@ export function sampleHome() {
   const it = (sku, x, y, rot = 0) => ({ u: uid("i"), sku, x, y, rot });
   return {
     name: "Sample 1BR, Jumeirah Lake Towers",
+    nameAr: "شقة بغرفة نوم، أبراج بحيرات جميرا",
     partner: { on: false, name: "" },
     rooms: [
       {

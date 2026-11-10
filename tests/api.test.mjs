@@ -67,6 +67,7 @@ test("homes: create, list, update with versions, share, delete", async () => {
   const home = created.body.home;
   assert.equal(home.version, 1);
   assert.equal(home.rooms.length, 3);
+  assert.equal(home.nameAr, "شقة بغرفة نوم، أبراج بحيرات جميرا");
 
   const list = await c.call("GET", "/homes");
   assert.equal(list.body.homes.length, 1);

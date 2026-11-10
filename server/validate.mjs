@@ -74,6 +74,7 @@ export function validateHome(input) {
   const p = input.partner && typeof input.partner === "object" ? input.partner : {};
   return {
     name: str(input.name, 80, "Home name"),
+    nameAr: str(input.nameAr ?? "", 80, "Arabic home name", ""),
     partner: { on: p.on === true, name: str(p.name ?? "", 60, "Studio name", "") },
     rooms: clean,
   };

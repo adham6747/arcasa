@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "readex pro",
+        "createdAt": "2026-11-10T10:52:08.348Z",
+        "reason": "Claude: only used in the unchosen decision sketch .impeccable/mocks/decision/assigned.html (archived, never shipped); the app uses Almarai per DESIGN.md."
+      }
+    ]
+  }
+}

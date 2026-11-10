@@ -23,7 +23,7 @@ export const SANDBOXES = [
 ];
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const MESH = 0x42d6e0;
+const MESH = 0xd6b266;
 const CELL = 50;
 
 export function openScanner({ onDone, onManual, toast = () => {} }) {
@@ -50,11 +50,10 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
       <button class="btn primary big sc-finish" type="button" data-finish disabled>Finish scan</button>
     </div>
     <div class="sc-card" data-intro>
-      <div class="eyebrow">LiDAR scan · sandbox demo</div>
       <h2>Scan a room</h2>
       <p>Hold your phone upright and turn slowly around the room. Arcasa traces the walls, doors, windows and furniture as you go.</p>
       <p class="fine">Browsers can't read the iPhone's LiDAR sensor, so this demo scans a virtual room shown over your camera. Your phone's motion moves the view. Real rooms arrive with the iOS app.</p>
-      <fieldset class="sc-opts"><legend class="eyebrow">Sandbox room</legend>
+      <fieldset class="sc-opts"><legend>Choose a sandbox room</legend>
         ${SANDBOXES.map((s, i) => `<label class="sc-opt"><input type="radio" name="sb" value="${s.id}" ${i === 0 ? "checked" : ""}><span><strong>${esc(s.place)}</strong><span class="mono fine">${s.w} × ${s.d} cm · ${s.items.length} pieces</span></span></label>`).join("")}
       </fieldset>
       <button class="btn primary big" type="button" data-start>Open camera and start</button>
@@ -95,14 +94,14 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
   /* ---------- labels ---------- */
   function label(text) {
     const c = document.createElement("canvas"), x = c.getContext("2d"), fs = 40;
-    x.font = `600 ${fs}px "IBM Plex Sans", system-ui, sans-serif`;
+    x.font = `600 ${fs}px Almarai, system-ui, sans-serif`;
     const w = Math.ceil(x.measureText(text).width) + 36, h = 64;
     c.width = w; c.height = h;
-    x.font = `600 ${fs}px "IBM Plex Sans", system-ui, sans-serif`;
-    x.fillStyle = "rgba(6,18,20,0.82)";
+    x.font = `600 ${fs}px Almarai, system-ui, sans-serif`;
+    x.fillStyle = "rgba(31,25,21,0.85)";
     const r = 18;
     x.beginPath(); x.moveTo(r, 0); x.lineTo(w - r, 0); x.quadraticCurveTo(w, 0, w, r); x.lineTo(w, h - r); x.quadraticCurveTo(w, h, w - r, h); x.lineTo(r, h); x.quadraticCurveTo(0, h, 0, h - r); x.lineTo(0, r); x.quadraticCurveTo(0, 0, r, 0); x.fill();
-    x.fillStyle = "#ffffff"; x.textBaseline = "middle"; x.fillText(text, 18, h / 2 + 2);
+    x.fillStyle = "#F3E6D6"; x.textBaseline = "middle"; x.fillText(text, 18, h / 2 + 2);
     const tex = new THREE.CanvasTexture(c);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     sp.scale.set(w * 0.3, h * 0.3, 1);
@@ -114,10 +113,10 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
   const meshTex = (() => {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const x = c.getContext("2d");
-    x.strokeStyle = "rgba(66,214,224,0.95)"; x.lineWidth = 2;
+    x.strokeStyle = "rgba(214,178,102,0.95)"; x.lineWidth = 2;
     x.strokeRect(1, 1, 62, 62);
     x.beginPath(); x.moveTo(0, 64); x.lineTo(64, 0); x.stroke();
-    x.fillStyle = "rgba(66,214,224,0.18)"; x.fillRect(0, 0, 64, 64);
+    x.fillStyle = "rgba(214,178,102,0.2)"; x.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
   })();
   const cellMat = new THREE.MeshBasicMaterial({ map: meshTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -468,13 +467,13 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     const items = S.items.filter((i) => i.found);
     const missed = S.openings.filter((o) => !o.found).length;
     const card = $("[data-result]");
-    card.innerHTML = `<div class="eyebrow">Scan complete · ${Math.round(coverage() * 100)}% covered</div>
-      <h2>Room captured</h2>
+    card.innerHTML = `<h2>Room captured</h2>
+      <p class="fine">Scan complete · ${Math.round(coverage() * 100)}% of the room covered</p>
       <label class="field">Room name<input data-name maxlength="40" value="${esc(sb.name)}"></label>
       <dl class="kv"><dt>Width</dt><dd class="mono">${w} cm</dd><dt>Depth</dt><dd class="mono">${d} cm</dd><dt>Ceiling</dt><dd class="mono">${sb.h} cm</dd>
         <dt>Floor area</dt><dd class="mono">${((w * d) / 10000).toFixed(1)} m²</dd><dt>Doors</dt><dd class="mono">${doors.length}</dd><dt>Windows</dt><dd class="mono">${windows.length}</dd></dl>
       ${missed ? `<p class="fine">${missed} opening${missed > 1 ? "s were" : " was"} not scanned. You can scan again, or add ${missed > 1 ? "them" : "it"} later.</p>` : ""}
-      ${items.length ? `<div><div class="eyebrow">Furniture found</div><ul class="sc-list">${items.map((i) => `<li><span>${esc(i.p.name)}</span><span class="mono">${i.p.w}×${i.p.d}</span></li>`).join("")}</ul>
+      ${items.length ? `<div><h3>Furniture found</h3><ul class="sc-list">${items.map((i) => `<li><span>${esc(i.p.name)}</span><span class="mono">${i.p.w}×${i.p.d}</span></li>`).join("")}</ul>
         <label class="toggle"><input type="checkbox" data-keep checked> Add this furniture to the plan</label></div>` : `<p class="fine">No furniture was scanned.</p>`}
       <button class="btn primary big" type="button" data-add>Add room</button>
       <button class="btn big" type="button" data-again>Scan again</button>`;
