@@ -25,6 +25,28 @@
 </script>
 </head>
 <body>
+<!-- Launch: a home draws itself and fills with furniture while the app starts -->
+<div id="splash" class="splash" role="status" aria-live="polite">
+  <div class="splash-card">
+    <svg class="splash-home" viewBox="0 0 200 180" aria-hidden="true">
+      <rect class="sh-floor" x="36" y="78" width="128" height="84" rx="4"/>
+      <path class="sh-line sh-walls" pathLength="1" d="M36 80V162H164V80"/>
+      <path class="sh-line sh-roof" pathLength="1" d="M22 88 100 26 178 88"/>
+      <rect class="sh-piece sh-indigo" style="--d:1.0s" x="84" y="94" width="32" height="22" rx="4"/>
+      <rect class="sh-piece sh-rug" style="--d:1.15s" x="54" y="156" width="92" height="4" rx="2"/>
+      <g class="sh-piece" style="--d:1.3s"><rect class="sh-oxblood" x="68" y="126" width="64" height="18" rx="7"/><rect class="sh-oxblood" x="62" y="138" width="76" height="16" rx="7"/></g>
+      <g class="sh-piece" style="--d:1.45s"><rect class="sh-brass" x="141" y="104" width="16" height="13" rx="4"/><rect class="sh-door" x="148" y="117" width="2" height="38" rx="1"/></g>
+      <g class="sh-piece" style="--d:1.6s"><circle class="sh-olive" cx="50" cy="134" r="9"/><rect class="sh-door" x="45" y="142" width="10" height="13" rx="2.5"/></g>
+    </svg>
+    <p class="splash-text" id="splashText" data-i18n="loadingApp">Loading your home</p>
+    <div class="weave splash-weave" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </div>
+</div>
+<script>
+  if (document.documentElement.lang === "ar") document.getElementById("splashText").textContent = "جارٍ تجهيز منزلك";
+  // Never leave the splash up if the app script fails to start.
+  setTimeout(function () { var s = document.getElementById("splash"); if (s) s.remove(); }, 12000);
+</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-rooms" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M3.5 12h9v8.5M12.5 3.5V8"/></symbol>

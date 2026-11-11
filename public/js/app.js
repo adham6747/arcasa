@@ -892,4 +892,13 @@ async function boot() {
   if (LS.get("arcasa.guest", false)) return openHomes(true);
   showAuth();
 }
-boot();
+
+/* Launch splash: let the home finish furnishing itself, then fade to whatever boot showed. */
+const splashStart = performance.now();
+function hideSplash() {
+  const el = $("#splash"); if (!el) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wait = Math.max(0, (reduce ? 500 : 2600) - (performance.now() - splashStart));
+  setTimeout(() => { el.classList.add("leaving"); el.addEventListener("animationend", (e) => { if (e.target === el) el.remove(); }); setTimeout(() => el.remove(), 800); }, wait);
+}
+boot().finally(hideSplash);

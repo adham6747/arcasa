@@ -67,6 +67,7 @@ const S = {
   or: ["or", "أو"],
   exploreSample: ["explore a furnished sample flat", "استكشف شقة نموذجية مفروشة"],
   sampleNote: ["Sample catalog: retailers and prices are placeholders.", "كتالوج تجريبي: أسماء المتاجر والأسعار للعرض فقط."],
+  loadingApp: ["Loading your home", "جارٍ تجهيز منزلك"],
   loadingHomes: ["Loading your homes", "جارٍ تحميل منازلك"],
   offlineHomes: ["You're offline. Showing homes saved on this device.", "أنت غير متصل. نعرض المنازل المحفوظة على هذا الجهاز."],
   movedHomes: ["Moved {homes} from this device to your account.", "نُقل {homes} من هذا الجهاز إلى حسابك."],

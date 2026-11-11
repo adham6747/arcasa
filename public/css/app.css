@@ -339,6 +339,22 @@ td.num,th.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowra
 .loading .weave i:nth-child(3){animation-delay:.2s}
 .loading .weave i:nth-child(4){animation-delay:.3s}
 
+/* launch: a home draws itself, furniture settles in, the band weaves beneath the label */
+.splash{position:fixed;inset:0;z-index:90;background:var(--ground);display:flex;align-items:center;justify-content:center;padding:24px}
+.splash.leaving{animation:fadeOut .5s var(--ease) both;pointer-events:none}
+.splash-card{width:min(240px,62vw);display:flex;flex-direction:column;align-items:center;gap:14px}
+.splash-home{width:100%;height:auto;overflow:visible}
+.splash-home .sh-floor{fill:var(--floor);animation:fadeIn .7s .5s var(--ease) both}
+.splash-home .sh-line{fill:none;stroke:var(--wall);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .9s var(--ease) forwards}
+.splash-home .sh-roof{animation-delay:.35s}
+.splash-home .sh-piece{opacity:0;transform-box:fill-box;transform-origin:center bottom;animation:settle .8s var(--d,1s) var(--ease) forwards}
+.sh-indigo{fill:var(--indigo)} .sh-oxblood{fill:var(--oxblood)} .sh-brass{fill:var(--brass)} .sh-olive{fill:var(--fit-bg)} .sh-door{fill:var(--door)} .sh-rug{fill:var(--brass);fill-opacity:.45}
+.splash-text{font-size:16px;font-weight:700;color:var(--muted);text-align:center;opacity:0;animation:fadeIn .6s .9s var(--ease) forwards}
+.splash-weave{width:96px;opacity:0;animation:fadeIn .4s 1s var(--ease) forwards}
+.splash-weave i{transform-origin:left center;animation:weave 1.6s var(--ease) infinite}
+[dir="rtl"] .splash-weave i{transform-origin:right center}
+.splash-weave i:nth-child(2){animation-delay:.1s}.splash-weave i:nth-child(3){animation-delay:.2s}.splash-weave i:nth-child(4){animation-delay:.3s}
+
 /* scan complete: the room settles in */
 .building{position:fixed;inset:0;z-index:70;background:var(--ground);display:flex;align-items:center;justify-content:center;padding:24px;animation:fadeIn .35s var(--ease) both}
 .building.leaving{animation:fadeOut .45s var(--ease) both}
@@ -444,4 +460,6 @@ body.scanning{overflow:hidden}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .building-plan .bp-wall{stroke-dashoffset:0}
   .building-plan .bp-piece,.building-plan .bp-open,.loom .th,.loom .warp{opacity:1}
+  .splash-home .sh-line{stroke-dashoffset:0}
+  .splash-home .sh-piece,.splash-text,.splash-weave{opacity:1}
 }
