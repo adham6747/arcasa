@@ -4,6 +4,7 @@ import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
+import { furnitureModel } from "./models.js";
 
 const $ = (s) => document.querySelector(s);
 applyStatic();
@@ -615,11 +616,16 @@ function init3D() {
   if (!window.THREE) { toast(t("need3dNet")); return false; }
   T.r = new THREE.WebGLRenderer({ antialias: true });
   T.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  T.r.shadowMap.enabled = true; T.r.shadowMap.type = THREE.PCFSoftShadowMap;
   box.prepend(T.r.domElement);
   T.scene = new THREE.Scene();
   T.cam = new THREE.PerspectiveCamera(42, 1, 5, 20000);
-  T.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 0.75));
-  const dl = new THREE.DirectionalLight(0xffffff, 0.7); dl.position.set(-400, 900, 600); T.scene.add(dl);
+  T.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 0.5));
+  // The sun casts soft shadows so pieces sit on the floor; it is aimed at each room in build3D.
+  const dl = new THREE.DirectionalLight(0xffffff, 0.6); dl.castShadow = true;
+  dl.shadow.mapSize.set(2048, 2048); dl.shadow.bias = -0.0006; dl.shadow.radius = 3;
+  T.scene.add(dl, dl.target); T.sun = dl;
+  const fill = new THREE.DirectionalLight(0xfff4e6, 0.22); fill.position.set(700, 500, -600); T.scene.add(fill);
   T.group = new THREE.Group(); T.scene.add(T.group);
   T.theta = 0.65; T.phi = 0.95; T.zoom = 1;
   T.ray = new THREE.Raycaster();
@@ -690,7 +696,10 @@ function build3D() {
   while (g.children.length) g.remove(g.children[0]);
   T.groups = {}; T.pick = [];
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ color: tok("--floor"), roughness: 0.9 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(r.w / 2, 0, r.d / 2); g.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(r.w / 2, 0, r.d / 2); floor.receiveShadow = true; g.add(floor);
+  const S = Math.max(r.w, r.d), sc = T.sun.shadow.camera;
+  T.sun.position.set(r.w / 2 - S * 0.45, S * 1.3, r.d / 2 + S * 0.6); T.sun.target.position.set(r.w / 2, 0, r.d / 2);
+  sc.left = sc.bottom = -S * 0.85; sc.right = sc.top = S * 0.85; sc.near = 1; sc.far = S * 4; sc.updateProjectionMatrix();
   const size = Math.ceil(Math.max(r.w, r.d) / 50) * 50;
   const grid = new THREE.GridHelper(size, size / 50, tok("--muted"), tok("--muted"));
   grid.position.set(size / 2, 0.5, size / 2); grid.material.transparent = true; grid.material.opacity = 0.25; g.add(grid);
@@ -704,17 +713,25 @@ function build3D() {
   const accent = tok("--oxblood");
   for (const it of r.items) {
     const p = CAT[it.sku]; if (!p) continue;
-    const a = rectOf(it), h = Math.max(1, p.h), geo = new THREE.BoxGeometry(a.w, h, a.d), bad = issues(r, it).length, on = U.sel === it.u;
+    const a = rectOf(it), h = Math.max(1, p.h), bad = issues(r, it).length, on = U.sel === it.u;
     const grp = new THREE.Group();
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.75, emissive: bad ? 0x551111 : 0x000000 }));
-    m.position.y = h / 2; m.userData.u = it.u; grp.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: on ? accent : bad ? 0xc0392b : 0x1b2a2d, transparent: true, opacity: on ? 1 : 0.6 }));
-    e.position.y = h / 2; grp.add(e);
-    if (on) {
-      const ring = new THREE.Mesh(new THREE.PlaneGeometry(a.w + 16, a.d + 16), new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.25, depthWrite: false }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.8; grp.add(ring);
+    // The real-looking model, built at catalog size with its front on +Z, turned with the piece.
+    const model = furnitureModel(p);
+    model.rotation.y = it.rot % 180 ? Math.PI / 2 : 0;
+    if (bad) model.traverse((o) => { if (o.material && o.material.emissive) o.material.emissive.setHex(0x2a0505); });
+    grp.add(model);
+    // An invisible box over the footprint is what you grab, so thin legs and gaps are easy to pick.
+    const geo = new THREE.BoxGeometry(a.w, h, a.d);
+    const hit = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.y = h / 2; hit.userData.u = it.u; grp.add(hit);
+    if (on || bad) {
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(on ? geo : new THREE.PlaneGeometry(a.w, a.d)), new THREE.LineBasicMaterial({ color: on ? accent : 0xc0392b, transparent: true, opacity: on ? 0.9 : 0.8 }));
+      if (on) e.position.y = h / 2; else { e.rotation.x = -Math.PI / 2; e.position.y = 1.2; }
+      grp.add(e);
+      const ring = new THREE.Mesh(new THREE.PlaneGeometry(a.w + 16, a.d + 16), new THREE.MeshBasicMaterial({ color: on ? accent : 0xc0392b, transparent: true, opacity: on ? 0.25 : 0.18, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = p.cat === "rug" ? h + 0.4 : 0.8; grp.add(ring);
     }
-    g.add(grp); T.groups[it.u] = grp; T.pick.push(m); placeGroup(it);
+    g.add(grp); T.groups[it.u] = grp; T.pick.push(hit); placeGroup(it);
   }
   T.r.setClearColor(tok("--floor"));
   draw3D();
