@@ -161,3 +161,13 @@ test("fit check flags overlaps, walls and doors", async () => {
   assert.match(byId.c, /wall/);
   assert.match(byId.d, /door/);
 });
+
+test("pieces keep all four facings; other angles snap to the nearest quarter turn", async () => {
+  const { validateHome } = await import("../server/validate.mjs");
+  const home = sampleHome("en");
+  const angles = [0, 90, 180, 270, 360, -90, 100, "270", undefined, "x"];
+  const room = home.rooms[0];
+  room.items = angles.map((rot, i) => ({ u: "p" + i, sku: "s1", x: 0, y: 0, rot }));
+  const out = validateHome(home).rooms[0].items.map((i) => i.rot);
+  assert.deepEqual(out, [0, 90, 180, 270, 0, 270, 90, 270, 0, 0]);
+});

@@ -418,7 +418,16 @@ function planMarkup(r, opts = {}) {
     // Too small at full length: try the first two words ("طاولة قهوة", "Low TV"), then the first word alone.
     if (lf < minU) for (const k of [2, 1]) { const short = lab.split(" ").slice(0, k).join(" "); if (short !== lab && fitF(short) > lf) { lab = short; lf = fitF(short); } if (lf >= minU) break; }
     const fill = p.cat === "rug" ? "var(--ink)" : lum(p.color) < 0.55 ? "#F6ECDD" : "#241C17";
-    if (lf >= Math.max(fs * 0.34, minU)) s += `<text x="${a.x + a.w / 2}" y="${a.y + a.d / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${lf}" fill="${fill}">${esc(lab)}</text>`;
+    if (p.cat !== "rug") {
+      // The front edge (where you sit or open a door), matching the way the 3D model faces.
+      const rot = ((it.rot || 0) % 360 + 360) % 360, sw = Math.max(2.5, fs * 0.16), m = sw * 1.6;
+      const [x1, y1, x2, y2] = rot === 90 ? [a.x + a.w - m, a.y + a.d * 0.2, a.x + a.w - m, a.y + a.d * 0.8]
+        : rot === 180 ? [a.x + a.w * 0.2, a.y + m, a.x + a.w * 0.8, a.y + m]
+        : rot === 270 ? [a.x + m, a.y + a.d * 0.2, a.x + m, a.y + a.d * 0.8]
+        : [a.x + a.w * 0.2, a.y + a.d - m, a.x + a.w * 0.8, a.y + a.d - m];
+      s += `<line class="front" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${fill}" stroke-opacity=".55" stroke-width="${sw}" stroke-linecap="round"/>`;
+    }
+    if (lf >=Math.max(fs * 0.34, minU)) s += `<text x="${a.x + a.w / 2}" y="${a.y + a.d / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${lf}" fill="${fill}">${esc(lab)}</text>`;
     s += `</g>`;
   }
   const t = 10;
@@ -497,7 +506,7 @@ svg.addEventListener("keydown", (e) => {
   else return;
   e.preventDefault(); commit();
 });
-function rotate(it) { const a = rectOf(it); it.rot = (it.rot + 90) % 180; const b = rectOf(it); it.x = Math.round((it.x + (a.w - b.w) / 2) / 5) * 5; it.y = Math.round((it.y + (a.d - b.d) / 2) / 5) * 5; }
+function rotate(it) { const a = rectOf(it); it.rot = ((it.rot || 0) + 90) % 360; const b = rectOf(it); it.x = Math.round((it.x + (a.w - b.w) / 2) / 5) * 5; it.y = Math.round((it.y + (a.d - b.d) / 2) / 5) * 5; }
 function removeItem(u) { const r = room(); r.items = r.items.filter((i) => i.u !== u); if (U.sel === u) U.sel = null; commit(); toast(t("removedFromPlan")); }
 
 /* ---------- room tabs ---------- */
@@ -554,7 +563,7 @@ function renderInspector() {
       : `<p class="issue"><span class="fit">${t("fits")}</span>${t("fitsClear")}</p>`;
     el.classList.remove("collapsed");
     el.innerHTML = `<div class="ins-head">${fpSwatch(p)}
-        <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${esc(retailer(p.retailer))} · ${p.w} × ${p.d} × ${cm(p.h)} · ${t("atXY", { x: Math.round(a.x), y: Math.round(a.y) })}${it.rot ? " · " + t("turned") : ""}</p></div>
+        <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${esc(retailer(p.retailer))} · ${p.w} × ${p.d} × ${cm(p.h)} · ${t("atXY", { x: Math.round(a.x), y: Math.round(a.y) })}${it.rot ? " · " + t("turned") + " " + num(it.rot) + "°" : ""}</p></div>
         <span class="price">${AED(p.price)}</span></div>
       ${st}
       <div class="ins-acts"><button class="btn quiet" id="rotBtn" type="button">${icon("rotate")}${t("rotate")}</button><button class="btn quiet" id="deselBtn" type="button">${icon("check")}${t("done")}</button><button class="btn danger" id="delBtn" type="button">${icon("trash")}${t("remove")}</button></div>
@@ -717,7 +726,7 @@ function build3D() {
     const grp = new THREE.Group();
     // The real-looking model, built at catalog size with its front on +Z, turned with the piece.
     const model = furnitureModel(p);
-    model.rotation.y = it.rot % 180 ? Math.PI / 2 : 0;
+    model.rotation.y = ((it.rot || 0) * Math.PI) / 180;
     if (bad) model.traverse((o) => { if (o.material && o.material.emissive) o.material.emissive.setHex(0x2a0505); });
     grp.add(model);
     // An invisible box over the footprint is what you grab, so thin legs and gaps are easy to pick.

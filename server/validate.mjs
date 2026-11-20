@@ -66,7 +66,9 @@ export function validateHome(input) {
       const l = `${label} piece ${j + 1}`;
       if (!it || typeof it !== "object") bad(`${l} is not valid.`);
       if (!CAT[it.sku]) bad(`${l} uses an unknown catalog item.`);
-      const rot = Number(it.rot) % 180 === 90 ? 90 : 0;
+      // A piece faces one of four ways: 0, 90, 180 or 270 degrees. Anything else snaps to the nearest.
+      const q = Math.round(Number(it.rot) / 90);
+      const rot = Number.isFinite(q) ? (((q % 4) + 4) % 4) * 90 : 0;
       return { u: str(it.u, 40, `${l} id`), sku: it.sku, x: int(it.x, -2000, 4000, `${l} x`), y: int(it.y, -2000, 4000, `${l} y`), rot };
     });
     return room;

@@ -9,12 +9,12 @@ export const SANDBOXES = [
   {
     id: "jlt", name: isAr ? "غرفة المعيشة" : "Living room", place: isAr ? "شقة استوديو، أبراج بحيرات جميرا" : "Studio flat, Jumeirah Lake Towers", w: 520, d: 410, h: 265,
     doors: [{ wall: "W", off: 300, w: 90 }], windows: [{ wall: "N", off: 150, w: 220 }],
-    items: [{ sku: "s2", x: 160, y: 300, rot: 0 }, { sku: "c1", x: 215, y: 185, rot: 0 }, { sku: "t2", x: 185, y: 15, rot: 0 }, { sku: "a1", x: 420, y: 170, rot: 0 }],
+    items: [{ sku: "s2", x: 160, y: 300, rot: 180 }, { sku: "c1", x: 215, y: 185, rot: 0 }, { sku: "t2", x: 185, y: 15, rot: 0 }, { sku: "a1", x: 420, y: 170, rot: 270 }],
   },
   {
     id: "marina", name: isAr ? "غرفة النوم" : "Bedroom", place: isAr ? "غرفة النوم الرئيسية، دبي مارينا" : "Master bedroom, Dubai Marina", w: 400, d: 360, h: 270,
     doors: [{ wall: "S", off: 290, w: 85 }], windows: [{ wall: "E", off: 100, w: 180 }],
-    items: [{ sku: "b2", x: 103, y: 10, rot: 0 }, { sku: "w2", x: 10, y: 290, rot: 0 }],
+    items: [{ sku: "b2", x: 103, y: 10, rot: 0 }, { sku: "w2", x: 10, y: 290, rot: 180 }],
   },
   {
     id: "majlis", name: isAr ? "المجلس" : "Majlis", place: isAr ? "مجلس فيلا، البرشاء" : "Villa majlis, Al Barsha", w: 600, d: 480, h: 300,
@@ -198,7 +198,7 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     // Furniture already in the sandbox room.
     sb.items.forEach((it, idx) => {
       const p = CAT[it.sku];
-      const fw = it.rot ? p.d : p.w, fd = it.rot ? p.w : p.d, fh = Math.max(2, p.h);
+      const turned = it.rot % 180 !== 0, fw = turned ? p.d : p.w, fd = turned ? p.w : p.d, fh = Math.max(2, p.h);
       const mat = new THREE.MeshLambertMaterial({ color: p.color, transparent: true });
       mats.items.push(mat);
       const m = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), mat);
