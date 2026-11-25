@@ -55,6 +55,7 @@ const S = {
   switchLang: ["العربية", "English"],
   switchLangAria: ["Switch to Arabic", "التبديل إلى الإنجليزية"],
   language: ["Language", "اللغة"],
+  sounds: ["Sounds and vibration", "الأصوات والاهتزاز"],
   // homes
   account: ["Account", "الحساب"],
   yourHomes: ["Your homes", "منازلك"],

@@ -63,6 +63,7 @@ html[lang="ar"] body{line-height:1.6}
 .langbtn{align-self:flex-end;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--raised);color:var(--ink);font:700 15px/1 var(--font)}
 .langbtn:hover{background:var(--raised2)}
 .langrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:15px}
+.switch.setrow{justify-content:space-between;font-size:15px}
 
 /* the woven band: the one ornament */
 .weave{display:flex;height:6px;border-radius:3px;overflow:hidden}

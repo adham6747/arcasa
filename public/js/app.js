@@ -5,6 +5,7 @@ import { api, session, LS, publicOrigin } from "./api.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { furnitureModel } from "./models.js";
+import { sfx, soundOn, setSound } from "./sounds.js";
 
 const $ = (s) => document.querySelector(s);
 applyStatic();
@@ -197,6 +198,7 @@ function showBuilding(r) {
   box.classList.remove("leaving"); box.hidden = false;
   // Hold until the band is fully woven and has rested a moment, longer when furniture is settling in.
   const hold = reduce ? 700 : Math.max(2800, 1500 + items.length * 140 + 700);
+  sfx.build(items.length, hold / 1000, reduce);
   // Resolve first so the new room renders underneath, then fade the overlay away to reveal it.
   return new Promise((done) => setTimeout(() => {
     done();
@@ -298,7 +300,7 @@ $("#homesList").addEventListener("click", async (e) => {
     const id = d.dataset.del;
     if (U.confirm !== "del:" + id) { U.confirm = "del:" + id; renderHomes(U.lastList); setTimeout(() => { if (U.confirm === "del:" + id) { U.confirm = null; renderHomes(U.lastList); } }, 4000); return; }
     U.confirm = null;
-    try { await repo.remove(id); toast(t("homeDeleted")); if (LS.get("arcasa.lastHome") === id) LS.del("arcasa.lastHome"); openHomes(); }
+    try { await repo.remove(id); sfx.remove(); toast(t("homeDeleted")); if (LS.get("arcasa.lastHome") === id) LS.del("arcasa.lastHome"); openHomes(); }
     catch (err) { toast(err.message); }
   }
 });
@@ -314,7 +316,8 @@ $("#newHomeForm").addEventListener("submit", (e) => {
   createAndOpen({ name, partner: { on: false, name: "" }, rooms: [] });
 });
 $("#sampleBtn").onclick = () => createAndOpen(sampleHome(lang));
-$("#acctBtn").onclick = () => $("#acctDlg").showModal();
+$("#acctBtn").onclick = () => { $("#soundOn").checked = soundOn(); $("#acctDlg").showModal(); };
+$("#soundOn").addEventListener("change", (e) => setSound(e.target.checked));
 $("#acctClose").onclick = () => $("#acctDlg").close();
 $("#signOut").onclick = () => { $("#acctDlg").close(); session.set(null); LS.del("arcasa.guest"); LS.del("arcasa.lastHome"); showAuth(); };
 $("#guestSignup").onclick = () => showAuth("up");
@@ -482,6 +485,7 @@ svg.addEventListener("pointerdown", (e) => {
   const it = r.items.find((i) => i.u === U.sel);
   const p = toSvg(e);
   drag = { it, ox: p.x - it.x, oy: p.y - it.y, moved: false };
+  sfx.pick();
   svg.setPointerCapture(e.pointerId);
   renderPlan(); renderInspector();
   svg.focus({ preventScroll: true, focusVisible: false }); // keyboard nudging works after a tap, without a keyboard focus ring
@@ -491,9 +495,9 @@ svg.addEventListener("pointermove", (e) => {
   const r = room(), p = toSvg(e), a = rectOf(drag.it);
   let x = Math.round((p.x - drag.ox) / 5) * 5, y = Math.round((p.y - drag.oy) / 5) * 5;
   x = Math.max(-a.w * 0.6, Math.min(r.w - a.w * 0.4, x)); y = Math.max(-a.d * 0.6, Math.min(r.d - a.d * 0.4, y));
-  if (x !== drag.it.x || y !== drag.it.y) { drag.it.x = Math.round(x); drag.it.y = Math.round(y); drag.moved = true; renderPlan(); }
+  if (x !== drag.it.x || y !== drag.it.y) { if (!drag.moved) sfx.lift(); drag.it.x = Math.round(x); drag.it.y = Math.round(y); drag.moved = true; renderPlan(); }
 });
-const endDrag = () => { if (!drag) return; const m = drag.moved; drag = null; if (m) commit(); };
+const endDrag = () => { if (!drag) return; const { moved, it } = drag; drag = null; if (moved) { sfx.drop(doesntFit(it)); commit(); } };
 svg.addEventListener("pointerup", endDrag);
 svg.addEventListener("pointercancel", endDrag);
 svg.addEventListener("keydown", (e) => {
@@ -506,8 +510,10 @@ svg.addEventListener("keydown", (e) => {
   else return;
   e.preventDefault(); commit();
 });
-function rotate(it) { const a = rectOf(it); it.rot = ((it.rot || 0) + 90) % 360; const b = rectOf(it); it.x = Math.round((it.x + (a.w - b.w) / 2) / 5) * 5; it.y = Math.round((it.y + (a.d - b.d) / 2) / 5) * 5; }
-function removeItem(u) { const r = room(); r.items = r.items.filter((i) => i.u !== u); if (U.sel === u) U.sel = null; commit(); toast(t("removedFromPlan")); }
+function rotate(it) { const a = rectOf(it); it.rot = ((it.rot || 0) + 90) % 360; const b = rectOf(it); it.x = Math.round((it.x + (a.w - b.w) / 2) / 5) * 5; it.y = Math.round((it.y + (a.d - b.d) / 2) / 5) * 5; sfx.turn(doesntFit(it)); }
+function removeItem(u) { const r = room(); r.items = r.items.filter((i) => i.u !== u); if (U.sel === u) U.sel = null; sfx.remove(); commit(); toast(t("removedFromPlan")); }
+/** True when a piece sticks out past a wall or overlaps another piece. A blocked door swing is only a warning, so it doesn't count. */
+function doesntFit(it) { const r = room(); return !!r && issues(r, it).some((x) => x.lvl === "bad"); }
 
 /* ---------- room tabs ---------- */
 function renderTabs() {
@@ -549,7 +555,9 @@ $("#catList").addEventListener("click", (e) => {
   r.items.push(it); U.sel = it.u;
   if (window.matchMedia("(max-width:999px)").matches) setMTab("plan");
   commit();
-  toast(issues(r, it).length ? t("placedWarn") : t("placed", { name: pName(p) }));
+  const iss = issues(r, it).length;
+  if (iss) sfx.warn(); else sfx.place();
+  toast(iss ? t("placedWarn") : t("placed", { name: pName(p) }));
 });
 
 /* ---------- inspector ---------- */
@@ -573,7 +581,7 @@ function renderInspector() {
     $("#rotBtn").onclick = () => { rotate(it); commit(); };
     $("#delBtn").onclick = () => removeItem(it.u);
     $("#deselBtn").onclick = () => { U.sel = null; renderEditor(); };
-    el.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(t("swapped", { name: pName(q), amount: AED(p.price - q.price) })); it.sku = q.id; commit(); }));
+    el.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(t("swapped", { name: pName(q), amount: AED(p.price - q.price) })); it.sku = q.id; sfx.place(); commit(); }));
     return;
   }
   const n = r.items.length, bad = r.items.filter((i) => issues(r, i).length).length, cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
@@ -586,7 +594,7 @@ function renderInspector() {
     <button class="btn small danger${armed ? " armed" : ""}" id="rmRoom" type="button" style="align-self:flex-start">${armed ? t("tapAgainRoom") : t("removeRoom")}</button>`;
   $("#rmRoom").onclick = () => {
     if (!armed) { U.confirm = "room:" + r.id; renderInspector(); setTimeout(() => { if (U.confirm === "room:" + r.id) { U.confirm = null; renderInspector(); } }, 4000); return; }
-    U.confirm = null; U.home.rooms = U.home.rooms.filter((x) => x.id !== r.id); U.active = null; commit(); toast(t("roomRemoved"));
+    U.confirm = null; U.home.rooms = U.home.rooms.filter((x) => x.id !== r.id); U.active = null; sfx.remove(); commit(); toast(t("roomRemoved"));
   };
 }
 
@@ -654,7 +662,8 @@ function init3D() {
       const it = r.items.find((i) => i.u === hit.object.userData.u);
       if (it) {
         if (U.sel !== it.u) { U.sel = it.u; build3D(); renderInspector(); }
-        drag = { it, ox: it.x - fp.x, oy: it.y - fp.z };
+        drag = { it, ox: it.x - fp.x, oy: it.y - fp.z, lifted: false };
+        sfx.pick();
       }
     }
   });
@@ -667,7 +676,7 @@ function init3D() {
       const a = rectOf(drag.it);
       let x = Math.round((fp.x + drag.ox) / 5) * 5, y = Math.round((fp.z + drag.oy) / 5) * 5;
       x = Math.max(-a.w * 0.6, Math.min(r.w - a.w * 0.4, x)); y = Math.max(-a.d * 0.6, Math.min(r.d - a.d * 0.4, y));
-      if (x !== drag.it.x || y !== drag.it.y) { drag.it.x = x; drag.it.y = y; placeGroup(drag.it); draw3D(); }
+      if (x !== drag.it.x || y !== drag.it.y) { if (!drag.lifted) { drag.lifted = true; sfx.lift(); } drag.it.x = x; drag.it.y = y; placeGroup(drag.it); draw3D(); }
       return;
     }
     if (pts.size === 2) {
@@ -683,7 +692,7 @@ function init3D() {
   const up = (e) => {
     pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
     if (pts.size) return;
-    if (drag) { drag = null; if (moved) commit(); else renderEditor(); }
+    if (drag) { const { it, lifted } = drag; drag = null; if (lifted) sfx.drop(doesntFit(it)); if (moved) commit(); else renderEditor(); }
     else if (!moved && U.sel) { U.sel = null; renderEditor(); }
     start = null;
   };
