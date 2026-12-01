@@ -218,6 +218,9 @@ const S = {
   noMatch: ["Nothing matches these filters. Try another style, or turn off “Fits only”.", "لا شيء يطابق هذه التصفية. جرّب نمطًا آخر، أو أوقف «المناسب فقط»."],
   placedWarn: ["Placed. Drag it to a clear spot to fix the warning.", "تمت الإضافة. اسحبها إلى مكان خالٍ لإصلاح التنبيه."],
   placed: ["Placed {name}", "تمت إضافة {name}"],
+  placedColour: ["Placed {name} in {colour}", "تمت إضافة {name} باللون {colour}"],
+  colour: ["Colour", "اللون"],
+  coloursFor: ["Colours for {name}", "ألوان {name}"],
   // list and sharing
   shoppingList: ["Shopping list", "قائمة المشتريات"],
   wholeHome: ["Whole home", "المنزل كاملًا"],
@@ -362,7 +365,10 @@ export function t(key, vars = {}) {
 
 /* ---------- catalog ---------- */
 const STYLE_AR = { modern: "عصري", minimalist: "بسيط", scandinavian: "إسكندنافي", arabic: "عربي / مجلس", industrial: "صناعي" };
-const CAT_AR = { sofa: "كنب", chair: "كراسي", table: "طاولات قهوة", dining: "طاولات طعام", bed: "أسرّة", storage: "تخزين", desk: "مكاتب", tv: "وحدات تلفزيون", rug: "سجاد" };
+const CAT_AR = {
+  sofa: "كنب", chair: "كراسي", table: "طاولات قهوة", sidetable: "طاولات جانبية", dining: "طاولات طعام", bed: "أسرّة",
+  nightstand: "طاولات بجانب السرير", storage: "تخزين", desk: "مكاتب", tv: "وحدات تلفزيون", rug: "سجاد", outdoor: "أثاث الشرفة",
+};
 const RETAILER_AR = { "Dunes Living": "دونز ليفينغ", "Palm & Oak": "بالم آند أوك", "Saffron Home": "سافرون هوم", "Majlis House": "مجلس هاوس" };
 const NAME_AR = {
   s1: "كنبة ساحل بثلاثة مقاعد", s2: "كنبة نور بثلاثة مقاعد", s3: "كنبة لينا بمقعدين", s4: "كنبة كورنيش الزاوية",
@@ -375,10 +381,21 @@ const NAME_AR = {
   k1: "مكتب عمل", k2: "مكتب ورشة", k3: "كرسي مكتب",
   t1: "وحدة تلفزيون منخفضة", t2: "وحدة تلفزيون فولاذية",
   r1: "سجادة جوت، 200 × 300", r2: "سجادة كليم، 160 × 230",
+  n1: "طاولة سرير من البلوط", n2: "طاولة سرير مضلّعة", n3: "خزانة سرير بمقابض نحاسية",
+  w6: "خزانة بستة أدراج", w7: "خزانة أحذية بثلاثة أبواب قلّابة", w8: "مكتبة طويلة",
+  e1: "طاولة جانبية مستديرة", e2: "طاولة جانبية نحاسية بشكل طبلة", e3: "طاولة كونسول ضيقة",
+  o1: "طقم جلسة شرفة (طاولة وكرسيان)", o2: "كرسي استرخاء من خشب التيك", o3: "جلسة مجلس خارجية على شكل زاوية",
 };
 export const pName = (p) => (isAr && NAME_AR[p.id]) || p.name;
 export const styleName = (k, en) => (isAr && STYLE_AR[k]) || en;
 export const catName = (k, en) => (isAr && CAT_AR[k]) || en;
+const COLOUR_AR = {
+  "Stone grey": "رمادي حجري", "Ink blue": "أزرق حبري", Sand: "رملي", Oat: "شوفاني", Sage: "أخضر مريمية", Clay: "طيني",
+  Teal: "أزرق مخضرّ", Mustard: "خردلي", Blush: "وردي فاتح", Slate: "رمادي أردوازي", Mink: "بني رمادي", Ivory: "عاجي",
+  Natural: "طبيعي", Bleached: "فاتح", Charcoal: "فحمي",
+};
+/** A catalog colour's name ("Sage"), in the current language. */
+export const colourName = (name) => (isAr && COLOUR_AR[name]) || name;
 const ROOMTYPE_AR = { living: "غرفة المعيشة", bedroom: "غرفة النوم", dining: "غرفة الطعام", kids: "غرفة الأطفال", study: "المكتب", majlis: "المجلس", balcony: "الشرفة", other: "أخرى" };
 export const roomTypeName = (k, en) => (isAr && ROOMTYPE_AR[k]) || en;
 export const retailer = (r) => (isAr && RETAILER_AR[r]) || r;

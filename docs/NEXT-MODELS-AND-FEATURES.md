@@ -26,10 +26,14 @@ Do one item at a time, show me the result, then wait for me.
 
 ## Part 1: new furniture models
 
-The catalog has 34 pieces in 9 categories (sofas, chairs, coffee tables, dining, beds, storage, desks, TV units, rugs).
+The catalog has 46 pieces in 12 categories (sofas, chairs, coffee tables, side tables, dining, beds, bedside tables,
+storage, desks, TV units, rugs, balcony).
 The gaps below are the ones people notice first when furnishing a UAE flat.
 
-### Tier 1: fill the rooms people actually furnish
+### Tier 1: fill the rooms people actually furnish (done)
+
+Built in December 2026: all twelve pieces below, the three new categories, and balcony pieces offered only in
+rooms whose type is Balcony (or anywhere when the Balcony category is picked).
 
 Bedrooms and entrances are thin today (no nightstands, no dresser, no shoe cabinet), and there's nothing for
 the balcony, which most UAE flats have.
@@ -165,6 +169,8 @@ number of lights in a room capped at 6.
 ```
 
 ### Upgrades to models you already have
+
+Colour variants are done (s1, s2, a2, b2 and r1, three colours each; COLORS in catalog.js). Size variants are next.
 
 ```
 Add colour variants to existing pieces: let a catalog row carry "colors": [{ name, hex }]. The catalog

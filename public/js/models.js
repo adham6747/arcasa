@@ -65,6 +65,8 @@ function projectUVs(geo, size) {
 const WOOD = { oak: 0xb98a55, light: 0xd8bf98, walnut: 0x5e3d24, dark: 0x3b2a1e };
 const METAL = { black: 0x262626, brass: 0xb08a3e, chrome: 0xc4c8cc };
 const LINEN = 0xf1ece2, COTTON = 0xf6f3ee;
+/** Small brass fittings (knobs, handles): less metallic than brass surfaces, so they stay warm at handle size. */
+const fitting = () => mat(METAL.brass, 0.4, 0.4);
 
 /* ---------- shapes ---------- */
 function mesh(g, geo, m, x, y, z, rot) {
@@ -193,6 +195,16 @@ const kilimTex = (c) => canvasTex("kilim" + css(c), 320, 460, (x, w, h, r) => {
   }
   for (let y = 0; y < h; y += 3) { x.fillStyle = `rgba(0,0,0,${0.03 + r() * 0.04})`; x.fillRect(0, y, w, 1); }
 });
+/** Hammered metal: overlapping dents, each lit on one side and shaded on the other. */
+const hammerTex = (c) => canvasTex("hammer" + css(c), 256, 256, (x, w, h, r) => {
+  x.fillStyle = css(c); x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 520; i++) {
+    const cx = r() * w, cy = r() * h, rad = 5 + r() * 8;
+    const gr = x.createRadialGradient(cx - rad * 0.35, cy - rad * 0.35, 0, cx, cy, rad);
+    gr.addColorStop(0, `rgba(255,244,214,${0.12 + r() * 0.16})`); gr.addColorStop(0.6, "rgba(0,0,0,0)"); gr.addColorStop(1, `rgba(70,46,12,${0.05 + r() * 0.08})`);
+    x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, rad, 0, 7); x.fill();
+  }
+}, [1, 1]);
 
 /* ---------- sofas ---------- */
 function sofa(p, o = {}) {
@@ -501,6 +513,147 @@ function shelving(p) {
   return g;
 }
 
+function dresser(p, cols = 2, rows = 3) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, legH = 12;
+  const body = skin(p, 1, 0.6), front = skin(p, 1.03, 0.55), pull = mat(METAL.black, 0.45, 0.6);
+  legs(g, "wood", W, D, legH + 1, 7);
+  box(g, body, W, H - legH, D - 2, 0, legH, -1);
+  const fw = (W - 3) / cols, fh = (H - legH - 3) / rows;
+  for (let c = 0; c < cols; c++) for (let k = 0; k < rows; k++) {
+    const x = -W / 2 + 1.5 + fw * (c + 0.5), y = legH + 1.5 + fh * k;
+    box(g, front, fw - 0.8, fh - 0.8, 1.2, x, y + 0.4, D / 2 - 1.4);
+    box(g, pull, Math.min(16, fw * 0.3), 1, 0.8, x, y + fh - 5, D / 2 - 0.4);
+  }
+  return g;
+}
+function shoeCabinet(p, n = 3) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, legH = 10;
+  const body = skin(p, 1, 0.6), flap = skin(p, 1.05, 0.5), groove = mat(tone(p.color, 0.45), 0.8);
+  legs(g, "metal", W, D, legH + 1, 4);
+  box(g, body, W, H - legH, D - 1.7, 0, legH, -0.85);
+  // The flaps tilt open from their bottom edge; each has a finger groove along its top.
+  const fh = (H - legH - 2) / n;
+  for (let k = 0; k < n; k++) {
+    const y = legH + 1 + fh * k;
+    box(g, flap, W - 2, fh - 0.8, 1.2, 0, y + 0.4, D / 2 - 1.1);
+    box(g, groove, W * 0.55, 1.4, 0.3, 0, y + fh - 4, D / 2 - 0.35);
+  }
+  return g;
+}
+const SPINES = [0x6e2a22, 0x2e3a57, 0xb08a3e, 0xe5dbc9, 0x4a3b30, 0x8a9096, 0x5d6b4e];
+/** A row of books on a shelf at y0, from x0 to x1, each a simple coloured box. */
+function books(g, r, x0, x1, y0, maxH, depth) {
+  let x = x0;
+  while (x < x1 - 4) {
+    const bw = Math.min(x1 - x, 2.5 + r() * 3), bh = Math.min(maxH, 19 + r() * 11);
+    box(g, mat(SPINES[Math.floor(r() * SPINES.length)], 0.8), bw, bh, depth - r() * 4, x + bw / 2, y0, 0);
+    x += bw + 0.3;
+  }
+}
+function bookcase(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, r = rng(29);
+  const wood = surface(p, woodTex, 1, 0.55), back = surface(p, woodTex, 0.86, 0.7);
+  for (const s of [-1, 1]) box(g, wood, 2, H, D, s * (W / 2 - 1), 0, 0);
+  box(g, back, W - 4, H - 6, 1, 0, 6, -D / 2 + 0.5);
+  box(g, wood, W - 4, 6, D - 3, 0, 0, -1.5);
+  // Six boards make five open shelves.
+  const step = (H - 8) / 5, inner = W - 4;
+  for (let i = 0; i <= 5; i++) box(g, wood, inner, 2, D - 1, 0, 6 + i * step, -0.5);
+  const y = (i) => 8 + i * step;
+  books(g, r, -inner / 2 + 2, inner / 2 - 2, y(1), step - 4, D - 6);
+  books(g, r, -inner / 2 + 2, 4, y(2), step - 4, D - 6);
+  box(g, textured(caneTex(0xc49a62), 0.9), 26, 18, D - 8, inner / 4 + 2, y(2), 0);
+  books(g, r, 6, inner / 2 - 2, y(3), step - 4, D - 6);
+  for (let k = 0; k < 4; k++) box(g, mat(SPINES[(k + 2) % SPINES.length], 0.8), 24 - k * 2, 3, D - 12 - k, -inner / 4, y(3) + k * 3, 0);
+  cyl(g, mat(0xd9cfc0, 0.6), 7, 5.5, 14, inner / 5, y(4), 0, 20);
+  ball(g, mat(0x4f6b3a, 0.9), 8.5, inner / 5, y(4) + 14 + 6.5, 0);
+  box(g, textured(caneTex(0xc49a62), 0.9), 30, 20, D - 8, 0, y(0), 0);
+  return g;
+}
+
+/* ---------- bedside and side tables ---------- */
+/** An oak box with one drawer and an open shelf below, on four tapered legs. */
+function oakNightstand(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, legH = 16, bodyH = H - legH;
+  const wood = surface(p, woodTex, 1, 0.55), inner = surface(p, woodTex, 0.7, 0.7), knob = fitting();
+  legs(g, "wood", W, D, legH + 1, 5);
+  box(g, wood, W, 2.5, D, 0, H - 2.5, 0);
+  box(g, wood, W, 2, D - 2.4, 0, legH, -1.2);
+  for (const s of [-1, 1]) box(g, wood, 2, bodyH - 2.5, D - 2.4, s * (W / 2 - 1), legH, -1.2);
+  box(g, inner, W - 4, bodyH - 2.5, 1.2, 0, legH, -D / 2 + 0.6);
+  const dh = 13, dy = H - 2.5 - dh;
+  box(g, wood, W - 4, 1.5, D - 3, 0, dy - 1.5, -1.5);
+  box(g, wood, W - 4.6, dh - 0.6, 2, 0, dy, D / 2 - 3.4);
+  ball(g, knob, 1.4, 0, dy + dh / 2, D / 2 - 1.4);
+  books(g, rng(5), -W / 2 + 4, -W / 2 + 18, legH + 2, 16, D - 10);
+  return g;
+}
+/** A fluted (reeded) front on a recessed plinth. */
+function flutedNightstand(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, plinth = 7;
+  const body = skin(p, 1, 0.55), flute = skin(p, 1.08, 0.5);
+  box(g, skin(p, 0.75, 0.6), W - 6, plinth, D - 6, 0, 0, -1);
+  box(g, body, W, H - plinth - 2.5, D - 1.5, 0, plinth, -0.75);
+  box(g, skin(p, 1.02, 0.45), W, 2.5, D, 0, H - 2.5, 0);
+  const n = Math.floor((W - 3) / 2.6), x0 = -((n - 1) * 2.6) / 2;
+  for (let i = 0; i < n; i++) cyl(g, flute, 1.2, 1.2, H - plinth - 4.5, x0 + i * 2.6, plinth + 1, D / 2 - 1.5, 10);
+  box(g, mat(tone(p.color, 0.55), 0.8), W - 2, 0.5, 1.4, 0, H - 2.5 - 15, D / 2 - 1);
+  return g;
+}
+/** A dark chest of two drawers with carved panels and small brass handles, on bracket feet. */
+function carvedNightstand(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, feet = 8;
+  const wood = surface(p, woodTex, 1, 0.55), carve = surface(p, woodTex, 1.25, 0.6), brass = fitting();
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, wood, 7, feet + 1, 7, sx * (W / 2 - 4.5), 0, sz * (D / 2 - 4.5) - 1);
+  box(g, wood, W - 2, H - feet - 3, D - 3, 0, feet, -1.5);
+  box(g, wood, W, 3, D, 0, H - 3, 0);
+  const bodyH = H - feet - 3, dh = (bodyH - 4.5) / 2;
+  for (let k = 0; k < 2; k++) {
+    const y = feet + 1.5 + k * (dh + 1.5);
+    box(g, wood, W - 5, dh, 1.5, 0, y, D / 2 - 2.25);
+    box(g, carve, W - 13, dh - 7, 0.6, 0, y + 3.5, D / 2 - 1.2);
+    for (const s of [-1, 1]) box(g, wood, dh * 0.32, dh * 0.32, 0.6, s * (W / 4 + 2), y + dh / 2 - dh * 0.16, D / 2 - 0.8, [0, 0, Math.PI / 4]);
+    box(g, brass, 9, 1.1, 1.1, 0, y + dh / 2 - 0.55, D / 2 - 0.55);
+    for (const s of [-1, 1]) box(g, brass, 1, 1, 1, s * 4, y + dh / 2 - 0.5, D / 2 - 1.4);
+  }
+  return g;
+}
+/** A round top on a tapered pedestal and a round foot. */
+function roundSideTable(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, R = Math.min(W, D) / 2 - 0.3;
+  const top = skin(p, 1, 0.45), base = skin(p, 0.9, 0.5);
+  cyl(g, top, R, R - 0.6, 3, 0, H - 3, 0, 48);
+  cyl(g, base, 7, 4, 4, 0, H - 7, 0, 24);
+  cyl(g, base, 4, 5.5, H - 9, 0, 2, 0, 24);
+  cyl(g, base, R * 0.6, R * 0.64, 2, 0, 0, 0, 40);
+  return g;
+}
+/** A hammered brass drum, darker in a band near its top and its bottom. */
+function brassDrum(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, R = Math.min(W, D) / 2 - 0.4;
+  const brass = surface(p, hammerTex, 1, 0.42, { metalness: 0.3 }), band = surface(p, hammerTex, 0.72, 0.45, { metalness: 0.3 });
+  const parts = [
+    cyl(g, brass, R - 0.4, R - 0.4, H - 2, 0, 0, 0, 48),
+    cyl(g, band, R, R, 5, 0, 3, 0, 48),
+    cyl(g, band, R, R, 5, 0, H - 9, 0, 48),
+    cyl(g, brass, R - 0.2, R - 0.4, 2, 0, H - 2, 0, 48),
+  ];
+  mesh(g, new THREE.TorusGeometry(R - 0.8, 0.6, 8, 48), band, 0, H - 0.6, 0, [Math.PI / 2, 0, 0]);
+  for (const m of parts) projectUVs(m.geometry, 24);
+  return g;
+}
+/** A narrow console: slim top and apron, four slim legs, and a low shelf with a basket. */
+function consoleTable(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
+  const wood = surface(p, woodTex, 1, 0.55), leg = surface(p, woodTex, 0.9, 0.6);
+  box(g, wood, W, 3, D, 0, H - 3, 0);
+  box(g, wood, W - 6, 6, D - 6, 0, H - 9, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, leg, 3.5, H - 3, 3.5, sx * (W / 2 - 3.5), 0, sz * (D / 2 - 3.5));
+  box(g, wood, W - 7, 2, D - 7, 0, 14, 0);
+  box(g, textured(caneTex(0xc49a62), 0.9), 30, 14, D - 12, -W / 4, 16, 0);
+  return g;
+}
+
 /* ---------- desks and TV units ---------- */
 function workDesk(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, wood = surface(p, woodTex, 1, 0.55), leg = skin(p, 0.85, 0.6);
@@ -538,6 +691,75 @@ function steelTv(p) {
   return g;
 }
 
+/* ---------- balcony ---------- */
+const OUTDOOR_FABRIC = 0xe6dfd0;
+/** A folding bistro chair in painted metal, facing +Z inside its own pivot, its back no taller than top. */
+function bistroChair(g, m, x, z, ry, top) {
+  const s = part(g, x, 0, z, ry), w = 40, d = 42, fw = w / 2 - 2, seatY = 44;
+  for (const sx of [-1, 1]) {
+    box(s, m, 2.2, seatY - 2.5, 2.2, sx * fw, 0, d / 2 - 4);
+    box(part(s, sx * fw, 0, -d / 2 + 7, 0, -0.08), m, 2.2, top, 2.2, 0, 0, 0);
+    box(s, m, 1.6, 2.5, d - 6, sx * fw, seatY - 2.5, 0);
+  }
+  for (let k = 0; k < 5; k++) box(s, m, w - 3, 1.4, 6.4, 0, seatY, -d / 2 + 5 + k * 8);
+  const back = part(s, 0, 0, -d / 2 + 7, 0, -0.08);
+  for (const y of [top - 2.5, top - 9, top - 15.5]) box(back, m, 2 * fw, 3.5, 1.4, 0, y, 0);
+  box(s, m, 2 * fw, 1.6, 1.6, 0, 14, d / 2 - 4);
+}
+/** A small round metal table between two folding chairs, all inside the set's footprint. */
+function bistroSet(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, R = Math.min(D / 2 - 2, 31);
+  const metal = skin(p, 1, 0.45, 0.5), dark = skin(p, 0.8, 0.5, 0.5);
+  cyl(g, metal, R, R, 1.5, 0, H - 2.2, 0, 48);
+  mesh(g, new THREE.TorusGeometry(R - 0.7, 0.7, 8, 48), metal, 0, H - 1.4, 0, [Math.PI / 2, 0, 0]);
+  cyl(g, dark, 1.8, 1.8, H - 5, 0, 2, 0, 12);
+  for (let k = 0; k < 3; k++) { const a = part(g, 0, 0, 0, (k * 2 * Math.PI) / 3 + Math.PI / 6); box(a, dark, R * 0.75, 2, 3, R * 0.37, 0, 0); }
+  for (const sx of [-1, 1]) bistroChair(g, metal, sx * (W / 2 - 21), 0, sx < 0 ? Math.PI / 2 : -Math.PI / 2, H - 1.5);
+  return g;
+}
+/** A low teak lounge chair with slatted seat, wide arms and a reclined back, in outdoor cushions. */
+function teakLounge(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
+  const teak = surface(p, woodTex, 1, 0.65), fab = mat(OUTDOOR_FABRIC, 0.95);
+  const armY = 58, sx = W / 2 - 3, inner = W - 10;
+  for (const s of [-1, 1]) {
+    box(g, teak, 5, armY, 5, s * sx, 0, D / 2 - 5);
+    box(g, teak, 5, armY, 5, s * sx, 0, -D / 2 + 9);
+    box(g, teak, 4, 5, D - 16, s * sx, 12, -2);
+    box(g, teak, 7, 3.5, D - 4, s * (W / 2 - 3.5), armY, 0);
+  }
+  box(g, teak, inner, 6, 3, 0, 22, D / 2 - 5);
+  box(g, teak, inner, 6, 3, 0, 22, -D / 2 + 14);
+  for (let z = -D / 2 + 17; z <= D / 2 - 9; z += 7) box(g, teak, inner, 1.6, 5, 0, 28, z);
+  soft(g, fab, inner - 1, 12, D - 24, 4, 0, 29.5, 5);
+  const back = part(g, 0, 30, -D / 2 + 17, 0, -0.35);
+  for (const s of [-1, 1]) box(back, teak, 4, 42, 4, s * (inner / 2 - 2), 0, 0);
+  for (const y of [12, 26, 38]) box(back, teak, inner - 4, 4, 2, 0, y, -1);
+  soft(back, fab, inner - 2, 40, 11, 5, 0, 3, 7);
+  return g;
+}
+/** A low L-shaped majlis for a balcony: woven base, seat and back cushions in the piece's outdoor fabric. */
+function outdoorMajlis(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, sd = 75, baseH = 18, seatT = 13, seatY = baseH;
+  const base = textured(caneTex(0x7d6c58), 0.9), fab = skin(p, 1, 0.95), back = skin(p, 0.88, 0.95);
+  box(g, base, W, baseH, sd, 0, 0, -D / 2 + sd / 2);
+  box(g, base, sd, baseH, D - sd, -W / 2 + sd / 2, 0, -D / 2 + sd + (D - sd) / 2);
+  // Seat cushions: three along the back (the first fills the corner), one along the side.
+  const x0 = -W / 2, cw = W / 3, front = -D / 2 + sd;
+  for (let i = 0; i < 3; i++) soft(g, fab, cw - 1.5, seatT, sd - 18, 4.5, x0 + cw * (i + 0.5), seatY, -D / 2 + 18 + (sd - 18) / 2);
+  soft(g, fab, sd - 18, seatT, D - sd - 1.5, 4.5, -W / 2 + 18 + (sd - 18) / 2, seatY, front + (D - sd) / 2);
+  // Back cushions lean on the wall behind each run.
+  const bh = H - seatY - seatT - 2;
+  for (let i = 0; i < 3; i++) soft(part(g, x0 + cw * (i + 0.5), seatY + seatT, -D / 2 + 13, 0, -0.12), back, cw - 2, bh, 16, 6, 0, 0, 0);
+  soft(part(g, -W / 2 + 13, seatY + seatT, front + (D - sd) / 2, Math.PI / 2, -0.12), back, D - sd - 4, bh, 16, 6, 0, 0, 0);
+  // A bolster at each open end, and two accent cushions.
+  mesh(g, new THREE.CylinderGeometry(9, 9, sd - 24, 24), back, W / 2 - 10, seatY + seatT + 9, -D / 2 + 18 + (sd - 24) / 2, [Math.PI / 2, 0, 0]);
+  mesh(g, new THREE.CylinderGeometry(9, 9, sd - 24, 24), back, -W / 2 + 18 + (sd - 24) / 2, seatY + seatT + 9, D / 2 - 10, [0, 0, Math.PI / 2]);
+  soft(part(g, x0 + cw * 0.5 + 8, seatY + seatT, -D / 2 + 30, 0.35, -0.3), mat(0x2e3a57, 0.95), 36, 34, 11, 8, 0, 0, 0);
+  soft(part(g, x0 + cw * 1.5, seatY + seatT, -D / 2 + 30, -0.1, -0.3), mat(0xb0583f, 0.95), 36, 34, 11, 8, 0, 0, 0);
+  return g;
+}
+
 /* ---------- rugs ---------- */
 function rug(p, draw) {
   const g = new THREE.Group();
@@ -566,7 +788,11 @@ const MODELS = {
   "bed-arched-headboard": (p) => bed(p, { hbT: 10, frame: skin(p, 1, 0.9), duvet: 0x8c3b2e, head: headboards.arched(p) }),
   // This bed's colour is its bedding: a photo gives the duvet its colour, the oak frame stays oak.
   "bed-low-platform": (p) => bed(p, { legH: 0, baseH: 14, matH: 16, matInset: 22, pillowT: 9, frame: textured(woodTex(WOOD.oak), 0.55), duvet: p.color, head: headboards.low() }),
+  "nightstand-oak-drawer": oakNightstand, "nightstand-fluted-plinth": flutedNightstand, "nightstand-carved-brass": carvedNightstand,
   "wardrobe-2-door": (p) => wardrobe(p, 2), "wardrobe-3-door": (p) => wardrobe(p, 3), "sideboard-wood": sideboard, "cabinet-carved-arches": carvedCabinet, "shelving-metal": shelving,
+  "dresser-6-drawer": (p) => dresser(p, 2, 3), "shoe-cabinet-3-flap": (p) => shoeCabinet(p, 3), "bookcase-tall-open": bookcase,
+  "side-table-round-pedestal": roundSideTable, "side-table-brass-drum": brassDrum, "console-table-narrow": consoleTable,
+  "balcony-bistro-set": bistroSet, "lounge-chair-teak": teakLounge, "majlis-outdoor-corner": outdoorMajlis,
   "desk-wood": workDesk, "desk-workshop": workshopDesk,
   "tv-unit-fluted": lowTv, "tv-unit-steel-shelf": steelTv,
   "rug-jute": (p) => rug(p, juteTex), "rug-kilim": (p) => rug(p, kilimTex),
@@ -578,12 +804,15 @@ const BY_CAT = {
   sofa: (p) => sofa(p, { leg: "wood", seats: p.w < 180 ? 2 : 3 }),
   chair: accentChair,
   table: (p) => (Math.abs(p.w - p.d) < 5 ? roundCoffee(p) : steelCoffee(p)),
+  sidetable: (p) => (p.w > p.d * 1.6 ? consoleTable(p) : roundSideTable(p)),
   dining: (p) => diningSet(p, { seats: p.w >= 160 ? 6 : 4, chairFrame: mat(WOOD.oak, 0.6), chairSeat: mat(LINEN, 0.95) }),
   bed: (p) => bed(p, { frame: skin(p, 1, 0.9), duvet: 0xe9e5de, head: headboards.channel(p) }),
+  nightstand: oakNightstand,
   storage: (p) => (p.h > 120 ? wardrobe(p, p.w > 120 ? 3 : 2) : sideboard(p)),
   desk: workDesk,
   tv: lowTv,
   rug: (p) => rug(p),
+  outdoor: (p) => (p.w >= 180 ? outdoorMajlis(p) : teakLounge(p)),
 };
 
 /**

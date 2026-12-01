@@ -13,12 +13,15 @@ export const CATS = {
   sofa: "Sofas",
   chair: "Chairs",
   table: "Coffee tables",
+  sidetable: "Side tables",
   dining: "Dining",
   bed: "Beds",
+  nightstand: "Bedside tables",
   storage: "Storage",
   desk: "Desks",
   tv: "TV units",
   rug: "Rugs",
+  outdoor: "Balcony",
 };
 
 // id, name, category, style, width cm, depth cm, height cm, price AED, retailer, colour, model
@@ -40,6 +43,9 @@ const RAW = [
   ["c3", "Brass tray table", "table", "arabic", 70, 70, 45, 480, "Majlis House", "#b38b2d", "coffee-table-brass-tray"],
   ["c4", "Steel frame coffee table", "table", "industrial", 110, 60, 42, 640, "Saffron Home", "#4a4a4a", "coffee-table-steel-frame"],
   ["c5", "Travertine coffee table", "table", "minimalist", 115, 60, 38, 980, "Saffron Home", "#cdbfa6", "coffee-table-travertine"],
+  ["e1", "Round side table", "sidetable", "modern", 45, 45, 55, 260, "Dunes Living", "#36332f", "side-table-round-pedestal"],
+  ["e2", "Brass drum side table", "sidetable", "arabic", 40, 40, 50, 340, "Majlis House", "#b38b2d", "side-table-brass-drum"],
+  ["e3", "Narrow console table", "sidetable", "minimalist", 120, 35, 78, 640, "Saffron Home", "#6b4a30", "console-table-narrow"],
   ["d1", "4-seat dining set", "dining", "minimalist", 120, 80, 75, 1450, "Saffron Home", "#d4c7b2", "dining-set-4-light-wood"],
   ["d2", "6-seat dining set", "dining", "modern", 180, 90, 75, 2600, "Dunes Living", "#5d5650", "dining-set-6-dark"],
   ["d3", "Round dining set", "dining", "scandinavian", 105, 105, 75, 1250, "Palm & Oak", "#c29a6b", "dining-set-round"],
@@ -47,11 +53,17 @@ const RAW = [
   ["b2", "King bed, 180 x 200", "bed", "modern", 194, 216, 110, 2750, "Dunes Living", "#7d8287", "bed-channel-headboard"],
   ["b3", "Upholstered queen bed", "bed", "arabic", 175, 215, 130, 2300, "Majlis House", "#9c7a5b", "bed-arched-headboard"],
   ["b4", "Low platform queen bed", "bed", "minimalist", 166, 206, 35, 1400, "Saffron Home", "#d9d1c3", "bed-low-platform"],
+  ["n1", "Oak nightstand", "nightstand", "scandinavian", 45, 40, 55, 290, "Palm & Oak", "#c09a6b", "nightstand-oak-drawer"],
+  ["n2", "Fluted bedside table", "nightstand", "modern", 50, 40, 50, 420, "Dunes Living", "#d6cfc4", "nightstand-fluted-plinth"],
+  ["n3", "Brass-handled bedside chest", "nightstand", "arabic", 50, 42, 60, 520, "Majlis House", "#4a3020", "nightstand-carved-brass"],
   ["w1", "2-door wardrobe", "storage", "minimalist", 100, 58, 200, 990, "Saffron Home", "#ece8e0", "wardrobe-2-door"],
   ["w2", "3-door wardrobe", "storage", "modern", 150, 60, 210, 1850, "Dunes Living", "#9aa0a6", "wardrobe-3-door"],
   ["w3", "Oak sideboard", "storage", "scandinavian", 160, 45, 75, 1200, "Palm & Oak", "#b9905d", "sideboard-wood"],
   ["w4", "Carved cabinet", "storage", "arabic", 120, 45, 90, 1600, "Majlis House", "#6e4a2c", "cabinet-carved-arches"],
   ["w5", "Metal shelving", "storage", "industrial", 80, 35, 180, 420, "Saffron Home", "#555b5e", "shelving-metal"],
+  ["w6", "6-drawer dresser", "storage", "minimalist", 140, 48, 80, 1150, "Saffron Home", "#e6e0d5", "dresser-6-drawer"],
+  ["w7", "Shoe cabinet, 3 flaps", "storage", "modern", 90, 24, 110, 480, "Dunes Living", "#4f5559", "shoe-cabinet-3-flap"],
+  ["w8", "Tall bookcase", "storage", "scandinavian", 80, 32, 200, 690, "Palm & Oak", "#c6a173", "bookcase-tall-open"],
   ["k1", "Work desk", "desk", "minimalist", 120, 60, 75, 590, "Saffron Home", "#e2dccf", "desk-wood"],
   ["k2", "Workshop desk", "desk", "industrial", 140, 65, 76, 780, "Dunes Living", "#5a4a3c", "desk-workshop"],
   ["k3", "Office chair", "chair", "modern", 65, 65, 100, 650, "Dunes Living", "#2f3a3d", "chair-office"],
@@ -59,10 +71,27 @@ const RAW = [
   ["t2", "Steel TV unit", "tv", "industrial", 150, 40, 55, 560, "Saffron Home", "#4b4f52", "tv-unit-steel-shelf"],
   ["r1", "Jute rug, 200 x 300", "rug", "scandinavian", 200, 300, 1, 700, "Palm & Oak", "#cdb98f", "rug-jute"],
   ["r2", "Kilim rug, 160 x 230", "rug", "arabic", 160, 230, 1, 1250, "Majlis House", "#a3452f", "rug-kilim"],
+  ["o1", "Balcony bistro set (table + 2 chairs)", "outdoor", "modern", 120, 70, 75, 790, "Saffron Home", "#2f4a3c", "balcony-bistro-set"],
+  ["o2", "Teak lounge chair", "outdoor", "scandinavian", 70, 85, 75, 880, "Palm & Oak", "#a8784a", "lounge-chair-teak"],
+  ["o3", "Outdoor majlis corner", "outdoor", "arabic", 220, 160, 70, 3200, "Majlis House", "#cdbb98", "majlis-outdoor-corner"],
 ];
+
+// Colours a piece comes in, as [name, hex]. The first is its catalog colour. Price and size don't change with colour;
+// a piece placed in another colour keeps it as its finish colour, the same way a colour matched from a photo is kept.
+const COLORS = {
+  s1: [["Stone grey", "#8a9096"], ["Ink blue", "#3d4b5f"], ["Sand", "#c9b89c"]],
+  s2: [["Oat", "#c9c2b4"], ["Sage", "#a3ab94"], ["Clay", "#b48a72"]],
+  a2: [["Teal", "#3f6b6f"], ["Mustard", "#b8892e"], ["Blush", "#c99a8e"]],
+  b2: [["Slate", "#7d8287"], ["Mink", "#9a8778"], ["Ivory", "#e4ddd0"]],
+  r1: [["Natural", "#cdb98f"], ["Bleached", "#e3dac6"], ["Charcoal", "#6a645a"]],
+};
 
 export const CATALOG = RAW.map(([id, name, cat, style, w, d, h, price, retailer, color, model]) => ({
   id, name, cat, style, w, d, h, price, retailer, color, model,
+  ...(COLORS[id] && { colors: COLORS[id].map(([name, hex]) => ({ name, hex })) }),
 }));
+
+/** The colour option of piece p with this hex, if p comes in it. */
+export const colorOption = (p, hex) => (p && p.colors && typeof hex === "string" ? p.colors.find((c) => c.hex === hex.toLowerCase()) : undefined) || null;
 
 export const CAT = Object.fromEntries(CATALOG.map((p) => [p.id, p]));

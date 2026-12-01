@@ -1,8 +1,8 @@
-import { CAT, STYLES, CATS, CATALOG } from "./catalog.js";
+import { CAT, STYLES, CATS, CATALOG, colorOption } from "./catalog.js";
 import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid, ROOM_TYPES, roomType } from "./geometry.js";
 import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
-import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
+import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -28,6 +28,7 @@ const U = {
   filters: LS.get("arcasa.filters", { style: "all", cat: "all", budget: 0, fitOnly: false }),
   save: { timer: null, busy: false, again: false },
   confirm: null,
+  pick: {}, // catalog colour picked on a card before placing, by piece id
 };
 const signedIn = () => !!(session.get() && session.get().token);
 const room = () => (U.home ? U.home.rooms.find((r) => r.id === U.active) || U.home.rooms[0] || null : null);
@@ -152,6 +153,10 @@ const attention = (n) => (n === 1 ? t("needsAttention1") : t("needAttention", { 
 const FIT = { fits: ["fit", t("fits")], tight: ["fit tight", t("tight")], big: ["fit big", t("big")] };
 /** A placed piece's colour: matched from a photo, or the catalog's. */
 const colorOf = (it) => (it.finish && /^#[0-9a-f]{6}$/i.test(it.finish.color) ? it.finish.color : CAT[it.sku] ? CAT[it.sku].color : "#888888");
+/** The catalog colour a placed piece is in ({ name, hex }), or null: a piece with one colour, or one in a photo's colour. */
+const optionOf = (it) => { const p = CAT[it.sku]; return p && p.colors && !(it.finish && it.finish.tex) ? colorOption(p, it.finish ? it.finish.color : p.color) : null; };
+/** Colour swatches for a piece that comes in several; `on` is the hex shown as chosen. */
+const swatches = (p, on, attr) => `<div class="swatches" role="group" aria-label="${esc(t("coloursFor", { name: pName(p) }))}">${p.colors.map((c) => `<button class="swatch" type="button" ${attr}="${p.id}|${c.hex}" aria-pressed="${c.hex === on}" aria-label="${esc(colourName(c.name))}" title="${esc(colourName(c.name))}"><i style="background:${c.hex}"></i></button>`).join("")}</div>`;
 /** Photo textures held by a home, not counting the piece `except`. */
 const photoCount = (home, except) => home.rooms.reduce((n, r) => n + r.items.filter((i) => i.u !== except && i.finish && i.finish.tex).length, 0);
 
@@ -547,15 +552,19 @@ const saveFilters = () => LS.set("arcasa.filters", U.filters);
 function renderCatalog() {
   const r = room(), f = U.filters;
   $("#catRoomNote").textContent = r ? t("checkingFit", { room: r.name, size: `${r.w} × ${cm(r.d)}` }) : t("addRoomFirst");
-  const list = CATALOG.filter((p) => (f.style === "all" || p.style === f.style) && (f.cat === "all" || p.cat === f.cat) && (!f.budget || p.price <= f.budget))
+  // Balcony furniture shows for balcony rooms (first, there), or anywhere when its category is picked.
+  const balcony = !!r && roomType(r) === "balcony";
+  const list = CATALOG.filter((p) => (f.style === "all" || p.style === f.style) && (f.cat === "all" || p.cat === f.cat) && (!f.budget || p.price <= f.budget) && (p.cat !== "outdoor" || balcony || f.cat === "outdoor"))
     .map((p) => ({ p, fit: r ? catFit(r, p) : null })).filter((x) => !f.fitOnly || !r || x.fit === "fits");
-  const card = ({ p, fit }) => `<article class="prod">
-    <div class="tile">${footprint(p, { tile: true })}${previewImg(p)}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}<span class="dims num">${p.w} × ${p.d} × ${cm(p.h)}</span></div>
+  const card = ({ p, fit }) => { const hex = (p.colors && U.pick[p.id]) || p.color, q = hex === p.color ? p : { ...p, color: hex }; return `<article class="prod">
+    <div class="tile">${footprint(q, { tile: true })}${previewImg(q)}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}<span class="dims num">${p.w} × ${p.d} × ${cm(p.h)}</span></div>
     <div class="body"><h3 class="nm">${esc(pName(p))}</h3><p class="meta">${esc(retailer(p.retailer))} · ${styleName(p.style, STYLES[p.style])}</p>
+    ${p.colors ? swatches(p, hex, "data-pick") : ""}
     <div class="foot"><span class="price">${AED(p.price)}</span><button class="add" type="button" data-add="${p.id}" ${!r || fit === "big" ? "disabled" : ""} aria-label="${esc(t("placeIn", { name: pName(p), room: r ? r.name : t("aRoom") }))}">${icon("plus")}</button></div></div>
-  </article>`;
+  </article>`; };
   // With every category showing, the catalog reads as sections (Sofas, Chairs...), each with its count.
-  const groups = f.cat === "all" ? Object.keys(CATS).map((c) => [c, list.filter((x) => x.p.cat === c)]).filter(([, a]) => a.length) : [[f.cat, list]];
+  const order = balcony ? ["outdoor", ...Object.keys(CATS).filter((c) => c !== "outdoor")] : Object.keys(CATS);
+  const groups = f.cat === "all" ? order.map((c) => [c, list.filter((x) => x.p.cat === c)]).filter(([, a]) => a.length) : [[f.cat, list]];
   $("#catCount").textContent = list.length ? t("showingN", { n: list.length }) : "";
   $("#catList").innerHTML = list.length ? groups.map(([c, a]) => `${f.cat === "all" ? `<h3 class="catsec"><span>${catName(c, CATS[c])}</span><small class="num">${a.length}</small></h3>` : ""}${a.map(card).join("")}`).join("")
     : `<p class="empty">${t("noMatch")}</p>`;
@@ -565,16 +574,26 @@ $("#catSel").addEventListener("change", (e) => { U.filters.cat = e.target.value;
 $("#budgetSel").addEventListener("change", (e) => { U.filters.budget = +e.target.value; saveFilters(); renderCatalog(); });
 $("#fitOnly").addEventListener("change", (e) => { U.filters.fitOnly = e.target.checked; saveFilters(); renderCatalog(); });
 $("#catList").addEventListener("click", (e) => {
+  const sw = e.target.closest("[data-pick]");
+  if (sw) {
+    const [id, hex] = sw.dataset.pick.split("|");
+    U.pick[id] = hex; renderCatalog();
+    const again = $(`#catList [data-pick="${id}|${hex}"]`); if (again) again.focus();
+    return;
+  }
   const b = e.target.closest("[data-add]"); const r = room(); if (!b || !r) return;
   const p = CAT[b.dataset.add];
   const spot = freeSpot(r, p) || { x: Math.max(0, Math.round((r.w - p.w) / 10) * 5), y: Math.max(0, Math.round((r.d - p.d) / 10) * 5), rot: 0 };
   const it = { u: uid("i"), sku: p.id, x: spot.x, y: spot.y, rot: spot.rot };
+  // A colour picked on the card is kept as the piece's finish colour; the catalog colour needs none.
+  const opt = colorOption(p, U.pick[p.id]);
+  if (opt && opt.hex !== p.color) it.finish = { color: opt.hex };
   r.items.push(it); U.sel = it.u;
   if (window.matchMedia("(max-width:999px)").matches) setMTab("plan");
   commit();
   const iss = issues(r, it).length;
   if (iss) sfx.warn(); else sfx.place();
-  toast(iss ? t("placedWarn") : t("placed", { name: pName(p) }));
+  toast(iss ? t("placedWarn") : it.finish ? t("placedColour", { name: pName(p), colour: colourName(opt.name) }) : t("placed", { name: pName(p) }));
 });
 
 /* ---------- inspector ---------- */
@@ -587,11 +606,13 @@ function renderInspector() {
     const st = iss.length ? iss.map((i) => `<p class="issue"><span class="${i.lvl === "bad" ? "fit big" : "fit tight"}">${i.lvl === "bad" ? t("doesntFit") : t("tightShort")}</span>${esc(issueText(i, CAT))}</p>`).join("")
       : `<p class="issue"><span class="fit">${t("fits")}</span>${t("fitsClear")}</p>`;
     el.classList.remove("collapsed");
-    const fin = it.finish ? `<p class="finish-note"><i style="background:${colorOf(it)}"></i><span>${t(it.finish.tex ? "finishFromPhoto" : "finishColourOnly")}</span> <button class="linkbtn" id="finReset" type="button">${t("finishReset")}</button></p>` : "";
+    // A colour from the piece's own options shows as its chosen swatch; a photo's colour gets a note.
+    const opt = optionOf(it);
+    const fin = it.finish && !opt ? `<p class="finish-note"><i style="background:${colorOf(it)}"></i><span>${t(it.finish.tex ? "finishFromPhoto" : "finishColourOnly")}</span> <button class="linkbtn" id="finReset" type="button">${t("finishReset")}</button></p>` : "";
     el.innerHTML = `<div class="ins-head">${fpSwatch({ ...p, color: colorOf(it) })}
         <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${esc(retailer(p.retailer))} · ${p.w} × ${p.d} × ${cm(p.h)} · ${t("atXY", { x: Math.round(a.x), y: Math.round(a.y) })}${it.rot ? " · " + t("turned") + " " + num(it.rot) + "°" : ""}</p></div>
         <span class="price">${AED(p.price)}</span></div>
-      ${st}${fin}
+      ${st}${p.colors ? `<div class="ins-colour"><span>${t("colour")}${opt ? ` · <b>${esc(colourName(opt.name))}</b>` : ""}</span>${swatches(p, opt ? opt.hex : "", "data-colour")}</div>` : ""}${fin}
       <div class="ins-acts"><button class="btn quiet" id="rotBtn" type="button">${icon("rotate")}${t("rotate")}</button><button class="btn quiet" id="finBtn" type="button">${icon("photo")}${t("matchPhoto")}</button><button class="btn quiet" id="deselBtn" type="button">${icon("check")}${t("done")}</button><button class="btn danger" id="delBtn" type="button">${icon("trash")}${t("remove")}</button></div>
       <div class="alts"><h3>${t("similarLess")}</h3>
       ${alts.length ? alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t">${esc(pName(q))}<small class="num">${q.w} × ${cm(q.d)} · ${esc(retailer(q.retailer))}</small></span><span class="save">${t("saveAmount", { amount: AED(p.price - q.price) })}</span><button class="btn small primary" type="button" data-swap="${q.id}">${t("swap")}</button></div>`).join("")
@@ -608,6 +629,12 @@ function renderInspector() {
       },
     });
     if (fin) $("#finReset").onclick = () => { delete it.finish; sfx.remove(); commit(); toast(t("finishResetDone")); };
+    el.querySelectorAll("[data-colour]").forEach((b) => (b.onclick = () => {
+      const hex = b.dataset.colour.split("|")[1];
+      if (hex === p.color) delete it.finish; else it.finish = { color: hex };
+      sfx.place(); commit();
+      const again = $(`#inspector [data-colour="${p.id}|${hex}"]`); if (again) again.focus();
+    }));
     // A photo finish belongs to the piece it was matched to, so a swap goes back to catalog colours.
     el.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(t("swapped", { name: pName(q), amount: AED(p.price - q.price) })); it.sku = q.id; delete it.finish; sfx.place(); commit(); }));
     return;
@@ -631,7 +658,7 @@ function renderInspector() {
 /* ---------- basket ---------- */
 function basketData(home) {
   const by = {}; let total = 0, n = 0;
-  for (const r of home.rooms) for (const i of r.items) { const p = CAT[i.sku]; if (!p) continue; (by[p.retailer] ||= []).push({ p, room: r.name, color: colorOf(i) }); total += p.price; n++; }
+  for (const r of home.rooms) for (const i of r.items) { const p = CAT[i.sku]; if (!p) continue; (by[p.retailer] ||= []).push({ p, room: r.name, color: colorOf(i), opt: optionOf(i) }); total += p.price; n++; }
   return { by, total, n };
 }
 function renderBasket() {
@@ -640,7 +667,7 @@ function renderBasket() {
   const shops = Object.keys(by).length;
   $("#basket").innerHTML = `<div class="total"><span>${t("wholeHome")} · ${count(n, "piece")}${shops ? ` · ${count(shops, "retailer")}` : ""}</span><strong>${AED(total)}</strong></div>
     ${n ? Object.entries(by).map(([ret, arr]) => `<section class="retailer"><div class="rh"><h3>${esc(retailer(ret))}</h3><span class="price">${AED(arr.reduce((s, x) => s + x.p.price, 0))}</span></div>
-      <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}</small></span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
+      <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}${x.opt ? ` · ${esc(colourName(x.opt.name))}` : ""}</small></span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
       : `<p class="empty">${t("noFurniturePlaced")}</p>`}
     <p class="fine">${t("commissionNote")}</p>`;
 }
@@ -874,7 +901,7 @@ function sheetMarkup(home, { editable = false } = {}) {
       return `<h3><span dir="auto">${esc(r.name)}</span> <span class="mono" style="font-weight:400;font-size:14px;color:var(--muted)">${r.w} × ${cm(r.d)}</span></h3>
       <div class="roomsheet"><svg viewBox="${m.viewBox}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(r.name)} plan">${m.markup}</svg>
       <div class="tbl"><table><thead><tr><th>${t("thPiece")}</th><th class="num">${t("thSize")}</th><th class="num">${t("thAED")}</th></tr></thead><tbody>
-      ${r.items.length ? r.items.filter((i) => CAT[i.sku]).map((i) => { const p = CAT[i.sku], iss = issues(r, i); return `<tr><td>${esc(pName(p))}<div class="meta">${esc(retailer(p.retailer))}${iss.length ? ` · <span style="color:var(--big-ink)">${esc(issueText(iss[0], CAT))}</span>` : ""}</div></td><td class="num">${p.w}×${p.d}×${p.h}</td><td class="num">${num(p.price)}</td></tr>`; }).join("") : `<tr><td colspan="3" style="color:var(--muted)">${t("noFurnitureShort")}</td></tr>`}
+      ${r.items.length ? r.items.filter((i) => CAT[i.sku]).map((i) => { const p = CAT[i.sku], iss = issues(r, i), opt = optionOf(i); return `<tr><td>${esc(pName(p))}<div class="meta">${esc(retailer(p.retailer))}${opt ? ` · ${esc(colourName(opt.name))}` : ""}${iss.length ? ` · <span style="color:var(--big-ink)">${esc(issueText(iss[0], CAT))}</span>` : ""}</div></td><td class="num">${p.w}×${p.d}×${p.h}</td><td class="num">${num(p.price)}</td></tr>`; }).join("") : `<tr><td colspan="3" style="color:var(--muted)">${t("noFurnitureShort")}</td></tr>`}
       <tr><td><strong>${t("roomTotal")}</strong></td><td></td><td class="num"><strong>${num(cost)}</strong></td></tr></tbody></table></div></div>`;
     }).join("")}
     <div class="foot">${t("sheetFoot")}${pt ? t("madeWith") : ""}</div>`;
@@ -916,14 +943,14 @@ function planJSON(home) {
       name: r.name, width_cm: r.w, depth_cm: r.d,
       doors: r.doors.map((d) => ({ wall: d.wall, offset_cm: d.off, width_cm: d.w })),
       windows: r.windows.map((d) => ({ wall: d.wall, offset_cm: d.off, width_cm: d.w })),
-      furniture: r.items.filter((i) => CAT[i.sku]).map((i) => { const p = CAT[i.sku], a = rectOf(i); return { sku: p.id, name: p.name, retailer: p.retailer, x_cm: a.x, y_cm: a.y, width_cm: a.w, depth_cm: a.d, height_cm: p.h, rotation: i.rot, price_aed: p.price }; }),
+      furniture: r.items.filter((i) => CAT[i.sku]).map((i) => { const p = CAT[i.sku], a = rectOf(i); const opt = optionOf(i); return { sku: p.id, name: p.name, ...(opt && { colour: opt.name }), retailer: p.retailer, x_cm: a.x, y_cm: a.y, width_cm: a.w, depth_cm: a.d, height_cm: p.h, rotation: i.rot, price_aed: p.price }; }),
     })),
   }, null, 2);
 }
 function listText(home) {
   const { by, total } = basketData(home);
   let out = t("listTitle", { home: home.name }) + "\n";
-  for (const [ret, arr] of Object.entries(by)) { out += `\n${retailer(ret)}\n`; for (const x of arr) out += `  ${pName(x.p)} (${x.p.w}x${cm(x.p.d)}, ${x.room}) — ${AED(x.p.price)}\n`; }
+  for (const [ret, arr] of Object.entries(by)) { out += `\n${retailer(ret)}\n`; for (const x of arr) out += `  ${pName(x.p)} (${x.p.w}x${cm(x.p.d)}, ${x.room}${x.opt ? `, ${colourName(x.opt.name)}` : ""}) — ${AED(x.p.price)}\n`; }
   return out + `\n${t("total")}: ${AED(total)}\n`;
 }
 function copy(text, msg) {
