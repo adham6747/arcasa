@@ -8,6 +8,7 @@ import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
 import { MAX_PHOTO } from "./finish.js";
 import { sfx, soundOn, setSound } from "./sounds.js";
+import { previewImg } from "./preview.js";
 
 const $ = (s) => document.querySelector(s);
 applyStatic();
@@ -158,7 +159,8 @@ function footprint(p, { tile = false } = {}) {
   if (tile) { const step = 50 * s; for (let gx = x % step; gx < W; gx += step) g += `<line class="fp-grid" x1="${gx}" x2="${gx}" y1="0" y2="${H}"/>`; for (let gy = y % step; gy < H; gy += step) g += `<line class="fp-grid" x1="0" x2="${W}" y1="${gy}" y2="${gy}"/>`; }
   return `<svg class="fp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${g}<rect x="${x}" y="${y}" width="${w}" height="${d}" rx="${Math.min(w, d) / 5}" fill="${p.color}" ${p.cat === "rug" ? 'fill-opacity=".55"' : ""} stroke="var(--wall)" stroke-opacity=".35" stroke-width="${tile ? 1.2 : 0.8}"/></svg>`;
 }
-const fpSwatch = (p) => `<span class="sw fpw">${footprint(p)}</span>`;
+// A small swatch: the 3D render of the piece once it is drawn, its footprint until then.
+const fpSwatch = (p) => `<span class="sw fpw">${footprint(p)}${previewImg(p)}</span>`;
 
 /* Mini plan of one room, for thumbnails. */
 function thumbSvg(r) {
@@ -296,7 +298,7 @@ function renderHomes(homes) {
       </div>
     </article>`;
   }).join("")
-    : `<div class="emptyhomes"><h2>${t("noHomesTitle")}</h2><p>${t("noHomesP")}</p></div>`;
+    : `<div class="emptyhomes"><svg class="eh-art" viewBox="-14 -14 548 438" aria-hidden="true"><rect width="520" height="410" rx="10" class="wp-floor"/><rect x="150" y="300" width="214" height="88" rx="22" class="wp-oxblood"/><rect x="197" y="205" width="120" height="60" rx="30" class="wp-brass"/><rect x="167" y="15" width="180" height="40" rx="10" class="wp-indigo"/><rect x="420" y="190" width="72" height="76" rx="20" class="wp-indigo"/><circle cx="62" cy="62" r="34" class="wp-olive"/><rect x="-6" y="-6" width="532" height="422" rx="14" class="wp-wall"/></svg><div class="eh-text"><h2>${t("noHomesTitle")}</h2><p>${t("noHomesP")}</p></div></div>`;
   U.lastList = homes;
 }
 $("#homesList").addEventListener("click", async (e) => {
@@ -392,14 +394,13 @@ function renderEditor() {
 function renderRoomsPane() {
   const h = U.home, { total, n } = basketData(h);
   const area = h.rooms.reduce((s, r) => s + r.w * r.d, 0) / 10000;
-  $("#homeStats").innerHTML = `<span><b>${area.toFixed(1)}</b> ${m2}</span><span>${count(n, "piece")}</span><span><b>${AED(total)}</b></span>`;
+  $("#homeStats").innerHTML = `<div class="stat"><small>${t("statArea")}</small><b class="num">${area.toFixed(1)} <i>${m2}</i></b></div><div class="stat"><small>${t("statPieces")}</small><b class="num">${n}</b></div><div class="stat"><small>${t("statTotal")}</small><b class="num">${AED(total)}</b></div>`;
   $("#roomList").innerHTML = h.rooms.length ? h.rooms.map((r) => {
     const cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
     const bad = r.items.filter((i) => issues(r, i).some((x) => x.lvl === "bad")).length, warn = r.items.filter((i) => issues(r, i).length).length;
     const status = bad ? `<span class="fit big">${esc(attention(bad))}</span>` : warn ? `<span class="fit tight">${t("tightN", { n: warn })}</span>` : r.items.length ? `<span class="fit">${t("everythingFits")}</span>` : `<span class="fine">${t("emptyRoom")}</span>`;
     return `<button class="room" type="button" data-goroom="${r.id}">${thumbSvg(r)}
-      <span class="info"><b dir="auto">${esc(r.name)}</b><small class="num">${r.w} × ${cm(r.d)} · ${count(r.items.length, "piece")}</small>${status}</span>
-      <span class="price">${AED(cost)}</span></button>`;
+      <span class="info"><span class="rtop"><b dir="auto">${esc(r.name)}</b><span class="price">${AED(cost)}</span></span><small class="num">${r.w} × ${cm(r.d)} · ${count(r.items.length, "piece")}</small>${status}</span></button>`;
   }).join("") : `<div class="emptyhomes"><h2>${t("addFirstRoom")}</h2><p>${t("addFirstRoomP")}</p></div>`;
 }
 $("#roomList").addEventListener("click", (e) => {
@@ -542,11 +543,15 @@ function renderCatalog() {
   $("#catRoomNote").textContent = r ? t("checkingFit", { room: r.name, size: `${r.w} × ${cm(r.d)}` }) : t("addRoomFirst");
   const list = CATALOG.filter((p) => (f.style === "all" || p.style === f.style) && (f.cat === "all" || p.cat === f.cat) && (!f.budget || p.price <= f.budget))
     .map((p) => ({ p, fit: r ? catFit(r, p) : null })).filter((x) => !f.fitOnly || !r || x.fit === "fits");
-  $("#catList").innerHTML = list.length ? list.map(({ p, fit }) => `<article class="prod">
-    <div class="tile">${footprint(p, { tile: true })}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}</div>
-    <div class="body"><h3 class="nm">${esc(pName(p))}</h3><p class="meta num">${p.w} × ${p.d} × ${cm(p.h)}</p><p class="meta">${esc(retailer(p.retailer))} · ${styleName(p.style, STYLES[p.style])}</p>
+  const card = ({ p, fit }) => `<article class="prod">
+    <div class="tile">${footprint(p, { tile: true })}${previewImg(p)}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}<span class="dims num">${p.w} × ${p.d} × ${cm(p.h)}</span></div>
+    <div class="body"><h3 class="nm">${esc(pName(p))}</h3><p class="meta">${esc(retailer(p.retailer))} · ${styleName(p.style, STYLES[p.style])}</p>
     <div class="foot"><span class="price">${AED(p.price)}</span><button class="add" type="button" data-add="${p.id}" ${!r || fit === "big" ? "disabled" : ""} aria-label="${esc(t("placeIn", { name: pName(p), room: r ? r.name : t("aRoom") }))}">${icon("plus")}</button></div></div>
-  </article>`).join("")
+  </article>`;
+  // With every category showing, the catalog reads as sections (Sofas, Chairs...), each with its count.
+  const groups = f.cat === "all" ? Object.keys(CATS).map((c) => [c, list.filter((x) => x.p.cat === c)]).filter(([, a]) => a.length) : [[f.cat, list]];
+  $("#catCount").textContent = list.length ? t("showingN", { n: list.length }) : "";
+  $("#catList").innerHTML = list.length ? groups.map(([c, a]) => `${f.cat === "all" ? `<h3 class="catsec"><span>${catName(c, CATS[c])}</span><small class="num">${a.length}</small></h3>` : ""}${a.map(card).join("")}`).join("")
     : `<p class="empty">${t("noMatch")}</p>`;
 }
 $("#styleChips").addEventListener("click", (e) => { const b = e.target.closest("[data-style]"); if (!b) return; U.filters.style = b.dataset.style; saveFilters(); renderFilters(); renderCatalog(); });

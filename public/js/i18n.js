@@ -197,6 +197,10 @@ const S = {
   roomRemoved: ["Room removed", "تمت إزالة الغرفة"],
   // catalog
   furniture: ["Furniture", "الأثاث"],
+  showingN: ["{n} pieces", "{n} قطعة"],
+  statArea: ["Floor area", "المساحة"],
+  statPieces: ["Pieces", "القطع"],
+  statTotal: ["Total", "الإجمالي"],
   category: ["Category", "الفئة"],
   maxPrice: ["Maximum price", "أعلى سعر"],
   anyPrice: ["Any price", "أي سعر"],

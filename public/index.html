@@ -70,14 +70,21 @@
 <!-- Welcome and sign in -->
 <section id="authView" class="welcome" hidden>
   <div class="welcome-art" aria-hidden="true">
-    <svg viewBox="-30 -30 580 470" class="welcome-plan">
+    <svg viewBox="-74 -72 624 512" class="welcome-plan">
       <rect x="0" y="0" width="520" height="410" rx="10" class="wp-floor"/>
+      <path class="wp-grid" d="M50 0V410 M100 0V410 M150 0V410 M200 0V410 M250 0V410 M300 0V410 M350 0V410 M400 0V410 M450 0V410 M500 0V410 M0 50H520 M0 100H520 M0 150H520 M0 200H520 M0 250H520 M0 300H520 M0 350H520 M0 400H520"/>
+      <path class="wp-dim" d="M0 -44H520M0 -54V-34M520 -54V-34M-44 0V410M-54 0H-34M-54 410H-34"/>
+      <text class="wp-label" x="260" y="-56" text-anchor="middle">520 cm</text>
+      <text class="wp-label" x="-56" y="205" text-anchor="middle" transform="rotate(-90 -56 205)">410 cm</text>
+      <path class="wp-door" d="M0 300A88 88 0 0 1 88 388M88 388V410"/>
       <rect x="150" y="300" width="214" height="88" rx="22" class="wp-oxblood"/>
       <rect x="197" y="205" width="120" height="60" rx="30" class="wp-brass"/>
       <rect x="167" y="15" width="180" height="40" rx="10" class="wp-indigo"/>
       <rect x="420" y="190" width="72" height="76" rx="20" class="wp-indigo"/>
       <circle cx="62" cy="62" r="34" class="wp-olive"/>
       <rect x="-6" y="-6" width="532" height="422" rx="14" class="wp-wall"/>
+      <path class="wp-window" d="M330 -6H470"/>
+      <path class="wp-gap" d="M-6 300V388"/>
     </svg>
     <div class="weave"><i></i><i></i><i></i><i></i></div>
   </div>
@@ -159,7 +166,7 @@
     </section>
 
     <section class="pane cat" aria-label="Furniture catalog" data-i18n-attr="aria-label:furniture">
-      <h2 class="panetitle" data-i18n="furniture">Furniture</h2>
+      <div class="panehead"><h2 class="panetitle" data-i18n="furniture">Furniture</h2><span class="fine num" id="catCount"></span></div>
       <p class="fine" id="catRoomNote"></p>
       <div class="chips" id="styleChips"></div>
       <div class="filters">

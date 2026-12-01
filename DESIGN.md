@@ -302,6 +302,15 @@ Pill-shaped, confident, quiet unless they're the one action.
 - **Style:** cushion pills, 40 px tall, 14px 700 ink. Stat chips are the same pill with muted label text and 800 ink numbers.
 - **State:** selected room tabs and filter chips fill oxblood with cream text. Chip rows scroll horizontally, bleeding to the screen edge.
 
+### Product Renders
+Every catalog piece is shown as a small 3D render of its own model, drawn once in the browser (`public/js/preview.js`) from a front three-quarter view in the room view's warm light, with a soft contact shadow and a transparent background. Renders sit on the plan floor with a faint 50 cm grid, never on white, so they read as pieces on your plan, not retailer photos. Until a render is ready (or if 3D can't load) the footprint drawing shows instead. A piece in a photo finish renders in its finish colour.
+- **Catalog card:** a 4:3 floor tile inset 6 px inside the cushion card, the render centred, the fit pill at the top start, W × D × H at the bottom end (11 px). Below: name (16px 800), retailer and style (fine), price (16px 800) and the brass add button.
+- **Swatches:** the list, the inspector and "similar for less" use the same render at 60 × 46 (96 × 72 in the inspector header).
+- With all categories showing, the catalog is grouped into sections (Sofas, Chairs...) with a 20px title, a count, and a seam beneath.
+
+### Stat Strip
+The home's floor area, piece count and total sit in one cushion card as three figures divided by 1 px seams: a 13px muted label over a 19–24px 800 figure.
+
 ### Fit Pills (signature)
 Status that never relies on colour alone: each pill pairs a background, an ink and a 12 px ring form with plain words.
 - **Fits:** olive, solid ring.
