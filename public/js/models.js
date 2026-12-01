@@ -546,30 +546,34 @@ function rug(p, draw) {
   return g;
 }
 
-/* ---------- which model each piece uses ---------- */
-const BY_SKU = {
-  s1: (p) => sofa(p, { leg: "metal", legH: 14, armW: 22, pillow: 0x2e3a57 }),
-  s2: (p) => sofa(p, { leg: "wood", legH: 16, armW: 16, round: true, pillow: 0xb08a3e }),
-  s3: (p) => sofa(p, { leg: "block", legH: 8, armW: 14, seats: 2 }),
-  s4: cornerSofa,
-  s5: majlis,
-  s6: (p) => sofa(p, { leg: "wood", legH: 15, armW: 18, round: true, pillow: 0x6e2a22 }),
-  a1: rattanChair, a2: accentChair, a3: carvedArmchair, a4: tubChair, k3: officeChair,
-  c1: roundCoffee, c2: marbleCoffee, c3: trayTable, c4: steelCoffee, c5: travertineCoffee,
-  d1: (p) => diningSet(p, { seats: 4, chairFrame: mat(WOOD.light, 0.6), chairSeat: mat(LINEN, 0.95) }),
-  d2: (p) => diningSet(p, { seats: 6, panelLegs: true, chairFrame: mat(METAL.black, 0.45, 0.6), chairSeat: mat(0x3a3633, 0.9), chairBack: mat(0x3a3633, 0.9) }),
-  d3: (p) => diningSet(p, { round: true, chairFrame: mat(WOOD.oak, 0.6), chairSeat: mat(tone(p.color, 1.1), 0.9) }),
-  b1: (p) => bed(p, { frame: surface(p, woodTex, 1, 0.55), duvet: 0xd8cbb3, head: headboards.slatted(p) }),
-  b2: (p) => bed(p, { legH: 6, legs: "block", frame: skin(p, 1, 0.9), duvet: 0xe9e5de, head: headboards.channel(p) }),
-  b3: (p) => bed(p, { hbT: 10, frame: skin(p, 1, 0.9), duvet: 0x8c3b2e, head: headboards.arched(p) }),
+/* ---------- the models a catalog piece can use ----------
+   Named by what they look like, so any product (a real retailer's included) can pick the closest one with
+   its catalog row's `model`; the model is built at that product's own size and colour. */
+const MODELS = {
+  "sofa-metal-legs": (p) => sofa(p, { leg: "metal", legH: 14, armW: 22, pillow: 0x2e3a57 }),
+  "sofa-rounded-arms": (p) => sofa(p, { leg: "wood", legH: 16, armW: 16, round: true, pillow: 0xb08a3e }),
+  "sofa-compact": (p) => sofa(p, { leg: "block", legH: 8, armW: 14, seats: 2 }),
+  "sofa-corner": cornerSofa,
+  "majlis-floor-set": majlis,
+  "sofa-rounded-arms-wide": (p) => sofa(p, { leg: "wood", legH: 15, armW: 18, round: true, pillow: 0x6e2a22 }),
+  "chair-rattan": rattanChair, "chair-accent": accentChair, "chair-carved-wood": carvedArmchair, "chair-tub": tubChair, "chair-office": officeChair,
+  "coffee-table-round-wood": roundCoffee, "coffee-table-marble-plinth": marbleCoffee, "coffee-table-brass-tray": trayTable, "coffee-table-steel-frame": steelCoffee, "coffee-table-travertine": travertineCoffee,
+  "dining-set-4-light-wood": (p) => diningSet(p, { seats: 4, chairFrame: mat(WOOD.light, 0.6), chairSeat: mat(LINEN, 0.95) }),
+  "dining-set-6-dark": (p) => diningSet(p, { seats: 6, panelLegs: true, chairFrame: mat(METAL.black, 0.45, 0.6), chairSeat: mat(0x3a3633, 0.9), chairBack: mat(0x3a3633, 0.9) }),
+  "dining-set-round": (p) => diningSet(p, { round: true, chairFrame: mat(WOOD.oak, 0.6), chairSeat: mat(tone(p.color, 1.1), 0.9) }),
+  "bed-slatted-headboard": (p) => bed(p, { frame: surface(p, woodTex, 1, 0.55), duvet: 0xd8cbb3, head: headboards.slatted(p) }),
+  "bed-channel-headboard": (p) => bed(p, { legH: 6, legs: "block", frame: skin(p, 1, 0.9), duvet: 0xe9e5de, head: headboards.channel(p) }),
+  "bed-arched-headboard": (p) => bed(p, { hbT: 10, frame: skin(p, 1, 0.9), duvet: 0x8c3b2e, head: headboards.arched(p) }),
   // This bed's colour is its bedding: a photo gives the duvet its colour, the oak frame stays oak.
-  b4: (p) => bed(p, { legH: 0, baseH: 14, matH: 16, matInset: 22, pillowT: 9, frame: textured(woodTex(WOOD.oak), 0.55), duvet: p.color, head: headboards.low() }),
-  w1: (p) => wardrobe(p, 2), w2: (p) => wardrobe(p, 3), w3: sideboard, w4: carvedCabinet, w5: shelving,
-  k1: workDesk, k2: workshopDesk,
-  t1: lowTv, t2: steelTv,
-  r1: (p) => rug(p, juteTex), r2: (p) => rug(p, kilimTex),
+  "bed-low-platform": (p) => bed(p, { legH: 0, baseH: 14, matH: 16, matInset: 22, pillowT: 9, frame: textured(woodTex(WOOD.oak), 0.55), duvet: p.color, head: headboards.low() }),
+  "wardrobe-2-door": (p) => wardrobe(p, 2), "wardrobe-3-door": (p) => wardrobe(p, 3), "sideboard-wood": sideboard, "cabinet-carved-arches": carvedCabinet, "shelving-metal": shelving,
+  "desk-wood": workDesk, "desk-workshop": workshopDesk,
+  "tv-unit-fluted": lowTv, "tv-unit-steel-shelf": steelTv,
+  "rug-jute": (p) => rug(p, juteTex), "rug-kilim": (p) => rug(p, kilimTex),
 };
-// New catalog pieces fall back to a model of their category until they get their own.
+/** Every model a catalog row can name. */
+export const MODEL_TYPES = Object.keys(MODELS);
+// A piece with no model, or one not built yet, falls back to a model of its category.
 const BY_CAT = {
   sofa: (p) => sofa(p, { leg: "wood", seats: p.w < 180 ? 2 : 3 }),
   chair: accentChair,
@@ -591,7 +595,7 @@ export function furnitureModel(p, finish) {
   const whole = p.cat === "rug";
   const map = finish ? finish.texture || (finish.tex ? photoTexture(finish.tex, whole) : null) : null;
   const q = finish && finish.color ? { ...p, color: finish.color, map } : p;
-  const make = BY_SKU[p.id] || BY_CAT[p.cat];
+  const make = MODELS[p.model] || BY_CAT[p.cat];
   let g;
   if (make) g = make(q);
   else { g = new THREE.Group(); soft(g, skin(q, 1, 0.8), q.w, Math.max(1, q.h), q.d, Math.min(4, q.h / 3), 0, 0, 0); }
