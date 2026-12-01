@@ -12,6 +12,56 @@ function tone(c, k) { const o = col(c); return k > 1 ? o.lerp(col(0xffffff), Mat
 function mat(color, rough = 0.8, metal = 0, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra }); }
 const textured = (map, rough = 0.7, extra = {}) => mat(0xffffff, rough, 0, { map, ...extra });
 
+/* ---------- the piece's own finish ----------
+   Main surfaces (upholstery, a table's wood, a wardrobe's body) wear the piece's finish: its catalog
+   colour, or the colour and texture matched from a photo (finish.js). Legs, metalwork, bedding and
+   cushions keep their own materials. A photo texture repeats every TILE_CM, mirrored so it has no seams;
+   a rug's photo covers the whole rug instead. */
+const TILE_CM = 30;
+/** A main surface: the piece's colour, or its photo texture. k < 1 shades it (a sofa base), k > 1 lightens it. */
+function skin(p, k = 1, rough = 0.9, metal = 0, extra = {}) {
+  if (!p.map) return mat(tone(p.color, k), rough, metal, extra);
+  return mat(tone(0xffffff, k), rough, metal, { map: p.map, ...extra });
+}
+/** A main surface with a drawn texture (wood, marble, stone, cane), unless a photo texture replaces it. */
+function surface(p, draw, k = 1, rough = 0.6, extra = {}) {
+  if (p.map) return skin(p, k, rough, 0, extra);
+  return textured(draw(k === 1 ? p.color : tone(p.color, k)), rough, extra);
+}
+
+/* Photo textures arrive as data URLs; each becomes one shared texture, the least recently used dropped past 48. */
+const PHOTO = new Map(), loadedFns = new Set();
+/** Runs fn whenever a photo texture finishes loading, so a view that already drew the piece can draw it again. */
+export function onTextureLoad(fn) { loadedFns.add(fn); }
+function photoTexture(src, whole) {
+  const key = (whole ? "w" : "t") + src;
+  let tx = PHOTO.get(key);
+  if (tx) { PHOTO.delete(key); PHOTO.set(key, tx); return tx; }
+  const img = new Image();
+  tx = new THREE.Texture(img);
+  tx.anisotropy = 4;
+  if (!whole) tx.wrapS = tx.wrapT = THREE.MirroredRepeatWrapping;
+  img.onload = () => { tx.needsUpdate = true; loadedFns.forEach((fn) => fn()); };
+  img.src = src;
+  PHOTO.set(key, tx);
+  if (PHOTO.size > 48) { const [old, t0] = PHOTO.entries().next().value; PHOTO.delete(old); t0.dispose(); }
+  return tx;
+}
+/** Texture coordinates in centimetres, projected along each face's main direction, so the texture keeps
+    its real size on a cushion and on a whole sofa base alike. */
+function projectUVs(geo, size) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal;
+  if (!pos || !nor) return;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i)), az = Math.abs(nor.getZ(i));
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const [u, v] = ax >= ay && ax >= az ? [z, y] : ay >= az ? [x, z] : [x, y];
+    uv[2 * i] = u / size; uv[2 * i + 1] = v / size;
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+}
+
 const WOOD = { oak: 0xb98a55, light: 0xd8bf98, walnut: 0x5e3d24, dark: 0x3b2a1e };
 const METAL = { black: 0x262626, brass: 0xb08a3e, chrome: 0xc4c8cc };
 const LINEN = 0xf1ece2, COTTON = 0xf6f3ee;
@@ -147,7 +197,7 @@ const kilimTex = (c) => canvasTex("kilim" + css(c), 320, 460, (x, w, h, r) => {
 /* ---------- sofas ---------- */
 function sofa(p, o = {}) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const fab = mat(p.color, 0.95), deep = mat(tone(p.color, 0.86), 0.95);
+  const fab = skin(p, 1, 0.95), deep = skin(p, 0.86, 0.95);
   const legH = o.legH ?? 12, baseH = 16, seatT = 12, armW = o.armW ?? 18, backT = 18;
   const armH = Math.min(H - 8, o.armH ?? 60), seatY = legH + baseH;
   legs(g, o.leg || "block", W, D, legH, 8);
@@ -168,7 +218,7 @@ function sofa(p, o = {}) {
 }
 function cornerSofa(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const fab = mat(p.color, 0.95), deep = mat(tone(p.color, 0.86), 0.95), lm = mat(WOOD.dark, 0.7);
+  const fab = skin(p, 1, 0.95), deep = skin(p, 0.86, 0.95), lm = mat(WOOD.dark, 0.7);
   const legH = 10, baseH = 16, seatT = 12, armW = 18, backT = 18, md = 90, rw = 90, armH = 58, seatY = legH + baseH;
   for (const [x, z] of [[-W / 2 + 8, -D / 2 + 8], [W / 2 - 8, -D / 2 + 8], [-W / 2 + 8, -D / 2 + md - 8], [W / 2 - 8, D / 2 - 8], [W / 2 - rw + 8, D / 2 - 8], [W / 2 - rw + 8, -D / 2 + md - 8]]) box(g, lm, 6, legH, 6, x, 0, z);
   soft(g, deep, W, baseH, md, 3, 0, legH, -D / 2 + md / 2);
@@ -193,7 +243,7 @@ function cornerSofa(p) {
 }
 function majlis(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const fab = mat(p.color, 0.95), back = mat(tone(p.color, 0.8), 0.95), trim = mat(METAL.brass, 0.55, 0.3);
+  const fab = skin(p, 1, 0.95), back = skin(p, 0.8, 0.95), trim = mat(METAL.brass, 0.55, 0.3);
   soft(g, fab, W, 13, D, 3, 0, 0, 0);
   box(g, trim, W + 0.3, 1.6, D + 0.3, 0, 5.5, 0);
   const n = 5, cw = W / n;
@@ -211,7 +261,7 @@ function majlis(p) {
 /* ---------- chairs ---------- */
 function rattanChair(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, R = Math.min(W, D) / 2 - 1;
-  const cane = textured(caneTex(p.color), 0.85, { side: THREE.DoubleSide }), frame = mat(tone(p.color, 0.72), 0.7);
+  const cane = surface(p, caneTex, 1, 0.85, { side: THREE.DoubleSide }), frame = mat(tone(p.color, 0.72), 0.7);
   legs(g, "wood", R * 1.5, R * 1.5, 30, 2);
   cyl(g, frame, R, R - 1, 6, 0, 28, 0, 48);
   shell(g, cane, R, 34, H - 34 - 1.5, Math.PI * 1.2, 0);
@@ -221,7 +271,7 @@ function rattanChair(p) {
 }
 function accentChair(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const fab = mat(p.color, 0.7), deep = mat(tone(p.color, 0.85), 0.75);
+  const fab = skin(p, 1, 0.7), deep = skin(p, 0.85, 0.75);
   legs(g, "brass", W, D, 18, 7);
   soft(g, deep, W, 12, D - 4, 4, 0, 18, 2);
   soft(g, fab, W - 18, 10, D - 20, 5, 0, 30, 7);
@@ -231,7 +281,7 @@ function accentChair(p) {
 }
 function carvedArmchair(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const wood = textured(woodTex(p.color), 0.55), up = mat(0x8c3b2e, 0.9), brass = mat(METAL.brass, 0.35, 0.8);
+  const wood = surface(p, woodTex, 1, 0.55), up = mat(0x8c3b2e, 0.9), brass = mat(METAL.brass, 0.35, 0.8);
   const fx = W / 2 - 4, fz = D / 2 - 4;
   for (const s of [-1, 1]) {
     box(g, wood, 6, 62, 6, s * fx, 0, fz);
@@ -250,7 +300,7 @@ function carvedArmchair(p) {
 }
 function tubChair(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, R = Math.min(W, D) / 2 - 0.5;
-  const fab = mat(p.color, 1, 0, { side: THREE.DoubleSide }), seat = mat(tone(p.color, 0.93), 1);
+  const fab = skin(p, 1, 1, 0, { side: THREE.DoubleSide }), seat = skin(p, 0.93, 1);
   cyl(g, fab, R - 1, R - 4, 38, 0, 0, 0, 48);
   cyl(g, seat, R - 11, R - 11, 9, 0, 38, 3, 40);
   shell(g, fab, R, 38, H - 44, Math.PI * 1.35, 12);
@@ -258,7 +308,7 @@ function tubChair(p) {
 }
 function officeChair(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, R = Math.min(W, D) / 2 - 3;
-  const blk = mat(METAL.black, 0.45, 0.5), fab = mat(p.color, 0.9), chrome = mat(METAL.chrome, 0.25, 0.9);
+  const blk = mat(METAL.black, 0.45, 0.5), fab = skin(p, 1, 0.9), chrome = mat(METAL.chrome, 0.25, 0.9);
   for (let k = 0; k < 5; k++) { const a = part(g, 0, 0, 0, (k * 2 * Math.PI) / 5); box(a, blk, R, 3.5, 5, R / 2, 5, 0); ball(a, blk, 3, R - 1, 3, 0); }
   cyl(g, blk, 4, 4.6, 12, 0, 6, 0); cyl(g, chrome, 2.4, 2.4, 22, 0, 16, 0);
   const seatY = 44;
@@ -281,14 +331,14 @@ function diningChair(g, x, z, ry, o) {
 
 /* ---------- tables ---------- */
 function roundCoffee(p) {
-  const g = new THREE.Group(), W = p.w, H = p.h, R = W / 2, wood = textured(woodTex(p.color), 0.55), legM = mat(tone(p.color, 0.9), 0.6);
+  const g = new THREE.Group(), W = p.w, H = p.h, R = W / 2, wood = surface(p, woodTex, 1, 0.55), legM = skin(p, 0.9, 0.6);
   cyl(g, wood, R, R - 0.6, 3.5, 0, H - 3.5, 0, 48);
   for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + (k * Math.PI) / 2; cyl(g, legM, 2.4, 1.6, H - 3.5, Math.cos(a) * R * 0.6, 0, Math.sin(a) * R * 0.6, 12); }
   cyl(g, legM, R * 0.6, R * 0.6, 1.2, 0, 12, 0, 32);
   return g;
 }
 function marbleCoffee(p) {
-  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, top = textured(marbleTex(p.color), 0.25), base = textured(marbleTex(tone(p.color, 0.94)), 0.35);
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, top = surface(p, marbleTex, 1, 0.25), base = surface(p, marbleTex, 0.94, 0.35);
   box(g, top, W, 4, D, 0, H - 4, 0);
   box(g, base, W - 34, H - 4, D - 26, 0, 0, 0);
   return g;
@@ -312,7 +362,7 @@ function steelCoffee(p) {
   return g;
 }
 function travertineCoffee(p) {
-  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, stone = textured(stoneTex(p.color), 0.85);
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, stone = surface(p, stoneTex, 1, 0.85);
   box(g, stone, W, 5, D, 0, H - 5, 0);
   for (const s of [-1, 1]) box(g, stone, 30, H - 5, D - 14, s * (W / 2 - 22), 0, 0);
   return g;
@@ -321,7 +371,7 @@ function travertineCoffee(p) {
 /* ---------- dining ---------- */
 function diningSet(p, o) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const top = textured(woodTex(o.wood ?? p.color), 0.55), leg = mat(tone(o.wood ?? p.color, 0.85), 0.6);
+  const top = surface(p, woodTex, 1, 0.55), leg = skin(p, 0.85, 0.6);
   const chair = { frame: o.chairFrame, seat: o.chairSeat, back: o.chairBack };
   if (o.round) {
     const R = W / 2;
@@ -361,25 +411,25 @@ function bed(p, o) {
   return g;
 }
 const headboards = {
-  slatted(color) {
+  slatted(p) {
     return (g, W, D, H, hb) => {
-      const wood = textured(woodTex(color), 0.55), z = -D / 2 + hb / 2;
+      const wood = surface(p, woodTex, 1, 0.55), z = -D / 2 + hb / 2;
       box(g, wood, W, H, hb, 0, 0, z);
       const n = Math.round(W / 14), sw = W / n;
       for (let i = 0; i < n; i++) box(g, wood, sw - 3, H - 30, 1.5, -W / 2 + sw * (i + 0.5), 24, z + hb / 2 + 0.6);
     };
   },
-  channel(color) {
+  channel(p) {
     return (g, W, D, H, hb) => {
-      const fab = mat(color, 0.9), z = -D / 2 + hb / 2 - 1;
+      const fab = skin(p, 1, 0.9), z = -D / 2 + hb / 2 - 1;
       soft(g, fab, W, H - 4, hb - 2, 4, 0, 4, z);
       const n = Math.round(W / 22), sw = W / n;
       for (let i = 0; i < n; i++) soft(g, fab, sw - 1, H - 34, 4, 2, -W / 2 + sw * (i + 0.5), 26, z + hb / 2);
     };
   },
-  arched(color) {
+  arched(p) {
     return (g, W, D, H, hb) => {
-      const fab = mat(color, 0.9), btn = mat(tone(color, 0.7), 0.7), z = -D / 2 + hb / 2, r = 28;
+      const fab = skin(p, 1, 0.9), btn = mat(tone(p.color, 0.7), 0.7), z = -D / 2 + hb / 2, r = 28;
       soft(g, fab, W, H - r - 4, hb, 4, 0, 4, z);
       mesh(g, new THREE.CylinderGeometry(r, r, hb, 32, 1, false, Math.PI / 2, Math.PI), fab, 0, H - r, z, [Math.PI / 2, 0, 0]);
       for (let row = 0; row < 3; row++) for (let i = -3; i <= 3; i++) {
@@ -388,16 +438,16 @@ const headboards = {
       }
     };
   },
-  low(color) {
-    return (g, W, D, H, hb) => box(g, textured(woodTex(color), 0.55), W, H, hb, 0, 0, -D / 2 + hb / 2);
+  low() {
+    return (g, W, D, H, hb) => box(g, textured(woodTex(WOOD.oak), 0.55), W, H, hb, 0, 0, -D / 2 + hb / 2);
   },
 };
 
 /* ---------- storage ---------- */
 function wardrobe(p, n) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const body = mat(p.color, 0.6), door = mat(tone(p.color, 1.04), 0.5), handle = mat(METAL.chrome, 0.3, 0.85);
-  box(g, mat(tone(p.color, 0.7), 0.7), W - 4, 8, D - 8, 0, 0, -2);
+  const body = skin(p, 1, 0.6), door = skin(p, 1.04, 0.5), handle = mat(METAL.chrome, 0.3, 0.85);
+  box(g, skin(p, 0.7, 0.7), W - 4, 8, D - 8, 0, 0, -2);
   box(g, body, W, H - 8, D - 5, 0, 8, -2.5);
   const dw = W / n;
   for (let i = 0; i < n; i++) {
@@ -410,7 +460,7 @@ function wardrobe(p, n) {
   return g;
 }
 function sideboard(p) {
-  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, wood = textured(woodTex(p.color), 0.55), knob = mat(METAL.brass, 0.35, 0.8);
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, wood = surface(p, woodTex, 1, 0.55), knob = mat(METAL.brass, 0.35, 0.8);
   legs(g, "wood", W, D, 15, 7);
   box(g, wood, W, H - 15, D - 2, 0, 15, -1);
   const fw = W / 3, fh = H - 19, fz = D / 2 - 1.5;
@@ -420,7 +470,7 @@ function sideboard(p) {
 }
 function carvedCabinet(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const wood = textured(woodTex(p.color), 0.55), inset = mat(tone(p.color, 1.25), 0.6), brass = mat(METAL.brass, 0.35, 0.8);
+  const wood = surface(p, woodTex, 1, 0.55), inset = mat(tone(p.color, 1.25), 0.6), brass = mat(METAL.brass, 0.35, 0.8);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) ball(g, wood, 5, sx * (W / 2 - 8), 5, sz * (D / 2 - 8));
   box(g, wood, W - 4, H - 16, D - 4, 0, 8, 0);
   box(g, wood, W, 6, D, 0, H - 6, 0);
@@ -453,7 +503,7 @@ function shelving(p) {
 
 /* ---------- desks and TV units ---------- */
 function workDesk(p) {
-  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, wood = textured(woodTex(p.color), 0.55), leg = mat(tone(p.color, 0.85), 0.6);
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, wood = surface(p, woodTex, 1, 0.55), leg = skin(p, 0.85, 0.6);
   box(g, wood, W, 3, D, 0, H - 3, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, leg, 4, H - 3, 4, sx * (W / 2 - 4), 0, sz * (D / 2 - 4));
   box(g, wood, 42, 10, D - 10, W / 2 - 28, H - 13, 0);
@@ -461,7 +511,7 @@ function workDesk(p) {
   return g;
 }
 function workshopDesk(p) {
-  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, wood = textured(woodTex(p.color), 0.6), steel = mat(METAL.black, 0.45, 0.6);
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, wood = surface(p, woodTex, 1, 0.6), steel = mat(METAL.black, 0.45, 0.6);
   box(g, wood, W, 5, D, 0, H - 5, 0);
   for (const s of [-1, 1]) {
     const x = s * (W / 2 - 6);
@@ -472,7 +522,7 @@ function workshopDesk(p) {
   return g;
 }
 function lowTv(p) {
-  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, body = mat(p.color, 0.5), flute = mat(tone(p.color, 1.1), 0.45);
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, body = skin(p, 1, 0.5), flute = skin(p, 1.1, 0.45);
   legs(g, "metal", W, D, 8, 6);
   box(g, body, W, H - 8, D - 1, 0, 8, -0.5);
   for (let x = -W / 2 + 4; x <= W / 2 - 4; x += 5) box(g, flute, 2.4, H - 13, 1, x, 10.5, D / 2 - 0.5);
@@ -489,9 +539,9 @@ function steelTv(p) {
 }
 
 /* ---------- rugs ---------- */
-function rug(p, tex) {
+function rug(p, draw) {
   const g = new THREE.Group();
-  const m = mesh(g, new THREE.BoxGeometry(p.w, Math.max(0.6, p.h), p.d), tex ? textured(tex, 1) : mat(p.color, 1), 0, Math.max(0.6, p.h) / 2, 0);
+  const m = mesh(g, new THREE.BoxGeometry(p.w, Math.max(0.6, p.h), p.d), draw ? surface(p, draw, 1, 1) : skin(p, 1, 1), 0, Math.max(0.6, p.h) / 2, 0);
   m.castShadow = false;
   return g;
 }
@@ -509,14 +559,15 @@ const BY_SKU = {
   d1: (p) => diningSet(p, { seats: 4, chairFrame: mat(WOOD.light, 0.6), chairSeat: mat(LINEN, 0.95) }),
   d2: (p) => diningSet(p, { seats: 6, panelLegs: true, chairFrame: mat(METAL.black, 0.45, 0.6), chairSeat: mat(0x3a3633, 0.9), chairBack: mat(0x3a3633, 0.9) }),
   d3: (p) => diningSet(p, { round: true, chairFrame: mat(WOOD.oak, 0.6), chairSeat: mat(tone(p.color, 1.1), 0.9) }),
-  b1: (p) => bed(p, { frame: textured(woodTex(p.color), 0.55), duvet: 0xd8cbb3, head: headboards.slatted(p.color) }),
-  b2: (p) => bed(p, { legH: 6, legs: "block", frame: mat(p.color, 0.9), duvet: 0xe9e5de, head: headboards.channel(p.color) }),
-  b3: (p) => bed(p, { hbT: 10, frame: mat(p.color, 0.9), duvet: 0x8c3b2e, head: headboards.arched(p.color) }),
-  b4: (p) => bed(p, { legH: 0, baseH: 14, matH: 16, matInset: 22, pillowT: 9, frame: textured(woodTex(WOOD.oak), 0.55), duvet: p.color, head: headboards.low(WOOD.oak) }),
+  b1: (p) => bed(p, { frame: surface(p, woodTex, 1, 0.55), duvet: 0xd8cbb3, head: headboards.slatted(p) }),
+  b2: (p) => bed(p, { legH: 6, legs: "block", frame: skin(p, 1, 0.9), duvet: 0xe9e5de, head: headboards.channel(p) }),
+  b3: (p) => bed(p, { hbT: 10, frame: skin(p, 1, 0.9), duvet: 0x8c3b2e, head: headboards.arched(p) }),
+  // This bed's colour is its bedding: a photo gives the duvet its colour, the oak frame stays oak.
+  b4: (p) => bed(p, { legH: 0, baseH: 14, matH: 16, matInset: 22, pillowT: 9, frame: textured(woodTex(WOOD.oak), 0.55), duvet: p.color, head: headboards.low() }),
   w1: (p) => wardrobe(p, 2), w2: (p) => wardrobe(p, 3), w3: sideboard, w4: carvedCabinet, w5: shelving,
   k1: workDesk, k2: workshopDesk,
   t1: lowTv, t2: steelTv,
-  r1: (p) => rug(p, juteTex(p.color)), r2: (p) => rug(p, kilimTex(p.color)),
+  r1: (p) => rug(p, juteTex), r2: (p) => rug(p, kilimTex),
 };
 // New catalog pieces fall back to a model of their category until they get their own.
 const BY_CAT = {
@@ -524,18 +575,26 @@ const BY_CAT = {
   chair: accentChair,
   table: (p) => (Math.abs(p.w - p.d) < 5 ? roundCoffee(p) : steelCoffee(p)),
   dining: (p) => diningSet(p, { seats: p.w >= 160 ? 6 : 4, chairFrame: mat(WOOD.oak, 0.6), chairSeat: mat(LINEN, 0.95) }),
-  bed: (p) => bed(p, { frame: mat(p.color, 0.9), duvet: 0xe9e5de, head: headboards.channel(p.color) }),
+  bed: (p) => bed(p, { frame: skin(p, 1, 0.9), duvet: 0xe9e5de, head: headboards.channel(p) }),
   storage: (p) => (p.h > 120 ? wardrobe(p, p.w > 120 ? 3 : 2) : sideboard(p)),
   desk: workDesk,
   tv: lowTv,
   rug: (p) => rug(p),
 };
 
-/** A detailed model of catalog piece p at its real size, front facing +Z, sitting on y = 0. */
-export function furnitureModel(p) {
+/**
+ * A detailed model of catalog piece p at its real size, front facing +Z, sitting on y = 0.
+ * finish (optional) dresses it from a photo: { color, tex } where tex is a saved JPEG data URL,
+ * or { color, texture } with a live THREE texture while a photo is being matched.
+ */
+export function furnitureModel(p, finish) {
+  const whole = p.cat === "rug";
+  const map = finish ? finish.texture || (finish.tex ? photoTexture(finish.tex, whole) : null) : null;
+  const q = finish && finish.color ? { ...p, color: finish.color, map } : p;
   const make = BY_SKU[p.id] || BY_CAT[p.cat];
-  if (make) return make(p);
-  const g = new THREE.Group();
-  soft(g, mat(p.color, 0.8), p.w, Math.max(1, p.h), p.d, Math.min(4, p.h / 3), 0, 0, 0);
+  let g;
+  if (make) g = make(q);
+  else { g = new THREE.Group(); soft(g, skin(q, 1, 0.8), q.w, Math.max(1, q.h), q.d, Math.min(4, q.h / 3), 0, 0, 0); }
+  if (map && !whole) g.traverse((o) => { if (o.isMesh && o.material.map === map) projectUVs(o.geometry, TILE_CM); });
   return g;
 }

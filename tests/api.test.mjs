@@ -171,3 +171,41 @@ test("pieces keep all four facings; other angles snap to the nearest quarter tur
   const out = validateHome(home).rooms[0].items.map((i) => i.rot);
   assert.deepEqual(out, [0, 90, 180, 270, 0, 270, 90, 270, 0, 0]);
 });
+
+test("photo finishes: kept, checked, and limited per home", async () => {
+  const { validateHome } = await import("../server/validate.mjs");
+  const { MAX_PHOTO, MAX_TEX } = await import("../public/js/finish.js");
+  const tex = "data:image/jpeg;base64,/9j/" + "A".repeat(200) + "==";
+  const withFinish = (finishes) => {
+    const home = sampleHome("en");
+    home.rooms[0].items = finishes.map((finish, i) => ({ u: "p" + i, sku: "s1", x: 0, y: 0, rot: 0, finish }));
+    return home;
+  };
+  const items = validateHome(withFinish([{ color: "#3A6B6F", tex }, { color: "#aabbcc" }, undefined, null])).rooms[0].items;
+  assert.deepEqual(items[0].finish, { color: "#3a6b6f", tex });
+  assert.deepEqual(items[1].finish, { color: "#aabbcc" });
+  assert.equal("finish" in items[2], false);
+  assert.equal("finish" in items[3], false);
+
+  const nope = /photo finish is not valid/;
+  for (const f of [
+    { color: "red" }, { color: "#12345" }, "#aabbcc", { color: "#aabbcc", tex: 7 },
+    { color: "#aabbcc", tex: "data:image/png;base64,iVBORw0KGgo=" },
+    { color: "#aabbcc", tex: "javascript:alert(1)" },
+    { color: "#aabbcc", tex: "data:image/jpeg;base64,/9j/<script>" },
+    { color: "#aabbcc", tex: "data:image/jpeg;base64,/9j/" + "A".repeat(MAX_TEX) },
+  ]) assert.throws(() => validateHome(withFinish([f])), nope, JSON.stringify(f).slice(0, 60));
+
+  assert.equal(validateHome(withFinish(Array.from({ length: MAX_PHOTO }, () => ({ color: "#aabbcc", tex })))).rooms[0].items.length, MAX_PHOTO);
+  assert.throws(() => validateHome(withFinish(Array.from({ length: MAX_PHOTO + 1 }, () => ({ color: "#aabbcc", tex })))), /up to 24 photo textures/);
+  // Colour-only finishes cost nothing to store, so they have no limit.
+  assert.equal(validateHome(withFinish(Array.from({ length: 60 }, () => ({ color: "#aabbcc" })))).rooms[0].items.length, 60);
+
+  // A home holding the most and largest textures still saves through the API.
+  const c = client();
+  c.setToken((await c.call("POST", "/auth/signup", { email: "photo@x.io", password: "password1" })).body.token);
+  const big = "data:image/jpeg;base64,/9j/" + "A".repeat(MAX_TEX - 40);
+  const res = await c.call("POST", "/homes", withFinish(Array.from({ length: MAX_PHOTO }, () => ({ color: "#aabbcc", tex: big }))));
+  assert.equal(res.status, 201);
+  assert.equal(res.body.home.rooms[0].items[MAX_PHOTO - 1].finish.tex, big);
+});

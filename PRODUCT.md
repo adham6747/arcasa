@@ -34,6 +34,7 @@ Every product is checked against the real room: overlaps, clearance from walls, 
 
 - **Homes and rooms:** up to 50 homes per account. Rooms are added by camera scan or by hand (width, depth, door wall, width and offset, optional window). All measurements are in centimetres, rounded to 5 cm, on a 50 cm grid.
 - **Editing:** 2D plan and 3D view, both with drag to move. Rotate 90°, nudge 5 cm (25 cm with Shift), remove. Fit statuses: fits, tight (fits but no free space), too big.
+- **Photo finishes:** "Match photo" gives a placed piece the colour and texture of a photo (camera or library on phones; file, drag-and-drop or paste on desktop). It changes only how the piece looks in 3D and its plan colour, never its size or fit. The photo stays on the device; the colour and a small sample (at most 256 px) are saved with the home, up to 24 textures per home.
 - **Catalog:** filters by style, category and budget, plus "only show what fits". "Similar for less" swaps keep a running room and home total.
 - **Outputs:** layout sheet (print or PDF), copy shopping list, copy plan data (JSON), and share links that are read-only and can be revoked.
 - **Accounts:** guest mode saves on the device only with no account wall; homes move to an account when the guest signs up. Accounts sync across devices with autosave, conflict detection and offline queueing. Account deletion is in the app.

@@ -1,4 +1,5 @@
 import { CAT } from "../public/js/catalog.js";
+import { MAX_TEX, MAX_PHOTO } from "../public/js/finish.js";
 
 export class HttpError extends Error {
   constructor(status, message, extra) {
@@ -28,6 +29,21 @@ const int = (v, min, max, label) => {
   return r;
 };
 const WALLS = ["N", "S", "E", "W"];
+
+/* A photo finish: a colour, and optionally a small JPEG texture sample made in the app (finish.js). */
+const HEX = /^#[0-9a-f]{6}$/i;
+const JPEG = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/;
+function finish(f) {
+  if (f === undefined || f === null) return null;
+  const nope = () => bad("A photo finish is not valid. Match the photo again.");
+  if (typeof f !== "object" || typeof f.color !== "string" || !HEX.test(f.color)) nope();
+  const out = { color: f.color.toLowerCase() };
+  if (f.tex !== undefined && f.tex !== null) {
+    if (typeof f.tex !== "string" || f.tex.length > MAX_TEX || !JPEG.test(f.tex)) nope();
+    out.tex = f.tex;
+  }
+  return out;
+}
 
 function opening(o, r, label) {
   if (!o || typeof o !== "object") bad(`${label} is not valid.`);
@@ -69,10 +85,15 @@ export function validateHome(input) {
       // A piece faces one of four ways: 0, 90, 180 or 270 degrees. Anything else snaps to the nearest.
       const q = Math.round(Number(it.rot) / 90);
       const rot = Number.isFinite(q) ? (((q % 4) + 4) % 4) * 90 : 0;
-      return { u: str(it.u, 40, `${l} id`), sku: it.sku, x: int(it.x, -2000, 4000, `${l} x`), y: int(it.y, -2000, 4000, `${l} y`), rot };
+      const piece = { u: str(it.u, 40, `${l} id`), sku: it.sku, x: int(it.x, -2000, 4000, `${l} x`), y: int(it.y, -2000, 4000, `${l} y`), rot };
+      const f = finish(it.finish);
+      if (f) piece.finish = f;
+      return piece;
     });
     return room;
   });
+  const photos = clean.reduce((n, r) => n + r.items.filter((it) => it.finish && it.finish.tex).length, 0);
+  if (photos > MAX_PHOTO) bad(`A home can keep up to ${MAX_PHOTO} photo textures. Set a piece back to its catalog colour to add another.`);
   const p = input.partner && typeof input.partner === "object" ? input.partner : {};
   return {
     name: str(input.name, 80, "Home name"),

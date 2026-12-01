@@ -11,6 +11,8 @@ const json = (data, status = 200) =>
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 
+// A home holding the most photo textures (finish.js: 24 of at most 40 kB) still fits under HOME_MAX.
+const HOME_MAX = 1_500_000;
 async function readJSON(req, max = 400_000) {
   const text = await req.text();
   if (text.length > max) throw new HttpError(413, "That request is too large.");
@@ -125,7 +127,7 @@ export function createApp({ store, getSecret }) {
       const { blobs } = await store.list({ prefix: `homes/${user.id}/` });
       if (blobs.length >= 50) throw new HttpError(403, "You can keep up to 50 homes. Delete one to add another.");
       const now = new Date().toISOString();
-      const home = { id: randomId(), ...validateHome(await readJSON(req)), version: 1, createdAt: now, updatedAt: now, shareToken: null };
+      const home = { id: randomId(), ...validateHome(await readJSON(req, HOME_MAX)), version: 1, createdAt: now, updatedAt: now, shareToken: null };
       await store.setJSON(homeKey(user.id, home.id), home);
       return json({ home }, 201);
     }],
@@ -138,7 +140,7 @@ export function createApp({ store, getSecret }) {
     ["PUT", /^\/homes\/([\w-]+)$/, async (req, url, [hid]) => {
       const user = await requireUser(req);
       const current = await loadHome(user.id, hid);
-      const body = await readJSON(req);
+      const body = await readJSON(req, HOME_MAX);
       if (body.version !== undefined && Number(body.version) !== current.version) {
         throw new HttpError(409, "This home was changed on another device. Showing the latest version.", { home: current });
       }

@@ -25,7 +25,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Arcasa uses the camera to measure your rooms. Images are processed on your phone and are never uploaded.</string>
+	<string>Arcasa uses the camera to measure your rooms and to match furniture to a photo. Photos are processed on your phone and are never uploaded.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Arcasa uses a photo you choose to match a piece of furniture's colour and texture. The photo stays on your phone.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Arcasa uses motion sensors to track which way your phone is pointing while you scan a room.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

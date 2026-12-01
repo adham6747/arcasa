@@ -4,7 +4,9 @@ import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
-import { furnitureModel } from "./models.js";
+import { furnitureModel, onTextureLoad } from "./models.js";
+import { openFinish } from "./finishdlg.js";
+import { MAX_PHOTO } from "./finish.js";
 import { sfx, soundOn, setSound } from "./sounds.js";
 
 const $ = (s) => document.querySelector(s);
@@ -141,6 +143,10 @@ const icon = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use hr
 const loader = (text) => `<div class="loading"><div class="weave" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${esc(text)}</div>`;
 const attention = (n) => (n === 1 ? t("needsAttention1") : t("needAttention", { pieces: count(n, "piece") }));
 const FIT = { fits: ["fit", t("fits")], tight: ["fit tight", t("tight")], big: ["fit big", t("big")] };
+/** A placed piece's colour: matched from a photo, or the catalog's. */
+const colorOf = (it) => (it.finish && /^#[0-9a-f]{6}$/i.test(it.finish.color) ? it.finish.color : CAT[it.sku] ? CAT[it.sku].color : "#888888");
+/** Photo textures held by a home, not counting the piece `except`. */
+const photoCount = (home, except) => home.rooms.reduce((n, r) => n + r.items.filter((i) => i.u !== except && i.finish && i.finish.tex).length, 0);
 
 /* A piece's top-down footprint, drawn to its real proportions in the plan's line language.
    Tiles share one scale (0.5 units per cm) so a sofa reads bigger than a chair; small swatches fit their box. */
@@ -157,14 +163,14 @@ const fpSwatch = (p) => `<span class="sw fpw">${footprint(p)}</span>`;
 /* Mini plan of one room, for thumbnails. */
 function thumbSvg(r) {
   const t = Math.max(r.w, r.d) / 26;
-  const items = r.items.filter((i) => CAT[i.sku]).map((i) => { const a = rectOf(i), p = CAT[i.sku]; return `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${Math.min(a.w, a.d) / 5}" fill="${p.color}" ${p.cat === "rug" ? 'fill-opacity=".5"' : ""}/>`; }).join("");
+  const items = r.items.filter((i) => CAT[i.sku]).map((i) => { const a = rectOf(i), p = CAT[i.sku]; return `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${Math.min(a.w, a.d) / 5}" fill="${colorOf(i)}" ${p.cat === "rug" ? 'fill-opacity=".5"' : ""}/>`; }).join("");
   return `<svg viewBox="${-t} ${-t} ${r.w + 2 * t} ${r.d + 2 * t}" aria-hidden="true">${items}<rect width="${r.w}" height="${r.d}" rx="${t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/></svg>`;
 }
 /* Rooms of a home laid side by side, for the homes list. */
 function homeThumb(home) {
   if (!home || !home.rooms || !home.rooms.length) return `<svg viewBox="0 0 24 24" class="ic" style="width:44px;height:44px;color:var(--muted)" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7v9h-17z"/></svg>`;
   let x = 0; const gap = 40, t = 14, H = Math.max(...home.rooms.map((r) => r.d));
-  const parts = home.rooms.map((r) => { const s = `<g transform="translate(${x} 0)">${r.items.filter((i) => CAT[i.sku]).map((i) => { const a = rectOf(i); return `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="10" fill="${CAT[i.sku].color}"/>`; }).join("")}<rect width="${r.w}" height="${r.d}" rx="8" fill="none" stroke="var(--wall)" stroke-width="${t}"/></g>`; x += r.w + gap; return s; });
+  const parts = home.rooms.map((r) => { const s = `<g transform="translate(${x} 0)">${r.items.filter((i) => CAT[i.sku]).map((i) => { const a = rectOf(i); return `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="10" fill="${colorOf(i)}"/>`; }).join("")}<rect width="${r.w}" height="${r.d}" rx="8" fill="none" stroke="var(--wall)" stroke-width="${t}"/></g>`; x += r.w + gap; return s; });
   return `<svg viewBox="${-t} ${-t} ${x - gap + 2 * t} ${H + 2 * t}" aria-hidden="true">${parts.join("")}</svg>`;
 }
 
@@ -412,15 +418,15 @@ function planMarkup(r, opts = {}) {
   const ordered = r.items.filter((i) => CAT[i.sku]).sort((a, b) => (CAT[a.sku].cat === "rug" ? 0 : 1) - (CAT[b.sku].cat === "rug" ? 0 : 1));
   for (const it of ordered) {
     const p = CAT[it.sku], a = rectOf(it), iss = issues(r, it), bad = iss.some((i) => i.lvl === "bad"), warn = iss.length && !bad, on = opts.edit && U.sel === it.u;
-    const stroke = bad ? "var(--big-ink)" : warn ? "var(--tight-ink)" : on ? "var(--oxblood)" : "var(--wall)";
-    s += `<g data-uid="${it.u}" style="cursor:${opts.edit ? "grab" : "default"}"><rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${Math.min(14, Math.min(a.w, a.d) / 5)}" fill="${p.color}" fill-opacity="${p.cat === "rug" ? 0.5 : 0.92}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : 0.35}" stroke-width="${on ? 5 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""}/>`;
+    const stroke = bad ? "var(--big-ink)" : warn ? "var(--tight-ink)" : on ? "var(--oxblood)" : "var(--wall)", color = colorOf(it);
+    s += `<g data-uid="${it.u}" style="cursor:${opts.edit ? "grab" : "default"}"><rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${Math.min(14, Math.min(a.w, a.d) / 5)}" fill="${color}" fill-opacity="${p.cat === "rug" ? 0.5 : 0.92}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : 0.35}" stroke-width="${on ? 5 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""}/>`;
     let lab = pName(p).split(/[,،]/)[0];
     // Grow the label up to the 11 px floor when the piece has room for it; the box size is the only cap.
     const fitF = (l) => Math.min(Math.max(fs * 0.85, minU), a.w / (l.length * 0.6), a.d / 1.6);
     let lf = fitF(lab);
     // Too small at full length: try the first two words ("طاولة قهوة", "Low TV"), then the first word alone.
     if (lf < minU) for (const k of [2, 1]) { const short = lab.split(" ").slice(0, k).join(" "); if (short !== lab && fitF(short) > lf) { lab = short; lf = fitF(short); } if (lf >= minU) break; }
-    const fill = p.cat === "rug" ? "var(--ink)" : lum(p.color) < 0.55 ? "#F6ECDD" : "#241C17";
+    const fill = p.cat === "rug" ? "var(--ink)" : lum(color) < 0.55 ? "#F6ECDD" : "#241C17";
     if (p.cat !== "rug") {
       // The front edge (where you sit or open a door), matching the way the 3D model faces.
       const rot = ((it.rot || 0) % 360 + 360) % 360, sw = Math.max(2.5, fs * 0.16), m = sw * 1.6;
@@ -570,18 +576,29 @@ function renderInspector() {
     const st = iss.length ? iss.map((i) => `<p class="issue"><span class="${i.lvl === "bad" ? "fit big" : "fit tight"}">${i.lvl === "bad" ? t("doesntFit") : t("tightShort")}</span>${esc(issueText(i, CAT))}</p>`).join("")
       : `<p class="issue"><span class="fit">${t("fits")}</span>${t("fitsClear")}</p>`;
     el.classList.remove("collapsed");
-    el.innerHTML = `<div class="ins-head">${fpSwatch(p)}
+    const fin = it.finish ? `<p class="finish-note"><i style="background:${colorOf(it)}"></i><span>${t(it.finish.tex ? "finishFromPhoto" : "finishColourOnly")}</span> <button class="linkbtn" id="finReset" type="button">${t("finishReset")}</button></p>` : "";
+    el.innerHTML = `<div class="ins-head">${fpSwatch({ ...p, color: colorOf(it) })}
         <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${esc(retailer(p.retailer))} · ${p.w} × ${p.d} × ${cm(p.h)} · ${t("atXY", { x: Math.round(a.x), y: Math.round(a.y) })}${it.rot ? " · " + t("turned") + " " + num(it.rot) + "°" : ""}</p></div>
         <span class="price">${AED(p.price)}</span></div>
-      ${st}
-      <div class="ins-acts"><button class="btn quiet" id="rotBtn" type="button">${icon("rotate")}${t("rotate")}</button><button class="btn quiet" id="deselBtn" type="button">${icon("check")}${t("done")}</button><button class="btn danger" id="delBtn" type="button">${icon("trash")}${t("remove")}</button></div>
+      ${st}${fin}
+      <div class="ins-acts"><button class="btn quiet" id="rotBtn" type="button">${icon("rotate")}${t("rotate")}</button><button class="btn quiet" id="finBtn" type="button">${icon("photo")}${t("matchPhoto")}</button><button class="btn quiet" id="deselBtn" type="button">${icon("check")}${t("done")}</button><button class="btn danger" id="delBtn" type="button">${icon("trash")}${t("remove")}</button></div>
       <div class="alts"><h3>${t("similarLess")}</h3>
       ${alts.length ? alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t">${esc(pName(q))}<small class="num">${q.w} × ${cm(q.d)} · ${esc(retailer(q.retailer))}</small></span><span class="save">${t("saveAmount", { amount: AED(p.price - q.price) })}</span><button class="btn small primary" type="button" data-swap="${q.id}">${t("swap")}</button></div>`).join("")
         : `<p class="fine">${t("noCheaper")}</p>`}</div>`;
     $("#rotBtn").onclick = () => { rotate(it); commit(); };
     $("#delBtn").onclick = () => removeItem(it.u);
     $("#deselBtn").onclick = () => { U.sel = null; renderEditor(); };
-    el.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(t("swapped", { name: pName(q), amount: AED(p.price - q.price) })); it.sku = q.id; sfx.place(); commit(); }));
+    $("#finBtn").onclick = () => openFinish({
+      p, finish: it.finish, toast, canTexture: photoCount(U.home, it.u) < MAX_PHOTO,
+      onApply: (f) => {
+        it.finish = f; sfx.place(); commit();
+        toast(t("fxApplied", { name: pName(p) }));
+        if (U.mode !== "3d") setView("3d"); // the 3D view is where the finish shows
+      },
+    });
+    if (fin) $("#finReset").onclick = () => { delete it.finish; sfx.remove(); commit(); toast(t("finishResetDone")); };
+    // A photo finish belongs to the piece it was matched to, so a swap goes back to catalog colours.
+    el.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(t("swapped", { name: pName(q), amount: AED(p.price - q.price) })); it.sku = q.id; delete it.finish; sfx.place(); commit(); }));
     return;
   }
   const n = r.items.length, bad = r.items.filter((i) => issues(r, i).length).length, cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
@@ -601,7 +618,7 @@ function renderInspector() {
 /* ---------- basket ---------- */
 function basketData(home) {
   const by = {}; let total = 0, n = 0;
-  for (const r of home.rooms) for (const i of r.items) { const p = CAT[i.sku]; if (!p) continue; (by[p.retailer] ||= []).push({ p, room: r.name }); total += p.price; n++; }
+  for (const r of home.rooms) for (const i of r.items) { const p = CAT[i.sku]; if (!p) continue; (by[p.retailer] ||= []).push({ p, room: r.name, color: colorOf(i) }); total += p.price; n++; }
   return { by, total, n };
 }
 function renderBasket() {
@@ -610,7 +627,7 @@ function renderBasket() {
   const shops = Object.keys(by).length;
   $("#basket").innerHTML = `<div class="total"><span>${t("wholeHome")} · ${count(n, "piece")}${shops ? ` · ${count(shops, "retailer")}` : ""}</span><strong>${AED(total)}</strong></div>
     ${n ? Object.entries(by).map(([ret, arr]) => `<section class="retailer"><div class="rh"><h3>${esc(retailer(ret))}</h3><span class="price">${AED(arr.reduce((s, x) => s + x.p.price, 0))}</span></div>
-      <ul>${arr.map((x) => `<li>${fpSwatch(x.p)}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}</small></span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
+      <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}</small></span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
       : `<p class="empty">${t("noFurniturePlaced")}</p>`}
     <p class="fine">${t("commissionNote")}</p>`;
 }
@@ -733,8 +750,9 @@ function build3D() {
     const p = CAT[it.sku]; if (!p) continue;
     const a = rectOf(it), h = Math.max(1, p.h), bad = issues(r, it).length, on = U.sel === it.u;
     const grp = new THREE.Group();
-    // The real-looking model, built at catalog size with its front on +Z, turned with the piece.
-    const model = furnitureModel(p);
+    // The real-looking model, built at catalog size with its front on +Z, turned with the piece,
+    // in its photo finish when it has one.
+    const model = furnitureModel(p, it.finish);
     model.rotation.y = ((it.rot || 0) * Math.PI) / 180;
     if (bad) model.traverse((o) => { if (o.material && o.material.emissive) o.material.emissive.setHex(0x2a0505); });
     grp.add(model);
@@ -754,6 +772,7 @@ function build3D() {
   T.r.setClearColor(tok("--floor"));
   draw3D();
 }
+onTextureLoad(() => draw3D()); // a photo finish's texture has loaded: show it
 function draw3D() {
   if (!T.ok || U.mode !== "3d") return;
   const box = $("#three"), w = box.clientWidth, h = box.clientHeight, r = room(); if (!w || !h || !r) return;
