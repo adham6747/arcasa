@@ -491,7 +491,10 @@ body.scanning{overflow:hidden}
 .mono{font-variant-numeric:tabular-nums}
 
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  /* Animations still run (for a moment) so their end events fire. Transitions are switched off outright: a short
+     duration on its own would make every property transition, so a size change (the home title between tabs)
+     would land a frame late, after the title had been measured for it. */
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
   .building-plan .bp-wall{stroke-dashoffset:0}
   .building-plan .bp-piece,.building-plan .bp-open,.loom .th,.loom .warp{opacity:1}
   .splash-home .sh-line{stroke-dashoffset:0}
