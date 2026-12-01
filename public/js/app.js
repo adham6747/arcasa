@@ -1,8 +1,8 @@
 import { CAT, STYLES, CATS, CATALOG } from "./catalog.js";
-import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid } from "./geometry.js";
+import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid, ROOM_TYPES, roomType } from "./geometry.js";
 import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
-import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
+import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -14,6 +14,12 @@ const $ = (s) => document.querySelector(s);
 applyStatic();
 document.querySelectorAll("[data-setlang]").forEach((b) => (b.onclick = () => setLang(isAr ? "en" : "ar")));
 if (isAr) $("#mName").value = t("defaultRoom");
+const typeOptions = (sel) => Object.entries(ROOM_TYPES).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${roomTypeName(k, v)}</option>`).join("");
+// Adding a room: picking its type names it too, until a name has been typed.
+let nameTyped = false;
+$("#mType").innerHTML = typeOptions("bedroom");
+$("#mName").addEventListener("input", () => (nameTyped = true));
+$("#mType").addEventListener("change", (e) => { const k = e.target.value; if (!nameTyped && k !== "other") $("#mName").value = roomTypeName(k, ROOM_TYPES[k]); });
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /* ============ state ============ */
@@ -613,7 +619,9 @@ function renderInspector() {
       <p class="roomsum num"><span><b>${((r.w * r.d) / 10000).toFixed(1)}</b> ${m2}</span><span>${count(n, "piece")}</span><span>${count(r.doors.length, "door")} · ${count(r.windows.length, "window")}</span></p></div>
       <span class="price">${AED(cost)}</span></div>
     <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>
-    <button class="btn small danger${armed ? " armed" : ""}" id="rmRoom" type="button" style="align-self:flex-start">${armed ? t("tapAgainRoom") : t("removeRoom")}</button>`;
+    <div class="room-acts"><label class="field roomtype"><span>${t("roomType")}</span><select id="roomTypeSel">${typeOptions(roomType(r))}</select></label>
+    <button class="btn small danger${armed ? " armed" : ""}" id="rmRoom" type="button">${armed ? t("tapAgainRoom") : t("removeRoom")}</button></div>`;
+  $("#roomTypeSel").onchange = (e) => { r.type = e.target.value; commit(); };
   $("#rmRoom").onclick = () => {
     if (!armed) { U.confirm = "room:" + r.id; renderInspector(); setTimeout(() => { if (U.confirm === "room:" + r.id) { U.confirm = null; renderInspector(); } }, 4000); return; }
     U.confirm = null; U.home.rooms = U.home.rooms.filter((x) => x.id !== r.id); U.active = null; sfx.remove(); commit(); toast(t("roomRemoved"));
@@ -809,7 +817,8 @@ $("#scanCam").onclick = () => { dlg.close(); launchScanner(); };
 function addRoom(r) {
   const id = uid("r");
   const items = (r.items || []).map((it) => ({ u: uid("i"), sku: it.sku, x: it.x, y: it.y, rot: it.rot || 0 }));
-  U.home.rooms.push({ id, ...r, items });
+  // A scanned room has only a name, so its type is read from that; the user can change it in the inspector.
+  U.home.rooms.push({ id, ...r, type: roomType(r), items });
   U.active = id; U.sel = null; commit();
 }
 function launchScanner() {
@@ -845,7 +854,8 @@ $("#manualPane").addEventListener("submit", (e) => {
     windows.push({ wall: ww, off: Math.round((len(ww) - wwd) / 2), w: wwd });
   }
   err.textContent = "";
-  const r = { name, w, d, doors: [{ wall: dw, off, w: dwd }], windows };
+  const r = { name, type: $("#mType").value, w, d, doors: [{ wall: dw, off, w: dwd }], windows };
+  nameTyped = false;
   dlg.close();
   showBuilding(r).then(() => { addRoom(r); setMTab("plan"); toast(t("roomAddedFurn", { room: name })); });
 });

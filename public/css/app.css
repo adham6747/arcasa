@@ -260,6 +260,9 @@ kbd{font:700 12px var(--font);background:var(--raised);border-radius:6px;padding
 .alt .save{font-size:13px;font-weight:800;color:var(--fit-ink);white-space:nowrap}
 .roomsum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted)}
 .roomsum b{color:var(--ink)}
+.room-acts{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px}
+.room-acts .roomtype{flex:1;min-width:170px;max-width:280px}
+.room-acts .roomtype select{background:var(--raised2)}
 
 /* catalog */
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}

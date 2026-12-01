@@ -235,7 +235,10 @@
     <div class="seg"><button id="modeLidar" aria-pressed="true" type="button" data-i18n="scanWithCamera">Scan with camera</button><button id="modeManual" aria-pressed="false" type="button" data-i18n="enterSizes">Enter sizes</button></div>
     <form id="manualPane" class="stack" novalidate hidden>
       <p class="fine" data-i18n="measureNote">Measure wall to wall at floor level. A laser measure or a tape both work.</p>
-      <label class="field"><span data-i18n="roomName">Room name</span><input id="mName" dir="auto" value="Bedroom" maxlength="40" required></label>
+      <div class="grid2">
+        <label class="field"><span data-i18n="roomType">Room type</span><select id="mType"></select></label>
+        <label class="field"><span data-i18n="roomName">Room name</span><input id="mName" dir="auto" value="Bedroom" maxlength="40" required></label>
+      </div>
       <div class="grid2">
         <label class="field"><span data-i18n="widthCm">Width (cm)</span><input id="mW" type="number" inputmode="numeric" value="360" min="100" max="2000"></label>
         <label class="field"><span data-i18n="depthCm">Depth (cm)</span><input id="mD" type="number" inputmode="numeric" value="320" min="100" max="2000"></label>

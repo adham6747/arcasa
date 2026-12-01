@@ -1,4 +1,5 @@
 import { CAT } from "../public/js/catalog.js";
+import { ROOM_TYPES } from "../public/js/geometry.js";
 import { MAX_TEX, MAX_PHOTO } from "../public/js/finish.js";
 
 export class HttpError extends Error {
@@ -72,6 +73,11 @@ export function validateHome(input) {
     };
     if (seen.has(room.id)) bad(`${label} has a duplicate id.`);
     seen.add(room.id);
+    // The type is optional: rooms saved before types existed have none, and the app guesses one from the name.
+    if (r.type !== undefined && r.type !== null) {
+      if (!Object.hasOwn(ROOM_TYPES, r.type)) bad("A room type is not valid.");
+      room.type = r.type;
+    }
     const doors = r.doors ?? [], windows = r.windows ?? [], items = r.items ?? [];
     if (!Array.isArray(doors) || doors.length > 6) bad(`${label} can have up to 6 doors.`);
     if (!Array.isArray(windows) || windows.length > 8) bad(`${label} can have up to 8 windows.`);

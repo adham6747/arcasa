@@ -269,6 +269,7 @@ const S = {
   scanWithCamera: ["Scan with camera", "المسح بالكاميرا"],
   measureNote: ["Measure wall to wall at floor level. A laser measure or a tape both work.", "قِس من الجدار إلى الجدار عند مستوى الأرضية. يصلح متر الليزر أو شريط القياس."],
   roomName: ["Room name", "اسم الغرفة"],
+  roomType: ["Room type", "نوع الغرفة"],
   widthCm: ["Width (cm)", "العرض (سم)"],
   depthCm: ["Depth (cm)", "العمق (سم)"],
   doorWall: ["Door on wall", "الباب على الجدار"],
@@ -378,6 +379,8 @@ const NAME_AR = {
 export const pName = (p) => (isAr && NAME_AR[p.id]) || p.name;
 export const styleName = (k, en) => (isAr && STYLE_AR[k]) || en;
 export const catName = (k, en) => (isAr && CAT_AR[k]) || en;
+const ROOMTYPE_AR = { living: "غرفة المعيشة", bedroom: "غرفة النوم", dining: "غرفة الطعام", kids: "غرفة الأطفال", study: "المكتب", majlis: "المجلس", balcony: "الشرفة", other: "أخرى" };
+export const roomTypeName = (k, en) => (isAr && ROOMTYPE_AR[k]) || en;
 export const retailer = (r) => (isAr && RETAILER_AR[r]) || r;
 
 /** Fit-check messages carry a code (see geometry.js); show them in the current language. */
@@ -405,6 +408,7 @@ const SERVER_AR = {
   "Send email and password.": "أدخل البريد الإلكتروني وكلمة المرور.",
   "Something went wrong on the server. Try again in a moment.": "حدث خطأ في الخادم. حاول مجددًا بعد قليل.",
   "Home name is required.": "اسم المنزل مطلوب.",
+  "A room type is not valid.": "نوع الغرفة غير صالح.",
   "A photo finish is not valid. Match the photo again.": "مظهر الصورة غير صالح. طابق الصورة مجددًا.",
   "A home can keep up to 24 photo textures. Set a piece back to its catalog colour to add another.": "يمكن للمنزل أن يحتفظ بما يصل إلى 24 ملمسًا من الصور. أعد قطعة إلى لون الكتالوج لإضافة ملمس آخر.",
 };

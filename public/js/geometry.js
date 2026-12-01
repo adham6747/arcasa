@@ -12,6 +12,30 @@ export function uid(prefix = "x") {
   return prefix + Math.random().toString(16).slice(2) + Date.now().toString(16);
 }
 
+/* ---------- room types ----------
+   What a room is for. Later features lean on it: balcony furniture, auto-furnish, recommended clearances. */
+export const ROOM_TYPES = {
+  living: "Living room", bedroom: "Bedroom", dining: "Dining room", kids: "Kids' room",
+  study: "Study", majlis: "Majlis", balcony: "Balcony", other: "Other",
+};
+// Checked in this order, so "Kids' bedroom" is a kids' room and "Living and dining" a living room.
+const TYPE_WORDS = [
+  ["balcony", /balcon|terrace|patio|veranda|شرف|بلكون|تراس|فرند/i],
+  ["majlis", /majlis|مجلس/i],
+  ["kids", /kid|child|nursery|baby|أطفال|طفل|حضانة/i],
+  ["bedroom", /bed|guest|نوم|ضيوف/i],
+  ["study", /study|office|work|مكتب|دراسة/i],
+  ["living", /living|lounge|family|sitting|salon|hall|reception|معيشة|صالة|صالون|جلوس|استقبال/i],
+  ["dining", /dining|طعام|سفرة/i],
+];
+/** A room's type: the one chosen for it, or (for rooms made before types existed) a guess from its name. */
+export function roomType(r) {
+  if (r && ROOM_TYPES[r.type]) return r.type;
+  const name = (r && r.name) || "";
+  const hit = TYPE_WORDS.find(([, re]) => re.test(name));
+  return hit ? hit[0] : "other";
+}
+
 export function rectOf(it) {
   const p = CAT[it.sku];
   if (!p) return { x: it.x, y: it.y, w: 0, d: 0 };
