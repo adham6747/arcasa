@@ -10,16 +10,19 @@ const done = new Map(); // key -> image URL
 const waiting = new Map(); // key -> { p, color }
 let R = null, scene = null, cam = null, sun = null, shadowFloor = null, timer = 0;
 
-/** Key for a piece in a colour: the catalog colour, or a photo finish's colour. */
+/** Key for a piece in a colour (the catalog colour, or a photo finish's colour), and for an L piece the side it's on.
+    An own piece is keyed by its shape, size and colour. */
 function keyOf(p) {
+  if (p.own) return `own|${p.shape}|${p.w}x${p.d}x${p.h}|${p.seat || ""}|${(p.color || "").toLowerCase()}`;
   const base = CAT[p.id];
   const tinted = base && p.color && p.color.toLowerCase() !== base.color.toLowerCase();
-  return tinted ? `${p.id}|${p.color.toLowerCase()}` : p.id;
+  const turned = base && p.side && base.side && p.side !== base.side;
+  return (tinted ? `${p.id}|${p.color.toLowerCase()}` : p.id) + (turned ? "|" + p.side : "");
 }
 
 /** An <img> for piece p (p.color may be a finish colour). Empty until rendered; CSS keeps the footprint showing until then. */
 export function previewImg(p) {
-  if (!p || !CAT[p.id]) return "";
+  if (!p || (!CAT[p.id] && !p.own)) return "";
   const k = keyOf(p), src = done.get(k);
   if (!src) want(k, p);
   return `<img class="pv" alt="" decoding="async" draggable="false" data-pv="${k}"${src ? ` src="${src}"` : ""}>`;
@@ -55,9 +58,9 @@ function setup() {
 function render(p) {
   const T = window.THREE;
   if (!R) setup();
-  const base = CAT[p.id];
-  const tinted = p.color && p.color.toLowerCase() !== base.color.toLowerCase();
-  const model = furnitureModel(base, tinted ? { color: p.color } : undefined);
+  const base = p.own ? p : CAT[p.id];
+  const tinted = !p.own && p.color && p.color.toLowerCase() !== base.color.toLowerCase();
+  const model = furnitureModel(base, tinted ? { color: p.color } : undefined, p.side);
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
   scene.add(model);
   // Frame the piece: a three-quarter view from the front, a little above, fitted to its bounding box.

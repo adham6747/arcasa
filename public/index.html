@@ -64,6 +64,12 @@
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18M8.5 7L4 12l4.5 5zM15.5 7L20 12l-4.5 5z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="11" rx="3"/></symbol>
+  <symbol id="i-round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+  <symbol id="i-lshape" viewBox="0 0 24 24"><path d="M5.5 4.5h4a1 1 0 0 1 1 1v8h8a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-ruler2" viewBox="0 0 24 24"><path d="M4 16.5L16.5 4 20 7.5 7.5 20zM8 12.5l1.6 1.6M10.5 10l2.4 2.4M13 7.5l1.6 1.6"/></symbol>
   <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l4.8-4.3 3.6 3.1 2.9-2.4L20 17.2"/></symbol>
 </svg>
 
@@ -117,12 +123,15 @@
   <h1 class="title" data-i18n="yourHomes">Your homes</h1>
   <div class="weave thin" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <p id="guestNote" class="note" hidden><span data-i18n="guestNote1">Homes are saved on this phone only.</span> <button class="linkbtn" id="guestSignup" type="button" data-i18n="createAnAccount">Create an account</button><span data-i18n="guestNote2"> to keep them on every device and share plans.</span></p>
-  <div id="homesList" class="homes"></div>
-  <form id="newHomeForm" class="newhome">
-    <label class="sr" for="newHomeName" data-i18n="newHomeName">New home name</label>
-    <input id="newHomeName" class="input" dir="auto" placeholder="Name a new home, e.g. 2BR, Dubai Marina" data-i18n-attr="placeholder:newHomePh" maxlength="80">
-    <button class="btn primary" type="submit"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="newHome">New home</span></button>
-  </form>
+  <div class="homes">
+    <div id="homesList" class="homeslist"></div>
+    <form id="newHomeForm" class="newhome">
+      <h2 data-i18n="newHomeTile">Start a new home</h2>
+      <label class="sr" for="newHomeName" data-i18n="newHomeName">New home name</label>
+      <input id="newHomeName" class="input" dir="auto" placeholder="Name a new home, e.g. 2BR, Dubai Marina" data-i18n-attr="placeholder:newHomePh" maxlength="80">
+      <button class="btn primary" type="submit"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="newHome">New home</span></button>
+    </form>
+  </div>
   <p class="fine center"><span data-i18n="or">or</span> <button class="linkbtn" type="button" id="sampleBtn" data-i18n="exploreSample">explore a furnished sample flat</button></p>
   <p class="fine center" data-i18n="sampleNote">Sample catalog: retailers and prices are placeholders.</p>
 </section>
@@ -148,21 +157,39 @@
     </section>
 
     <section class="pane plan" aria-label="Room plan" data-i18n-attr="aria-label:tabPlan">
-      <div id="roomTabs" role="tablist" class="roomchips"></div>
-      <div class="stage">
-        <div class="seg small viewseg" role="group" aria-label="View" data-i18n-attr="aria-label:view">
-          <button id="v2d" type="button" aria-pressed="true" data-i18n="planBtn">Plan</button><button id="v3d" type="button" aria-pressed="false" data-i18n="threeD">3D</button>
+      <div class="tile plantile">
+        <div class="tilehead">
+          <label class="roompick" id="roomPick"><span class="sr" data-i18n="roomLabel">Room</span><select id="roomSel"></select>
+            <span class="rp-face" aria-hidden="true"><b id="rpName"></b><small class="num" id="rpSize"></small><svg class="ic"><use href="#i-chevron"/></svg></span></label>
+          <div class="seg small viewseg" role="group" aria-label="View" data-i18n-attr="aria-label:view">
+            <button id="v2d" type="button" aria-pressed="true" data-i18n="planBtn">Plan</button><button id="v3d" type="button" aria-pressed="false" data-i18n="threeD">3D</button>
+          </div>
         </div>
-        <svg id="plan" tabindex="0" aria-label="Floor plan. Drag furniture to move it." data-i18n-attr="aria-label:planAria" xmlns="http://www.w3.org/2000/svg"></svg>
-        <div id="three" hidden><span class="note3d" data-i18n="note3d">Drag furniture to move it. Drag empty space to turn the room, pinch to zoom.</span></div>
-        <div id="emptyRoom" class="emptyroom" hidden>
-          <h2 data-i18n="addFirstRoom">Add your first room</h2>
-          <p data-i18n="addFirstRoomShort">Scan it with your camera, or type in the measurements.</p>
-          <button class="btn primary" id="emptyScan" type="button"><svg class="ic"><use href="#i-scan"/></svg><span data-i18n="scanARoom">Scan a room</span></button>
+        <div class="stage">
+          <svg id="plan" tabindex="0" aria-label="Floor plan. Drag furniture to move it." data-i18n-attr="aria-label:planAria" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div id="three" hidden><span class="note3d" data-i18n="note3d">Drag furniture to move it. Drag empty space to turn the room, pinch to zoom.</span></div>
+          <div id="emptyRoom" class="emptyroom" hidden>
+            <h2 data-i18n="addFirstRoom">Add your first room</h2>
+            <p data-i18n="addFirstRoomShort">Scan it with your camera, or type in the measurements.</p>
+            <button class="btn primary" id="emptyScan" type="button"><svg class="ic"><use href="#i-scan"/></svg><span data-i18n="scanARoom">Scan a room</span></button>
+          </div>
         </div>
       </div>
-      <section class="inspector" id="inspector" aria-live="polite"></section>
-      <p class="hint"><span data-i18n="hintDrag">Drag to move</span><span><kbd>R</kbd> <span data-i18n="hintRotate">rotate</span></span><span><kbd>←↑→↓</kbd> <span data-i18n="hintNudge">nudge 5 cm,</span> <kbd>Shift</kbd> <span data-i18n="hint25">25 cm</span></span><span><kbd>Del</kbd> <span data-i18n="hintDel">remove</span></span><span data-i18n="hintGrid">Grid squares are 50 cm</span></p>
+    </section>
+
+    <section class="pane board" aria-label="Selected piece" data-i18n-attr="aria-label:tabPlan">
+      <section class="tile inspector" id="inspector" aria-live="polite"></section>
+      <button class="tile totaltile" id="totalTile" type="button" aria-label="Open the shopping list" data-i18n-attr="aria-label:openList"><span id="totalMeta"></span><strong class="num" id="totalFig"></strong></button>
+      <section class="tile owntile" aria-labelledby="ownTileT">
+        <h3 id="ownTileT" data-i18n="ownTitle">Add your own piece</h3>
+        <div class="shapebtns">
+          <button type="button" data-own="box" aria-label="Box" data-i18n-attr="aria-label:shapeBox"><svg class="ic"><use href="#i-box"/></svg></button>
+          <button type="button" data-own="round" aria-label="Round" data-i18n-attr="aria-label:shapeRound"><svg class="ic"><use href="#i-round"/></svg></button>
+          <button type="button" data-own="L" aria-label="L-shape" data-i18n-attr="aria-label:shapeL"><svg class="ic"><use href="#i-lshape"/></svg></button>
+        </div>
+      </section>
+      <div class="extra" id="extraTiles"></div>
+      <p class="hint"><span data-i18n="hintDrag">Drag to move</span><span><kbd>R</kbd> <span data-i18n="hintRotate">rotate</span></span><span><kbd>←↑→↓</kbd> <span data-i18n="hintNudge">nudge 5 cm,</span> <kbd>Shift</kbd> <span data-i18n="hint25">25 cm</span></span><span><kbd>Del</kbd> <span data-i18n="hintDel">remove</span></span><span data-i18n="hintGrid">Dots are 50 cm apart</span></p>
     </section>
 
     <section class="pane cat" aria-label="Furniture catalog" data-i18n-attr="aria-label:furniture">
@@ -175,6 +202,12 @@
           <option value="0" data-i18n="anyPrice">Any price</option><option value="600">Up to AED 600</option><option value="1200">Up to AED 1,200</option><option value="2000">Up to AED 2,000</option><option value="3000">Up to AED 3,000</option>
         </select>
         <label class="switch"><input type="checkbox" id="fitOnly"><span data-i18n="fitsOnly">Fits only</span></label>
+      </div>
+      <div class="seg shapeseg" id="shapeSeg" role="group" aria-label="Shape" data-i18n-attr="aria-label:shapeFilter">
+        <button type="button" data-shape="all" aria-pressed="true" aria-label="All shapes" data-i18n="shapeAll" data-i18n-attr="aria-label:allShapes">All</button>
+        <button type="button" data-shape="box" aria-pressed="false"><svg class="ic"><use href="#i-box"/></svg><span data-i18n="shapeBox">Box</span></button>
+        <button type="button" data-shape="round" aria-pressed="false"><svg class="ic"><use href="#i-round"/></svg><span data-i18n="shapeRound">Round</span></button>
+        <button type="button" data-shape="L" aria-pressed="false"><svg class="ic"><use href="#i-lshape"/></svg><span data-i18n="shapeL">L-shape</span></button>
       </div>
       <div class="catgrid" id="catList"></div>
     </section>
@@ -226,6 +259,33 @@
     </div>
     <a class="linkbtn" href="/privacy.html" data-i18n="privacy">Privacy policy</a>
   </div>
+</dialog>
+
+<!-- Your own piece -->
+<dialog id="ownDlg" class="sheetdlg" aria-labelledby="ownDlgTitle">
+  <div class="dhead"><h2 id="ownDlgTitle" data-i18n="ownTitle">Add your own piece</h2><button class="iconbtn" id="ownClose" type="button" aria-label="Close" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+  <form class="dbody" id="ownForm" novalidate>
+    <p class="fine" data-i18n="ownLead">A piece you already have, or one that isn't in the catalog. Arcasa checks it fits, and keeps it off the shopping list.</p>
+    <div class="seg shapeseg" id="oShape" role="group" aria-label="Shape" data-i18n-attr="aria-label:ownShape">
+      <button type="button" data-shape="box" aria-pressed="true"><svg class="ic"><use href="#i-box"/></svg><span data-i18n="shapeBox">Box</span></button>
+      <button type="button" data-shape="round" aria-pressed="false"><svg class="ic"><use href="#i-round"/></svg><span data-i18n="shapeRound">Round</span></button>
+      <button type="button" data-shape="L" aria-pressed="false"><svg class="ic"><use href="#i-lshape"/></svg><span data-i18n="shapeL">L-shape</span></button>
+    </div>
+    <div class="ownprev" id="oPrev" aria-hidden="true"></div>
+    <label class="field"><span data-i18n="ownName">Name</span><input id="oName" dir="auto" maxlength="40" placeholder="e.g. My bookshelf" data-i18n-attr="placeholder:ownNamePh"></label>
+    <div class="grid2">
+      <label class="field"><span id="oWLabel" data-i18n="widthCm">Width (cm)</span><input id="oW" type="number" inputmode="numeric" min="10" max="600" value="120"></label>
+      <label class="field" id="oDF"><span data-i18n="depthCm">Depth (cm)</span><input id="oD" type="number" inputmode="numeric" min="10" max="600" value="60"></label>
+      <label class="switch" id="oOvalF" hidden><input type="checkbox" id="oOval"><span data-i18n="shapeOval">Oval</span></label>
+    </div>
+    <div class="grid2">
+      <label class="field"><span data-i18n="heightCm">Height (cm)</span><input id="oH" type="number" inputmode="numeric" min="1" max="300" value="75"></label>
+      <label class="field" id="oSeatF" hidden><span data-i18n="seatCm">Depth of each side (cm)</span><input id="oSeat" type="number" inputmode="numeric" min="20" max="300" value="90"></label>
+    </div>
+    <div class="field"><span data-i18n="colour">Colour</span><div class="swatches" id="oColours" role="group"></div></div>
+    <p class="err" id="oErr" role="alert"></p>
+    <button class="btn primary big" type="submit" id="oSubmit">Place it</button>
+  </form>
 </dialog>
 
 <!-- Add room -->

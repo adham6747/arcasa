@@ -8,6 +8,33 @@
         "value": "readex pro",
         "createdAt": "2026-11-10T10:52:08.348Z",
         "reason": "Claude: only used in the unchosen decision sketch .impeccable/mocks/decision/assigned.html (archived, never shipped); the app uses Almarai per DESIGN.md."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/bento-board.html"
+        ],
+        "createdAt": "2026-12-03T19:29:20.134Z",
+        "reason": "Claude: spent decision-round sketch (first-viewport thumbnail shown as a skeleton on the decision page, never shipped); the round is closed and the built app is what ships."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/shop-the-room.html"
+        ],
+        "createdAt": "2026-12-03T19:29:20.319Z",
+        "reason": "Claude: spent decision-round sketch (first-viewport thumbnail shown as a skeleton on the decision page, never shipped); the round is closed and the built app is what ships."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/rooms-to-scale.html"
+        ],
+        "createdAt": "2026-12-03T19:29:20.514Z",
+        "reason": "Claude: spent decision-round sketch (first-viewport thumbnail shown as a skeleton on the decision page, never shipped); the round is closed and the built app is what ships."
       }
     ]
   }

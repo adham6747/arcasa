@@ -14,8 +14,10 @@
   --oxblood:#6E2A22; --on-oxblood:#F3E6D6; --brass:#B08A3E; --brass-hi:#BF9A4C; --on-brass:#241C17;
   --indigo:#2E3A57; --indigo-2:#3D4B6F; --on-indigo:#E9EAF1;
   --fit-bg:#BFC79B; --fit-ink:#2C3D1C; --tight-bg:#DFBD72; --tight-ink:#4A3006; --big-bg:#D8A494; --big-ink:#5E1B12;
-  --floor:#E5DBC9; --grid:#D3C6AE; --wall:#241C17; --window:#2E3A57; --door:#6B5A4A;
+  --floor:#E5DBC9; --grid:#D3C6AE; --dot:#B3A285; --wall:#241C17; --window:#2E3A57; --door:#6B5A4A;
   --shadow:0 14px 34px -14px rgba(36,28,23,.45), 0 2px 6px -2px rgba(36,28,23,.18);
+  --lift:0 12px 24px -16px rgba(36,28,23,.42);
+  --gap:14px;
   --font:Almarai,"Segoe UI",system-ui,sans-serif;
   --r-s:14px; --r-m:20px; --r-l:28px;
   --tab-h:0px;
@@ -27,8 +29,9 @@
   --oxblood:#D08371; --on-oxblood:#1F1915; --brass:#C9A458; --brass-hi:#D6B266; --on-brass:#1F1915;
   --indigo:#28314A; --indigo-2:#36426A; --on-indigo:#E2E4EE;
   --fit-bg:#3B4728; --fit-ink:#D6DFB3; --tight-bg:#57411A; --tight-ink:#F2D290; --big-bg:#5C2C24; --big-ink:#F4BCAC;
-  --floor:#2E2620; --grid:#3B3129; --wall:#E8DCCB; --window:#8EA0CF; --door:#A89580;
+  --floor:#2E2620; --grid:#3B3129; --dot:#5E4E41; --wall:#E8DCCB; --window:#8EA0CF; --door:#A89580;
   --shadow:0 16px 36px -14px rgba(0,0,0,.7), 0 2px 6px -2px rgba(0,0,0,.4);
+  --lift:0 12px 24px -16px rgba(0,0,0,.6);
   color-scheme:dark}}
 
 *{box-sizing:border-box}
@@ -75,8 +78,14 @@ html[lang="ar"] body{line-height:1.6}
 
 /* buttons and controls */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:999px;
-  background:var(--raised);color:var(--ink);font-weight:700;font-size:15px;text-decoration:none;transition:background-color .2s var(--ease),transform .2s var(--ease)}
-.btn:active{transform:scale(.98)}
+  background:var(--raised);color:var(--ink);font-weight:700;font-size:15px;text-decoration:none;transition:background-color .12s var(--ease),transform .12s var(--ease)}
+/* The hover and press layer: controls step up 1px under a fine pointer and sink 1px when pressed; tiles that open
+   something lift 2px. Colour still answers on touch and keyboard; under reduced motion nothing moves. */
+.btn:active:not(:disabled),.iconbtn:active,.prod .add:active:not(:disabled),.shapebtns button:active,.room:active,.stat.total:active,.totaltile:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover:not(:disabled),.iconbtn:hover,.prod .add:hover:not(:disabled),.shapebtns button:hover,.rp-face:hover{transform:translateY(-1px);transition-duration:150ms}
+  .room:hover,.hcard:hover,.stat.total:hover,.totaltile:hover{transform:translateY(-2px);box-shadow:var(--lift);transition-duration:180ms}
+}
 .btn.primary{background:var(--brass);color:var(--on-brass)}
 .btn.primary:hover{background:var(--brass-hi)}
 .btn.quiet{background:var(--raised)}
@@ -85,7 +94,7 @@ html[lang="ar"] body{line-height:1.6}
 .btn.small{min-height:36px;padding:0 14px;font-size:14px}
 .btn.danger{background:transparent;color:var(--oxblood);box-shadow:inset 0 0 0 1.5px var(--oxblood)}
 .btn.danger.armed,.btn.danger:focus-visible{background:var(--oxblood);color:var(--on-oxblood)}
-.iconbtn{width:44px;height:44px;border-radius:22px;border:0;background:var(--raised);color:var(--ink);display:inline-flex;align-items:center;justify-content:center}
+.iconbtn{width:44px;height:44px;border-radius:22px;border:0;background:var(--raised);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;transition:background-color .12s var(--ease),transform .12s var(--ease)}
 .iconbtn:hover{background:var(--raised2)}
 .linkbtn{border:0;background:none;padding:0;color:var(--oxblood);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .input,.field input,.field select{border:1.5px solid transparent;background:var(--raised2);border-radius:var(--r-s);min-height:48px;padding:0 14px;font-size:16px;min-width:0;color:var(--ink)}
@@ -95,8 +104,11 @@ html[lang="ar"] body{line-height:1.6}
 .err{color:var(--oxblood);font-size:14px;font-weight:700;min-height:1.2em}
 .stack{display:flex;flex-direction:column;gap:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2>.switch{align-self:end;min-height:48px}
 .seg{display:flex;background:var(--raised);border-radius:999px;padding:4px;gap:2px}
-.seg button{flex:1;min-height:40px;border:0;border-radius:999px;background:transparent;font-weight:700;font-size:15px;color:var(--muted);padding:0 16px;transition:background-color .25s var(--ease),color .25s var(--ease)}
+.seg button{flex:1;min-height:40px;border:0;border-radius:999px;background:transparent;font-weight:700;font-size:15px;color:var(--muted);padding:0 16px;transition:background-color .2s var(--ease),color .2s var(--ease);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.seg button .ic{width:18px;height:18px}
+.seg button:not([aria-pressed="true"]):hover{color:var(--ink)}
 .seg button[aria-pressed="true"]{background:var(--ground);color:var(--ink);box-shadow:0 1px 3px rgba(36,28,23,.18)}
 .seg.small button{min-height:34px;font-size:14px;padding:0 14px}
 .switch{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;cursor:pointer;min-height:44px}
@@ -149,11 +161,13 @@ html[lang="ar"] body{line-height:1.6}
 .lede{font-size:17px;color:var(--muted);max-width:40ch}
 
 /* homes */
-.homes{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));margin-top:22px}
-.hcard{background:var(--raised);border-radius:var(--r-l);padding:12px;display:flex;flex-direction:column;gap:14px;transition:background-color .25s var(--ease)}
-.hcard:hover{background:var(--raised2)}
-.hcard .thumb{background:var(--floor);border-radius:calc(var(--r-l) - 6px);display:flex;align-items:center;justify-content:center;padding:22px 24px;height:190px;border:0;width:100%}
-.hcard .thumb svg{width:100%;height:100%}
+.homes{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));margin-top:22px}
+.homeslist{display:contents}
+.homeslist>.loading,.homeslist>.empty{grid-column:1 / -1}
+.hcard{background:var(--raised);border-radius:var(--r-l);padding:10px;display:flex;flex-direction:column;gap:14px;transition:background-color .2s var(--ease),transform .12s var(--ease),box-shadow .12s var(--ease)}
+.hcard .thumb{background:var(--floor);border-radius:calc(var(--r-l) - 8px);display:flex;align-items:center;justify-content:center;padding:24px 26px;height:196px;border:0;width:100%;overflow:hidden}
+.hcard .thumb svg{width:100%;height:100%;transition:transform .4s var(--ease)}
+@media (hover:hover) and (pointer:fine){.hcard:hover .thumb svg{transform:scale(1.03);transition-duration:.6s}}
 .hcard .body{padding:2px 8px 6px;display:flex;flex-direction:column;gap:8px}
 .hcard h2{font-size:23px;letter-spacing:-.02em}
 .hcard .meta{font-size:14px;color:var(--muted)}
@@ -165,9 +179,12 @@ html[lang="ar"] body{line-height:1.6}
 .eh-text{display:flex;flex-direction:column;gap:8px}
 .emptyhomes .eh-text h2{font-size:26px}
 .emptyhomes p{color:var(--muted)}
-.newhome{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap;max-width:640px}
-.newhome .input{flex:1 1 220px}
-.newhome+.fine{margin-top:12px}
+/* the last tile of the homes grid starts a new home */
+.newhome{display:flex;flex-direction:column;justify-content:center;gap:12px;margin:0;padding:24px 22px;border-radius:var(--r-l);border:2px dashed var(--line);min-height:200px}
+.newhome h2{font-size:21px;letter-spacing:-.015em}
+.newhome .input{width:100%}
+.newhome .btn{align-self:flex-start}
+.homes+.fine{margin-top:18px}
 .fine.center+.fine.center{margin-top:6px}
 
 /* the home editor */
@@ -182,7 +199,8 @@ html[lang="ar"] body{line-height:1.6}
 .hcard .ar{direction:rtl;text-align:right;color:var(--oxblood);font-weight:700;font-size:16px}
 .ws{margin-top:4px}
 .pane{display:none;flex-direction:column;gap:18px;min-width:0}
-.ws[data-mtab="rooms"] .rooms,.ws[data-mtab="plan"] .plan,.ws[data-mtab="cat"] .cat,.ws[data-mtab="list"] .list{display:flex;animation:paneIn .45s var(--ease) both}
+.ws[data-mtab="rooms"] .rooms,.ws[data-mtab="plan"] .plan,.ws[data-mtab="cat"] .cat,.ws[data-mtab="list"] .list{display:flex;animation:paneIn .32s var(--ease) both}
+.ws[data-mtab="plan"] .board{display:grid;animation:paneIn .32s var(--ease) both}
 .panetitle{font-size:28px;letter-spacing:-.02em;margin-top:8px}
 .panehead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:8px}
 .panehead .panetitle{margin-top:0}
@@ -190,73 +208,117 @@ html[lang="ar"] body{line-height:1.6}
 .subtitle{font-size:19px;margin-top:18px}
 
 /* the home at a glance: three figures in one cushion, divided by seams */
-.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.35fr);background:var(--raised);border-radius:var(--r-l);padding:16px 0}
-.stat{display:flex;flex-direction:column;gap:4px;padding-inline:18px;min-width:0}
-.stat+.stat{border-inline-start:1px solid var(--line)}
+/* the home at a glance: figures as tiles, the total in indigo (it opens the list) */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.stat{display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--raised);border-radius:var(--r-l);padding:16px 18px}
 .stat small{font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
-.stat b{font-size:clamp(19px,5.4vw,24px);font-weight:800;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;color:var(--ink)}
+.stat b{font-size:clamp(21px,5.6vw,26px);font-weight:800;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;color:var(--ink)}
 .stat b i{font-style:normal;font-size:.62em;font-weight:700;color:var(--muted);letter-spacing:0}
-.roomlist{display:flex;flex-direction:column;gap:12px}
-.room{display:flex;align-items:center;gap:16px;background:var(--raised);border-radius:var(--r-l);padding:12px;border:0;text-align:start;width:100%;transition:background-color .2s var(--ease)}
-.room:hover{background:var(--raised2)}
-.room svg{flex:none;width:108px;height:84px;background:var(--floor);border-radius:var(--r-m);padding:9px}
-.room .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
-.room b{font-size:18px}
-.room small{font-size:14px;color:var(--muted)}
-.room .rtop{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%}
-.room .price{font-weight:800;font-size:15px;padding-inline-end:6px;white-space:nowrap}
-.room .fit{white-space:nowrap}
-@media (max-width:420px){.room svg{width:92px;height:74px;padding:8px}}
+.stat.total{grid-column:1 / -1;border:0;text-align:start;font:inherit;background:var(--indigo);color:var(--on-indigo);flex-direction:row;align-items:baseline;justify-content:space-between;cursor:pointer;transition:background-color .2s var(--ease),transform .12s var(--ease),box-shadow .12s var(--ease)}
+.stat.total small,.stat.total b{color:var(--on-indigo)}
+.stat.total small{opacity:.88}
+.stat.total:hover{background:var(--indigo-2)}
+/* rooms as tiles: the room's plan on top, its figures beneath */
+.roomlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));gap:var(--gap)}
+.room{display:flex;flex-direction:column;align-items:stretch;gap:10px;background:var(--raised);border-radius:var(--r-l);padding:8px 8px 14px;border:0;text-align:start;width:100%;transition:background-color .2s var(--ease),transform .12s var(--ease),box-shadow .12s var(--ease)}
+.room svg{display:block;width:100%;height:auto;aspect-ratio:4 / 3;background:var(--floor);border-radius:calc(var(--r-l) - 8px);padding:16px}
+.room .info{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding-inline:8px}
+.room b{font-size:17px;line-height:1.2}
+.room small{font-size:13px;color:var(--muted)}
+.room .rtop{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;flex-wrap:wrap}
+.room .price{font-weight:800;font-size:15px;white-space:nowrap}
+.room .fit{white-space:nowrap;margin-top:4px}
+.roomlist>.emptyhomes{grid-column:1 / -1}
 .addroom{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
 
-/* plan */
-.roomchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0;margin-inline:-16px;padding-inline:16px}
-.viewseg{position:absolute;z-index:2;inset-block-start:12px;inset-inline-end:12px;background:var(--raised);box-shadow:var(--shadow)}
+/* the board: soft tiles on the sand ground */
+.tile{background:var(--raised);border-radius:var(--r-l);padding:16px;min-width:0}
+#editorView:has(.ws:not([data-mtab="rooms"])) .home-name textarea{font-size:21px;letter-spacing:-.015em}
+
+/* the plan tile: the room switcher and Plan/3D in its header, the floor filling the rest */
+.plantile{display:flex;flex-direction:column;gap:6px;padding:6px;width:100%}
+.tilehead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.roompick{position:relative;display:flex;min-width:0;flex:0 1 auto}
+.roompick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;z-index:1}
+.rp-face{display:inline-flex;align-items:center;gap:8px;min-height:44px;max-width:100%;padding:0 12px 0 16px;border-radius:999px;background:var(--raised2);transition:transform .12s var(--ease),background-color .2s var(--ease)}
+.rp-face b{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rp-face small{font-size:12px;color:var(--muted);white-space:nowrap}
+.rp-face .ic{width:18px;height:18px;color:var(--muted);flex:none}
+.roompick:hover .rp-face{background:var(--ground)}
+.roompick:has(select:focus-visible) .rp-face{outline:2.5px solid var(--oxblood);outline-offset:2px}
+.viewseg{flex:none;background:var(--raised2)}
 .viewseg button[aria-pressed="true"]{background:var(--ground)}
-#editorView:has(.ws:not([data-mtab="rooms"])) .home-name textarea{font-size:22px;letter-spacing:-.015em}
-.rtab{flex:none;min-height:40px;border:0;border-radius:999px;padding:0 14px;background:var(--raised);font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px}
-.rtab small{font-weight:400;color:var(--muted);font-size:12px}
-.rtab[aria-selected="true"]{background:var(--oxblood);color:var(--on-oxblood)}
-.rtab[aria-selected="true"] small{color:var(--on-oxblood)}
-.stage{position:relative;background:var(--floor);border-radius:var(--r-l);overflow:hidden;display:flex;flex-direction:column;padding-block-start:56px}
+.stage{position:relative;background:var(--floor);border-radius:calc(var(--r-l) - 8px);overflow:hidden;display:flex;flex-direction:column}
 #plan:focus{outline:none}
-#plan:focus-visible{outline:2.5px solid var(--oxblood);outline-offset:-4px;border-radius:var(--r-l)}
-#plan{display:block;width:100%;height:auto;aspect-ratio:var(--ar,4/3);max-height:min(62dvh,620px)}
-#three{display:block;width:100%;height:min(56dvh,520px)}
-.stage:has(.emptyroom:not([hidden])){padding-block-start:0}
-#plan{touch-action:none}
-#three{position:relative;overflow:hidden;touch-action:none}
+#plan:focus-visible{outline:2.5px solid var(--oxblood);outline-offset:-4px;border-radius:calc(var(--r-l) - 8px)}
+#plan{display:block;width:100%;height:auto;aspect-ratio:var(--ar,4/3);max-height:min(46dvh,420px);touch-action:none}
+#plan .pc.fresh{transform-box:fill-box;transform-origin:center;animation:settle .5s var(--ease) both}
+.fp-dots{fill:none;stroke:var(--dot);stroke-linecap:round}
+/* 3D: the room floats on the tile with space all round; the camera frames it to fit (app.js, draw3D) */
+#three{display:block;position:relative;width:100%;height:min(54dvh,500px);overflow:hidden;touch-action:none;background:var(--raised)}
 #three canvas{display:block}
-.note3d{position:absolute;inset-inline-start:14px;inset-block-start:14px;font-size:13px;background:var(--raised);color:var(--muted);border-radius:999px;padding:6px 12px;max-width:calc(100% - 28px)}
-.emptyroom{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:32px}
+.note3d{position:absolute;inset-inline-start:12px;inset-block-end:12px;max-width:calc(100% - 24px);font-size:13px;line-height:1.35;background:var(--raised2);color:var(--muted);border-radius:var(--r-s);padding:8px 12px;transition:opacity .3s var(--ease),visibility .3s}
+.note3d.gone{opacity:0;visibility:hidden}
+.emptyroom{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:40px 24px;min-height:300px}
 .emptyroom h2{font-size:24px}
 .emptyroom p{color:var(--muted);max-width:34ch}
-.hint{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted);padding-inline:6px}
+.hint{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted);padding-inline:6px}
 kbd{font:700 12px var(--font);background:var(--raised);border-radius:6px;padding:1px 6px}
 
+/* the board's satellite tiles: the piece (or room), the total, your own piece, similar for less */
+.pane.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);margin-top:var(--gap)}
+.board .inspector,.board .extra{grid-column:1 / -1}
+.board .extra:empty{display:none}
+.totaltile{border:0;font:inherit;text-align:start;background:var(--indigo);color:var(--on-indigo);display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-height:92px;cursor:pointer;transition:background-color .2s var(--ease),transform .12s var(--ease),box-shadow .12s var(--ease)}
+.totaltile:hover{background:var(--indigo-2)}
+.totaltile span{font-size:13px;font-weight:700;opacity:.88}
+.totaltile strong{font-size:clamp(22px,6.2vw,28px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.owntile{display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px}
+.roomset{padding:14px 16px}
+.owntile h3{font-size:15px;line-height:1.25;letter-spacing:-.01em}
+.shapebtns{display:flex;gap:6px}
+.shapebtns button{flex:1;min-width:44px;height:44px;border:0;border-radius:14px;background:var(--raised2);color:var(--ink);display:grid;place-items:center;transition:background-color .2s var(--ease),transform .12s var(--ease)}
+.shapebtns button:hover{background:var(--ground)}
+.shapebtns .ic{width:22px;height:22px}
+
 /* inspector: under the plan on phones, a sheet resting on the plan on wide screens */
-.inspector{background:var(--raised);border-radius:var(--r-l);padding:20px;display:flex;flex-direction:column;gap:14px;animation:sheetUp .5s var(--ease) both}
+.inspector{display:flex;flex-direction:column;gap:8px;padding:12px 14px}
 .inspector:empty{display:none}
-.inspector.collapsed{max-height:none}
+/* the board re-deals: a new selection settles into the piece tile */
+.inspector.deal{animation:deal .24s var(--ease) both}
 .ins-head{display:flex;gap:16px;align-items:center}
 .ins-head .sw{width:96px;height:72px;border-radius:var(--r-m);flex:none}
 .ins-head .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.ins-head h2{font-size:21px}
+.ins-head h2{font-size:20px;letter-spacing:-.015em}
 .ins-head .meta{font-size:13px;color:var(--muted)}
+.ins-head .meta span{white-space:nowrap}
+.ins-head h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inspector:not(.collapsed) .ins-head{gap:12px}
+.inspector:not(.collapsed) .ins-head .sw{width:56px;height:42px;border-radius:12px}
+.inspector:not(.collapsed) .ins-head h2{font-size:17px}
+.inspector:not(.collapsed) .ins-head .price{font-size:15px}
+@media (max-width:520px){.ins-head{gap:12px}.ins-head h2{font-size:17px}}
 .ins-head .price{font-weight:800;font-size:16px;white-space:nowrap}
-.ins-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ins-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
+.ins-acts{display:flex;gap:8px}
+.inspector .iconbtn{background:var(--raised2)}
+.inspector .iconbtn:hover{background:var(--ground)}
+.iconbtn.danger{background:transparent!important;color:var(--oxblood);box-shadow:inset 0 0 0 1.5px var(--oxblood)}
+.iconbtn.danger:hover,.iconbtn.danger:focus-visible{background:var(--oxblood)!important;color:var(--on-oxblood)}
+.ins-row .swatches{margin:0}
 .ins-acts .btn{flex-direction:column;gap:2px;min-height:58px;border-radius:var(--r-m);font-size:13px;padding:6px;text-align:center;line-height:1.15}
 .finish-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-size:14px;font-weight:700}
 .finish-note i{width:18px;height:18px;border-radius:6px;flex:none;box-shadow:inset 0 0 0 1px rgba(36,28,23,.2)}
 .ins-acts .btn.danger{box-shadow:none;background:transparent;border:1.5px solid var(--oxblood)}
 .issue{display:flex;gap:8px;align-items:flex-start;font-size:14px;font-weight:700;line-height:1.35}
 .issue .fit{flex:none}
-.alts{display:flex;flex-direction:column;gap:8px}
+.alts{display:flex;flex-direction:column;gap:8px;padding:18px}
 .alts h3{font-size:15px}
-.alt{display:flex;align-items:center;gap:12px;background:var(--raised2);border-radius:var(--r-m);padding:8px 12px 8px 8px}
-.alt .sw{width:60px;height:46px;border-radius:var(--r-s);flex:none}
-.alt .t{flex:1;min-width:0;font-size:14px;display:flex;flex-direction:column}
-.alt .t small{color:var(--muted);font-size:12px}
+.alt{display:flex;align-items:center;gap:12px;padding:10px 0}
+.alt+.alt{border-top:1px solid var(--line)}
+.alt .sw{width:60px;height:46px;border-radius:var(--r-s);flex:none;background:var(--raised2)}
+.alt .t{flex:1;min-width:0;font-size:14px;font-weight:700;display:flex;flex-direction:column;gap:1px}
+.alt .t small{color:var(--muted);font-size:12px;font-weight:400}
 .alt .save{font-size:13px;font-weight:800;color:var(--fit-ink);white-space:nowrap}
 .roomsum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted)}
 .roomsum b{color:var(--ink)}
@@ -269,7 +331,15 @@ kbd{font:700 12px var(--font);background:var(--raised);border-radius:6px;padding
 .filters select{flex:1 1 140px}
 .catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:16px 14px}
 .catsec{grid-column:1 / -1;display:flex;align-items:baseline;gap:10px;font-size:20px;letter-spacing:-.015em;margin-top:18px;padding-bottom:10px;border-bottom:1px solid var(--line)}
-.catsec:first-child{margin-top:4px}
+.catsec:first-child,.ownbanner+.catsec{margin-top:4px}
+.shapeseg{overflow-x:auto;scrollbar-width:none}
+.shapeseg button{flex:1 0 auto}
+.ownbanner{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px;background:var(--raised);border-radius:var(--r-l);padding:12px 12px 12px 18px}
+.ownbanner .t{display:flex;flex-direction:column;gap:2px}
+.ownbanner .t b{font-size:15px;font-weight:800}
+.ownbanner .t span{font-size:13px;color:var(--muted)}
+.ownbanner .shapebtns{flex:none}
+.ownbanner .shapebtns button{width:48px}
 .catsec small{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:0}
 .prod{background:var(--raised);border-radius:var(--r-l);overflow:hidden;display:flex;flex-direction:column;transition:background-color .25s var(--ease)}
 .prod:hover{background:var(--raised2)}
@@ -282,11 +352,11 @@ kbd{font:700 12px var(--font);background:var(--raised);border-radius:6px;padding
 .pv[src]{opacity:1}
 .prod .pv{padding:30px 8px 20px}
 .prod .tile:has(.pv[src]) .fp{opacity:.6}
-.prod .tile:has(.pv[src]) .fp rect{opacity:0}
+.prod .tile:has(.pv[src]) .fp g{opacity:0}
 .sw.fpw{position:relative;overflow:hidden}
 .sw.fpw:has(.pv[src]) svg{visibility:hidden}
 .sw .pv{padding:3px}
-.fp .fp-grid{stroke:var(--grid);stroke-width:1}
+.prod .pv{transition:opacity .5s var(--ease),transform .4s var(--ease)}
 .fp .fp-dim{font:700 11px var(--font);fill:var(--muted)}
 .sw.fpw{background:var(--floor)!important;display:inline-flex;align-items:center;justify-content:center;padding:3px}
 .sw.fpw svg{width:100%;height:100%}
@@ -324,6 +394,7 @@ kbd{font:700 12px var(--font);background:var(--raised);border-radius:6px;padding
 .retailer .t{flex:1;min-width:0;display:flex;flex-direction:column;font-size:15px;font-weight:700}
 .retailer .t small{font-weight:400}
 .retailer li .price{font-weight:800}
+.retailer.mine .rh{align-items:baseline;gap:12px}
 .retailer .t small{font-size:13px;color:var(--muted)}
 .sharecard{background:var(--raised);border-radius:var(--r-l);padding:20px;display:flex;flex-direction:column;gap:14px}
 .sharebox{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px}
@@ -335,10 +406,14 @@ kbd{font:700 12px var(--font);background:var(--raised);border-radius:6px;padding
 /* floating tab bar */
 .tabbar{position:fixed;z-index:15;inset-inline:max(14px,env(safe-area-inset-left,0px));inset-block-end:calc(12px + env(safe-area-inset-bottom,0px));
   max-width:520px;margin-inline:auto;height:68px;border-radius:34px;background:var(--indigo);display:grid;grid-template-columns:repeat(4,1fr);padding:6px;gap:4px;box-shadow:var(--shadow)}
+/* one brass pill slides to the active tab (app.js sets --ti) */
+.tabbar::before{content:"";position:absolute;inset-block:6px;inset-inline-start:6px;width:calc((100% - 24px) / 4);border-radius:28px;background:var(--brass);transform:translateX(calc(var(--ti,0) * (100% + 4px)));transition:transform .24s var(--ease)}
+[dir="rtl"] .tabbar::before{transform:translateX(calc(var(--ti,0) * (-100% - 4px)))}
 .tabbar .count{position:absolute;inset-block-start:6px;inset-inline-end:calc(50% - 26px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--oxblood);color:var(--on-oxblood);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .tabbar .count:empty{display:none}
-.tabbar button{position:relative;border:0;border-radius:28px;background:transparent;color:var(--on-indigo);font-weight:700;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background-color .3s var(--ease),color .3s var(--ease)}
-.tabbar button[aria-pressed="true"]{background:var(--brass);color:var(--on-brass)}
+.tabbar button{position:relative;border:0;border-radius:28px;background:transparent;color:var(--on-indigo);font-weight:700;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:color .24s var(--ease)}
+.tabbar button[aria-pressed="true"]{color:var(--on-brass)}
+.tabbar button:not([aria-pressed="true"]):hover{background:var(--indigo-2)}
 body:has(#editorView:not([hidden])){--tab-h:84px}
 
 /* sheets and dialogs */
@@ -384,6 +459,11 @@ dialog.fxdlg{width:min(880px,calc(100vw - 24px))}
 .fx-sw i,.fx-sw canvas{width:44px;height:44px;border-radius:12px;flex:none;box-shadow:inset 0 0 0 1px rgba(36,28,23,.2)}
 .fx-sw.off{opacity:.4}
 @media (min-width:760px){.fx-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}}
+
+/* your own piece: a live drawing of it on the plan's floor */
+.ownprev{position:relative;background:var(--floor);border-radius:var(--r-m);aspect-ratio:200 / 118;overflow:hidden}
+.ownprev .fp{position:absolute;inset:0;width:100%;height:100%}
+.ownprev .dims{position:absolute;inset-block-start:8px;inset-inline-end:12px;font-size:12px;font-weight:700;color:var(--muted)}
 
 .danger-zone{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 
@@ -465,20 +545,25 @@ td.num,th.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowra
 @keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes fadeOut{to{opacity:0}}
+@keyframes deal{from{opacity:.35;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
 .welcome-plan rect,.welcome-plan circle,.building-plan .bp-piece{transform-box:fill-box;transform-origin:center}
 
 /* wide screens: the plan stays in view beside the active pane */
 @media (min-width:1000px){
   body{padding-inline:clamp(32px,4vw,56px)}
   :root{--col:clamp(400px,33vw,470px)}
-  .ws{display:grid;grid-template-columns:var(--col) minmax(0,1fr);gap:32px;align-items:start}
-  .ws .plan{display:flex!important;grid-column:2;grid-row:1 / span 2;position:sticky;top:16px}
-  .ws[data-mtab="plan"] .rooms{display:flex}
-  .ws .rooms,.ws .cat,.ws .list{grid-column:1}
-  .ws .chips{margin-inline:0;padding-inline:0}
-  .roomchips{margin-inline:0;padding-inline:0}
-  #plan{max-height:min(68dvh,720px)}
-  #three{height:min(68dvh,720px)}
+  :root{--gap:18px}
+  /* one board: the plan tile rises beside the title and stays in view beside whichever pane is open
+     (in the Plan tab that pane is the board's tiles); the panes are laid straight into the editor's grid */
+  .ws{display:contents}
+  .ws .plan{display:flex!important;grid-column:2;grid-row:2 / span 4;align-self:start;position:sticky;top:16px}
+  .ws .rooms,.ws .board,.ws .cat,.ws .list{grid-column:1;grid-row:5}
+  .ws .board{margin-top:0}
+  /* the catalog column is narrower than the style chips: wrap them rather than clip them at the plan's edge */
+  .ws .chips{margin-inline:0;padding-inline:0;flex-wrap:wrap;overflow:visible}
+  /* the whole plan tile fits the first screen under the title and tabs */
+  #plan{max-height:max(420px,calc(100dvh - 180px))}
+  #three{height:max(420px,calc(100dvh - 180px))}
   .catgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   /* welcome: the plan art and the sign-in side by side */
   .welcome{max-width:1120px;grid-template-columns:minmax(0,1.15fr) minmax(0,440px);align-items:center;gap:clamp(48px,7vw,96px)}
@@ -491,10 +576,12 @@ td.num,th.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowra
   .emptyhomes .eh-art{width:240px;flex:none;margin:0}
   .emptyhomes p{max-width:52ch}
   #homesView .fine.center{text-align:start}
-  .tabbar{position:static;max-width:none;margin:0 0 20px;box-shadow:none;height:60px}
+  .tabbar{position:relative;inset:auto;max-width:none;margin:0 0 20px;box-shadow:none;height:60px}
   body:has(#editorView:not([hidden])){--tab-h:0px}
-  #editorView{display:grid;grid-template-columns:var(--col) minmax(0,1fr);column-gap:32px}
-  #editorView>.bar,#editorView>.home-name,#editorView>.home-name-ar,#editorView>.ws{grid-column:1 / -1}
+  /* the last row (the open pane) takes any height the tall plan tile needs, so the title rows stay snug */
+  #editorView{display:grid;grid-template-columns:var(--col) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;column-gap:32px}
+  #editorView>.bar{grid-column:1 / -1}
+  #editorView>.home-name,#editorView>.home-name-ar{grid-column:1}
   #editorView>.home-name-ar{grid-row:3;margin-bottom:18px}
   /* wide screens, English interface: the Arabic line sits flush under the start of the title, as one lockup */
   [dir="ltr"] #editorView>.home-name-ar textarea{text-align:left}
@@ -505,7 +592,7 @@ td.num,th.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowra
 
 /* printing the layout sheet */
 @media print{
-  :root{--ground:#fff;--raised:#fff;--raised2:#fff;--ink:#111;--muted:#555;--line:#ccc;--wall:#111;--grid:#e8e8e8;--floor:#fff;color-scheme:light}
+  :root{--ground:#fff;--raised:#fff;--raised2:#fff;--ink:#111;--muted:#555;--line:#ccc;--wall:#111;--grid:#e8e8e8;--dot:#c8c8c8;--floor:#fff;color-scheme:light}
   body{padding:0;background:#fff}
   body>*:not(#sheet):not(#shareView){display:none!important}
   #sheet{position:static;padding:0;overflow:visible}
@@ -533,7 +620,8 @@ body.scanning{overflow:hidden}
 .sc-bar{width:100%;height:6px;background:rgba(243,230,214,.2);border-radius:999px;overflow:hidden}
 .sc-bar i{display:block;height:100%;width:0;background:#D6B266;transition:width .4s var(--ease)}
 .sc-finish{width:100%}
-.sc-card{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));max-height:calc(100% - 40px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;
+/* Centred below the top bar (Cancel stays reachable) with margins, not a transform: the sheetUp animation sets transform and would undo it. */
+.sc-card{position:absolute;z-index:3;inset:calc(64px + env(safe-area-inset-top,0px)) 0 calc(12px + env(safe-area-inset-bottom,0px));margin:auto;height:fit-content;width:min(440px,calc(100vw - 24px));max-height:calc(100% - 76px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;
   background:var(--raised);color:var(--ink);border-radius:var(--r-l);padding:24px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.5);animation:sheetUp .5s var(--ease) both}
 .sc-card h2{font-size:26px}
 .sc-card .linkbtn{align-self:center;min-height:44px}

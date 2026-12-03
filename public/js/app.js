@@ -1,5 +1,5 @@
-import { CAT, STYLES, CATS, CATALOG, colorOption } from "./catalog.js";
-import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid, ROOM_TYPES, roomType } from "./geometry.js";
+import { CAT, STYLES, CATS, CATALOG, colorOption, OWN, OWN_LIMITS, ownProduct } from "./catalog.js";
+import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, hit } from "./geometry.js";
 import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
@@ -25,7 +25,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 /* ============ state ============ */
 const U = {
   home: null, active: null, sel: null, mode: "2d", mtab: "rooms",
-  filters: LS.get("arcasa.filters", { style: "all", cat: "all", budget: 0, fitOnly: false }),
+  filters: { shape: "all", ...LS.get("arcasa.filters", { style: "all", cat: "all", budget: 0, fitOnly: false }) },
   save: { timer: null, busy: false, again: false },
   confirm: null,
   pick: {}, // catalog colour picked on a card before placing, by piece id
@@ -152,9 +152,46 @@ const loader = (text) => `<div class="loading"><div class="weave" aria-hidden="t
 const attention = (n) => (n === 1 ? t("needsAttention1") : t("needAttention", { pieces: count(n, "piece") }));
 const FIT = { fits: ["fit", t("fits")], tight: ["fit tight", t("tight")], big: ["fit big", t("big")] };
 /** A placed piece's colour: matched from a photo, or the catalog's. */
-const colorOf = (it) => (it.finish && /^#[0-9a-f]{6}$/i.test(it.finish.color) ? it.finish.color : CAT[it.sku] ? CAT[it.sku].color : "#888888");
+const colorOf = (it) => { const p = prodOf(it); return it.finish && /^#[0-9a-f]{6}$/i.test(it.finish.color) ? it.finish.color : p ? p.color : "#888888"; };
 /** The catalog colour a placed piece is in ({ name, hex }), or null: a piece with one colour, or one in a photo's colour. */
-const optionOf = (it) => { const p = CAT[it.sku]; return p && p.colors && !(it.finish && it.finish.tex) ? colorOption(p, it.finish ? it.finish.color : p.color) : null; };
+const optionOf = (it) => { const p = prodOf(it); return p && p.colors && !(it.finish && it.finish.tex) ? colorOption(p, it.finish ? it.finish.color : p.color) : null; };
+/** A placed piece as it looks: its product in its finish colour, with an L's side as placed. */
+const lookOf = (it) => { const p = prodOf(it); return p && { ...p, color: colorOf(it), ...(p.shape === "L" && { side: sideOf(p, it) }) }; };
+/** "Round", "Oval", "L-shape" or "Box". */
+const shapeName = (p) => (shapeOf(p) === "round" ? t(Math.abs(p.w - p.d) < 3 ? "shapeRound" : "shapeOval") : shapeOf(p) === "L" ? t("shapeL") : t("shapeBox"));
+const isCircle = (p) => shapeOf(p) === "round" && Math.abs(p.w - p.d) < 3;
+/** A piece's size as people say it: "Ø 90 cm · 40 cm high" for a circle, "260 × 170 × 80 cm" otherwise. */
+const sizeText = (p) => (isCircle(p) ? t("sizeRound", { d: p.w, h: p.h }) : `${p.w} × ${p.d} × ${cm(p.h)}`);
+/** The floor a piece takes: "Ø 90 cm" or "260 × 170 cm" (w and d as placed, when given). */
+const sizeFoot = (p, w = p.w, d = p.d) => (isCircle(p) ? `Ø ${cm(p.w)}` : `${w} × ${cm(d)}`);
+
+/* ---------- drawing a piece's shape ----------
+   Every drawing (the plan, thumbnails, catalog tiles, the scan-complete room) uses the same shapes as the fit check. */
+const r1 = (v) => Math.round(v * 10) / 10;
+/** A closed path through pts with each corner rounded by up to r. */
+function roundPath(pts, r) {
+  const n = pts.length; let d = "";
+  for (let i = 0; i < n; i++) {
+    const [px, py] = pts[(i + n - 1) % n], [x, y] = pts[i], [nx, ny] = pts[(i + 1) % n];
+    const l1 = Math.hypot(x - px, y - py) || 1, l2 = Math.hypot(nx - x, ny - y) || 1, k = Math.min(r, l1 / 2, l2 / 2);
+    d += `${i ? "L" : "M"}${r1(x + ((px - x) / l1) * k)} ${r1(y + ((py - y) / l1) * k)}Q${r1(x)} ${r1(y)} ${r1(x + ((nx - x) / l2) * k)} ${r1(y + ((ny - y) / l2) * k)}`;
+  }
+  return d + "Z";
+}
+/** How round a piece's corners are drawn: a fifth of its narrowest part, at most 14 cm. */
+const cornerOf = (p, a) => Math.min(14, (shapeOf(p) === "L" ? Math.min(p.seat, p.arm) : Math.min(a.w, a.d)) / 5);
+/** The SVG element for piece p placed at pos ({ x, y, rot, flip }), with extra attributes. */
+function shapeEl(p, pos, attrs = "", radius) {
+  const f = footprintOf(p, pos), a = f.box, rad = radius ?? cornerOf(p, a);
+  if (f.ell) return `<ellipse cx="${r1(f.ell.cx)}" cy="${r1(f.ell.cy)}" rx="${r1(f.ell.rx)}" ry="${r1(f.ell.ry)}" ${attrs}/>`;
+  if (f.kind === "L") {
+    const pts = lCorners(p, f.side).map(([x, y]) => { const [X, Y] = turnPoint(x, y, p.w, p.d, pos.rot); return [X + a.x, Y + a.y]; });
+    return `<path d="${roundPath(pts, rad)}" ${attrs}/>`;
+  }
+  return `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${r1(rad)}" ${attrs}/>`;
+}
+/** Dots every 50 cm across a w x d floor, drawn as one path (a dot is a zero-length round-capped line). */
+const dotGrid = (w, d, x0 = 0, y0 = 0, step = 50) => { let p = ""; for (let y = y0; y <= y0 + d + 0.1; y += step) for (let x = x0; x <= x0 + w + 0.1; x += step) p += `M${r1(x)} ${r1(y)}h0`; return p; };
 /** Colour swatches for a piece that comes in several; `on` is the hex shown as chosen. */
 const swatches = (p, on, attr) => `<div class="swatches" role="group" aria-label="${esc(t("coloursFor", { name: pName(p) }))}">${p.colors.map((c) => `<button class="swatch" type="button" ${attr}="${p.id}|${c.hex}" aria-pressed="${c.hex === on}" aria-label="${esc(colourName(c.name))}" title="${esc(colourName(c.name))}"><i style="background:${c.hex}"></i></button>`).join("")}</div>`;
 /** Photo textures held by a home, not counting the piece `except`. */
@@ -166,9 +203,10 @@ function footprint(p, { tile = false } = {}) {
   const W = tile ? 200 : 30, H = tile ? 118 : 30;
   const s = tile ? Math.min(0.5, (W - 24) / p.w, (H - 30) / p.d) : 24 / Math.max(p.w, p.d);
   const w = p.w * s, d = p.d * s, x = (W - w) / 2, y = tile ? (H - d) / 2 + 8 : (H - d) / 2;
-  let g = "";
-  if (tile) { const step = 50 * s; for (let gx = x % step; gx < W; gx += step) g += `<line class="fp-grid" x1="${gx}" x2="${gx}" y1="0" y2="${H}"/>`; for (let gy = y % step; gy < H; gy += step) g += `<line class="fp-grid" x1="0" x2="${W}" y1="${gy}" y2="${gy}"/>`; }
-  return `<svg class="fp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${g}<rect x="${x}" y="${y}" width="${w}" height="${d}" rx="${Math.min(w, d) / 5}" fill="${p.color}" ${p.cat === "rug" ? 'fill-opacity=".55"' : ""} stroke="var(--wall)" stroke-opacity=".35" stroke-width="${tile ? 1.2 : 0.8}"/></svg>`;
+  // The floor's dots line up with the piece's own corner, 50 cm apart at the tile's scale.
+  const step = 50 * s, dots = tile ? `<path class="fp-dots" d="${dotGrid(W + step, H + step, (x % step) - step, (y % step) - step, step)}" stroke-width="${Math.max(2.2, step * 0.12)}"/>` : "";
+  const piece = shapeEl(p, { x: 0, y: 0, rot: 0 }, `fill="${p.color}" ${p.cat === "rug" ? 'fill-opacity=".55"' : ""} stroke="var(--wall)" stroke-opacity=".35" stroke-width="${tile ? 1.2 : 0.8}" vector-effect="non-scaling-stroke"`);
+  return `<svg class="fp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${dots}<g transform="translate(${r1(x)} ${r1(y)}) scale(${s})">${piece}</g></svg>`;
 }
 // A small swatch: the 3D render of the piece once it is drawn, its footprint until then.
 const fpSwatch = (p) => `<span class="sw fpw">${footprint(p)}${previewImg(p)}</span>`;
@@ -176,14 +214,14 @@ const fpSwatch = (p) => `<span class="sw fpw">${footprint(p)}${previewImg(p)}</s
 /* Mini plan of one room, for thumbnails. */
 function thumbSvg(r) {
   const t = Math.max(r.w, r.d) / 26;
-  const items = r.items.filter((i) => CAT[i.sku]).map((i) => { const a = rectOf(i), p = CAT[i.sku]; return `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${Math.min(a.w, a.d) / 5}" fill="${colorOf(i)}" ${p.cat === "rug" ? 'fill-opacity=".5"' : ""}/>`; }).join("");
-  return `<svg viewBox="${-t} ${-t} ${r.w + 2 * t} ${r.d + 2 * t}" aria-hidden="true">${items}<rect width="${r.w}" height="${r.d}" rx="${t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/></svg>`;
+  const items = r.items.map((i) => { const p = prodOf(i); return p ? shapeEl(p, i, `fill="${colorOf(i)}" ${p.cat === "rug" ? 'fill-opacity=".5"' : ""}`) : ""; }).join("");
+  return `<svg viewBox="${-t} ${-t} ${r.w + 2 * t} ${r.d + 2 * t}" aria-hidden="true"><path class="fp-dots" d="${dotGrid(r.w, r.d)}" stroke-width="${r1(t * 0.55)}"/>${items}<rect width="${r.w}" height="${r.d}" rx="${t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/></svg>`;
 }
 /* Rooms of a home laid side by side, for the homes list. */
 function homeThumb(home) {
   if (!home || !home.rooms || !home.rooms.length) return `<svg viewBox="0 0 24 24" class="ic" style="width:44px;height:44px;color:var(--muted)" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7v9h-17z"/></svg>`;
   let x = 0; const gap = 40, t = 14, H = Math.max(...home.rooms.map((r) => r.d));
-  const parts = home.rooms.map((r) => { const s = `<g transform="translate(${x} 0)">${r.items.filter((i) => CAT[i.sku]).map((i) => { const a = rectOf(i); return `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="10" fill="${colorOf(i)}"/>`; }).join("")}<rect width="${r.w}" height="${r.d}" rx="8" fill="none" stroke="var(--wall)" stroke-width="${t}"/></g>`; x += r.w + gap; return s; });
+  const parts = home.rooms.map((r) => { const s = `<g transform="translate(${x} 0)">${r.items.map((i) => { const p = prodOf(i); return p ? shapeEl(p, i, `fill="${colorOf(i)}"`, 10) : ""; }).join("")}<rect width="${r.w}" height="${r.d}" rx="8" fill="none" stroke="var(--wall)" stroke-width="${t}"/></g>`; x += r.w + gap; return s; });
   return `<svg viewBox="${-t} ${-t} ${x - gap + 2 * t} ${H + 2 * t}" aria-hidden="true">${parts.join("")}</svg>`;
 }
 
@@ -192,7 +230,7 @@ function showBuilding(r) {
   const box = $("#buildOverlay"), svgEl = box.querySelector(".building-plan");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wt = Math.max(r.w, r.d) / 34, pad = wt * 2; // wall thickness in plan units
-  const items = (r.items || []).filter((i) => CAT[i.sku]);
+  const items = (r.items || []).filter((i) => prodOf(i));
   const doors = (r.doors || []).map((dr) => {
     const o = dr.off, w = dr.w;
     if (dr.wall === "S") return `M${o} ${r.d}L${o} ${r.d - w}A${w} ${w} 0 0 1 ${o + w} ${r.d}`;
@@ -203,7 +241,7 @@ function showBuilding(r) {
   svgEl.setAttribute("viewBox", `${-pad} ${-pad} ${r.w + 2 * pad} ${r.d + 2 * pad}`);
   svgEl.innerHTML = `<rect class="bp-floor" width="${r.w}" height="${r.d}" rx="${wt}"/>
     ${doors.map((d) => `<path class="bp-open" d="${d}" stroke-width="${wt / 3}" stroke-dasharray="${wt} ${wt * .8}"/>`).join("")}
-    ${items.map((i, n) => { const a = rectOf({ ...i, rot: i.rot || 0 }), p = CAT[i.sku]; return `<rect class="bp-piece" style="animation-delay:${(1.05 + n * 0.14).toFixed(2)}s" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${Math.min(a.w, a.d) / 5}" fill="${p.color}" ${p.cat === "rug" ? 'fill-opacity=".5"' : ""}/>`; }).join("")}
+    ${items.map((i, n) => { const p = prodOf(i); return shapeEl(p, { ...i, rot: i.rot || 0 }, `class="bp-piece" style="animation-delay:${(1.05 + n * 0.14).toFixed(2)}s" fill="${p.color}" ${p.cat === "rug" ? 'fill-opacity=".5"' : ""}`); }).join("")}
     <rect class="bp-wall" width="${r.w}" height="${r.d}" rx="${wt}" stroke-width="${wt}" style="--len:${2 * (r.w + r.d) + 20}"/>`;
   // The loom: each thread segment runs mid-cell to mid-cell across one warp line. Alternate segments pass
   // over it (drawn after the warp, hiding it) or under it (drawn before, so the warp shows), offset per thread.
@@ -398,14 +436,14 @@ function renderEditor() {
   $("#plan").toggleAttribute("hidden", !r || U.mode !== "2d"); // SVG elements have no .hidden property
   $("#three").hidden = !r || U.mode !== "3d";
   if (r) { renderPlan(); if (U.mode === "3d") build3D(); }
-  renderRoomsPane(); renderCatalog(); renderInspector(); renderBasket();
+  renderRoomsPane(); renderCatalog(); renderInspector(); renderBoard(); renderBasket();
 }
 
 /* ---------- rooms pane ---------- */
 function renderRoomsPane() {
-  const h = U.home, { total, n } = basketData(h);
+  const h = U.home, { total, n, mine } = basketData(h);
   const area = h.rooms.reduce((s, r) => s + r.w * r.d, 0) / 10000;
-  $("#homeStats").innerHTML = `<div class="stat"><small>${t("statArea")}</small><b class="num">${area.toFixed(1)} <i>${m2}</i></b></div><div class="stat"><small>${t("statPieces")}</small><b class="num">${n}</b></div><div class="stat"><small>${t("statTotal")}</small><b class="num">${AED(total)}</b></div>`;
+  $("#homeStats").innerHTML = `<div class="stat"><small>${t("statArea")}</small><b class="num">${area.toFixed(1)} <i>${m2}</i></b></div><div class="stat"><small>${t("statPieces")}</small><b class="num">${n + mine.length}</b></div><button class="stat total" type="button" data-golist aria-label="${esc(t("openList"))}"><small>${t("statTotal")}</small><b class="num">${AED(total)}</b></button>`;
   $("#roomList").innerHTML = h.rooms.length ? h.rooms.map((r) => {
     const cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
     const bad = r.items.filter((i) => issues(r, i).some((x) => x.lvl === "bad")).length, warn = r.items.filter((i) => issues(r, i).length).length;
@@ -414,6 +452,7 @@ function renderRoomsPane() {
       <span class="info"><span class="rtop"><b dir="auto">${esc(r.name)}</b><span class="price">${AED(cost)}</span></span><small class="num">${r.w} × ${cm(r.d)} · ${count(r.items.length, "piece")}</small>${status}</span></button>`;
   }).join("") : `<div class="emptyhomes"><h2>${t("addFirstRoom")}</h2><p>${t("addFirstRoomP")}</p></div>`;
 }
+$("#homeStats").addEventListener("click", (e) => { if (e.target.closest("[data-golist]")) { setMTab("list"); window.scrollTo(0, 0); } });
 $("#roomList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-goroom]"); if (!b) return;
   U.active = b.dataset.goroom; U.sel = null; setMTab("plan"); renderEditor(); window.scrollTo(0, 0);
@@ -424,31 +463,53 @@ const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * ((n
 function planMarkup(r, opts = {}) {
   const fs = Math.max(r.w, r.d) / 30, pad = Math.max(70, fs * 3.8), k = opts.k || "";
   // Screen pixels per plan unit, when the drawing width is known: text under 11 px on screen is shortened or left to the inspector.
-  const ppu = opts.screenW ? opts.screenW / (r.w + pad * 1.6) : null, minU = ppu ? 11 / ppu : 0;
-  let s = `<defs><pattern id="g${k}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="var(--grid)" stroke-width="1.5"/></pattern></defs>`;
-  s += `<rect x="0" y="0" width="${r.w}" height="${r.d}" fill="url(#g${k})"/>`;
-  const ordered = r.items.filter((i) => CAT[i.sku]).sort((a, b) => (CAT[a.sku].cat === "rug" ? 0 : 1) - (CAT[b.sku].cat === "rug" ? 0 : 1));
+  const ppu = opts.screenW ? Math.min(opts.screenW / (r.w + pad * 1.6), opts.screenH ? opts.screenH / (r.d + pad * 1.6) : Infinity) : null, minU = ppu ? 11 / ppu : 0;
+  // The floor: a dot every 50 cm, where the old grid lines crossed.
+  let s = `<path class="fp-dots" d="${dotGrid(r.w, r.d)}" stroke-width="${r1(Math.max(4, fs * 0.28))}"/>`;
+  const ordered = r.items.filter((i) => prodOf(i)).sort((a, b) => (prodOf(a).cat === "rug" ? 0 : 1) - (prodOf(b).cat === "rug" ? 0 : 1));
+  // Labels: the name, or its first two words. When neither fits, or two different pieces would read the same
+  // ("طاولة قهوة" twice), the piece shows its size instead ("Ø90", "72×76"), which is never ambiguous.
+  const labels = new Map();
   for (const it of ordered) {
-    const p = CAT[it.sku], a = rectOf(it), iss = issues(r, it), bad = iss.some((i) => i.lvl === "bad"), warn = iss.length && !bad, on = opts.edit && U.sel === it.u;
-    const stroke = bad ? "var(--big-ink)" : warn ? "var(--tight-ink)" : on ? "var(--oxblood)" : "var(--wall)", color = colorOf(it);
-    s += `<g data-uid="${it.u}" style="cursor:${opts.edit ? "grab" : "default"}"><rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${Math.min(14, Math.min(a.w, a.d) / 5)}" fill="${color}" fill-opacity="${p.cat === "rug" ? 0.5 : 0.92}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : 0.35}" stroke-width="${on ? 5 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""}/>`;
-    let lab = pName(p).split(/[,،]/)[0];
+    const p = prodOf(it), f = footprintOf(p, it), a = f.box;
+    // The label sits on the piece's biggest part: the whole box, the back run of an L, or the middle of a circle.
+    const lb = f.kind === "L" ? f.rects[0] : f.ell ? { x: a.x + a.w * 0.15, y: a.y + a.d * 0.15, w: a.w * 0.7, d: a.d * 0.7 } : a;
     // Grow the label up to the 11 px floor when the piece has room for it; the box size is the only cap.
-    const fitF = (l) => Math.min(Math.max(fs * 0.85, minU), a.w / (l.length * 0.6), a.d / 1.6);
-    let lf = fitF(lab);
-    // Too small at full length: try the first two words ("طاولة قهوة", "Low TV"), then the first word alone.
-    if (lf < minU) for (const k of [2, 1]) { const short = lab.split(" ").slice(0, k).join(" "); if (short !== lab && fitF(short) > lf) { lab = short; lf = fitF(short); } if (lf >= minU) break; }
-    const fill = p.cat === "rug" ? "var(--ink)" : lum(color) < 0.55 ? "#F6ECDD" : "#241C17";
-    if (p.cat !== "rug") {
-      // The front edge (where you sit or open a door), matching the way the 3D model faces.
-      const rot = ((it.rot || 0) % 360 + 360) % 360, sw = Math.max(2.5, fs * 0.16), m = sw * 1.6;
-      const [x1, y1, x2, y2] = rot === 90 ? [a.x + a.w - m, a.y + a.d * 0.2, a.x + a.w - m, a.y + a.d * 0.8]
-        : rot === 180 ? [a.x + a.w * 0.2, a.y + m, a.x + a.w * 0.8, a.y + m]
-        : rot === 270 ? [a.x + m, a.y + a.d * 0.2, a.x + m, a.y + a.d * 0.8]
-        : [a.x + a.w * 0.2, a.y + a.d - m, a.x + a.w * 0.8, a.y + a.d - m];
-      s += `<line class="front" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${fill}" stroke-opacity=".55" stroke-width="${sw}" stroke-linecap="round"/>`;
+    const fitF = (l) => Math.min(Math.max(fs * 0.85, minU), lb.w / (l.length * 0.6), lb.d / 1.6);
+    const name = pName(p).split(/[,،]/)[0], two = name.split(" ").slice(0, 2).join(" ");
+    let lab = name, lf = fitF(name);
+    if (lf < minU && two !== name && fitF(two) > lf) { lab = two; lf = fitF(two); }
+    labels.set(it.u, { lab, lf, lb, fitF, name, short: lab !== name || lf < minU });
+  }
+  const seen = {};
+  for (const [, l] of labels) (seen[l.lab] ||= new Set()).add(l.name);
+  for (const [u, l] of labels) {
+    if (l.lf < minU || seen[l.lab].size > 1) {
+      const p = prodOf(ordered.find((i) => i.u === u)), a = rectOf(ordered.find((i) => i.u === u));
+      const sz = isCircle(p) ? `Ø${p.w}` : `${a.w}×${a.d}`;
+      if (l.fitF(sz) > l.lf || seen[l.lab].size > 1) { l.lab = sz; l.lf = l.fitF(sz); }
     }
-    if (lf >=Math.max(fs * 0.34, minU)) s += `<text x="${a.x + a.w / 2}" y="${a.y + a.d / 2}" text-anchor="middle" dominant-baseline="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${lf}" fill="${fill}">${esc(lab)}</text>`;
+  }
+  for (const it of ordered) {
+    const p = prodOf(it), f = footprintOf(p, it), a = f.box, iss = issues(r, it), bad = iss.some((i) => i.lvl === "bad"), warn = iss.length && !bad, on = opts.edit && U.sel === it.u;
+    const stroke = bad ? "var(--big-ink)" : warn ? "var(--tight-ink)" : on ? "var(--oxblood)" : "var(--wall)", color = colorOf(it);
+    s += `<g data-uid="${it.u}" class="pc${on ? " on" : ""}${U.fresh === it.u ? " fresh" : ""}" style="cursor:${opts.edit ? "grab" : "default"}">`;
+    // A selected piece with a problem keeps its status dashes and gains a soft oxblood halo, so both read.
+    if (on && (bad || warn)) s += shapeEl(p, it, `fill="none" stroke="var(--oxblood)" stroke-opacity=".28" stroke-width="12"`);
+    s += shapeEl(p, it, `fill="${color}" fill-opacity="${p.cat === "rug" ? 0.5 : 0.92}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : 0.35}" stroke-width="${on ? 5 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""} stroke-linejoin="round"`);
+    const { lab, lf, lb } = labels.get(it.u);
+    const fill = p.cat === "rug" ? "var(--ink)" : lum(color) < 0.55 ? "#F6ECDD" : "#241C17";
+    if (p.cat !== "rug" && f.kind !== "round") {
+      // The front edge (where you sit or open a door), matching the way the 3D model faces: drawn in the piece's own
+      // frame and turned with it. On an L it runs along the front of the back run, short of the return.
+      const sw = Math.max(2.5, fs * 0.16), m = sw * 1.6;
+      const side = f.side, line = f.kind === "L"
+        ? (side === "left" ? [p.arm + p.w * 0.06, p.seat - m, p.w * 0.88, p.seat - m] : [p.w * 0.12, p.seat - m, p.w - p.arm - p.w * 0.06, p.seat - m])
+        : [p.w * 0.2, p.d - m, p.w * 0.8, p.d - m];
+      const [x1, y1] = turnPoint(line[0], line[1], p.w, p.d, it.rot), [x2, y2] = turnPoint(line[2], line[3], p.w, p.d, it.rot);
+      s += `<line class="front" x1="${r1(a.x + x1)}" y1="${r1(a.y + y1)}" x2="${r1(a.x + x2)}" y2="${r1(a.y + y2)}" stroke="${fill}" stroke-opacity=".55" stroke-width="${sw}" stroke-linecap="round"/>`;
+    }
+    if (lf >= Math.max(fs * 0.34, minU)) s += `<text x="${r1(lb.x + lb.w / 2)}" y="${r1(lb.y + lb.d / 2)}" text-anchor="middle" dominant-baseline="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${r1(lf)}" fill="${fill}">${esc(lab)}</text>`;
     s += `</g>`;
   }
   const t = 10;
@@ -477,7 +538,24 @@ function planMarkup(r, opts = {}) {
   s += `<text transform="translate(${dx - fs * 0.6} ${r.d / 2}) rotate(-90)" text-anchor="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink)">${cm(r.d)}</text>`;
   if (opts.edit && U.sel) {
     const it = r.items.find((i) => i.u === U.sel);
-    if (it) { const a = rectOf(it); s += `<text x="${a.x + a.w / 2}" y="${a.y - fs * 0.35}" text-anchor="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${Math.max(fs * 0.7, minU)}" fill="var(--oxblood)" paint-order="stroke" stroke="var(--floor)" stroke-width="${Math.max(fs * 0.7, minU) * 0.3}">${a.w}×${a.d} · ${Math.round(a.x)},${Math.round(a.y)}</text>`; }
+    if (it) {
+      // The selected piece's size, in an oxblood pill where it covers the least of the other pieces: above, below, right
+      // or left of it, or in the open corner of an L. Never over the piece itself; drawn last so nothing covers it.
+      const p = prodOf(it), f = footprintOf(p, it), a = f.box, F = Math.max(fs * 0.7, minU), txt = sizeFoot(p, a.w, a.d);
+      const pw = txt.length * F * 0.55 + F * 1.3, ph = F * 1.7, gap = F * 0.5, mid = a.y + a.d / 2 - ph / 2;
+      const others = r.items.filter((o) => o.u !== it.u && prodOf(o) && prodOf(o).cat !== "rug").map(rectOf);
+      const centres = [[a.x + a.w / 2, a.y - gap - ph / 2], [a.x + a.w / 2, a.y + a.d + gap + ph / 2], [a.x + a.w + gap + pw / 2, mid + ph / 2], [a.x - gap - pw / 2, mid + ph / 2]];
+      if (f.kind === "L") {
+        const open = f.side === "left" ? [p.w, p.seat, p.arm, p.d] : [0, p.seat, p.w - p.arm, p.d];
+        const [x1, y1] = turnPoint(open[0], open[1], p.w, p.d, it.rot), [x2, y2] = turnPoint(open[2], open[3], p.w, p.d, it.rot);
+        centres.push([a.x + (x1 + x2) / 2, a.y + (y1 + y2) / 2]);
+      }
+      const spots = centres.map(([cx, cy]) => ({ x: Math.max(0, Math.min(r.w - pw, cx - pw / 2)), y: Math.max(0, Math.min(r.d - ph, cy - ph / 2)), w: pw, d: ph }));
+      const over = (b, o) => Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.d, o.y + o.d) - Math.max(b.y, o.y));
+      const own = f.rects || [a], cost = (b) => own.reduce((n, o) => n + over(b, o) * 20, 0) + others.reduce((n, o) => n + over(b, o), 0);
+      const at = spots.reduce((best, b) => (cost(b) < cost(best) ? b : best), spots[0]);
+      s += `<g class="readout" aria-hidden="true"><rect x="${r1(at.x)}" y="${r1(at.y)}" width="${r1(pw)}" height="${r1(ph)}" rx="${r1(ph / 2)}" fill="var(--oxblood)"/><text x="${r1(at.x + pw / 2)}" y="${r1(at.y + ph / 2)}" text-anchor="middle" dominant-baseline="central" font-family="Almarai, sans-serif" font-weight="700" font-size="${r1(F)}" fill="var(--on-oxblood)">${esc(txt)}</text></g>`;
+    }
   }
   return { markup: s, viewBox: `${-pad} ${-pad} ${r.w + pad * 1.6} ${r.d + pad * 1.6}` };
 }
@@ -486,7 +564,7 @@ function renderPlan() {
   const r = room(); if (!r) return;
   // Measure the drawing after layout; while the plan pane is hidden there is nothing to measure, and the
   // resize observer below redraws it once it has a real width.
-  const m = planMarkup(r, { edit: true, k: "e", screenW: svg.getBoundingClientRect().width || null }), [, , vw, vh] = m.viewBox.split(" ").map(Number);
+  const box = svg.getBoundingClientRect(), m = planMarkup(r, { edit: true, k: "e", screenW: box.width || null, screenH: box.height || null }), [, , vw, vh] = m.viewBox.split(" ").map(Number);
   svg.setAttribute("viewBox", m.viewBox); svg.style.setProperty("--ar", `${vw} / ${vh}`); svg.innerHTML = m.markup;
 }
 
@@ -500,6 +578,7 @@ svg.addEventListener("pointerdown", (e) => {
   const g = e.target.closest("[data-uid]");
   if (!g) { if (U.sel) { U.sel = null; renderEditor(); } return; }
   U.sel = g.dataset.uid;
+  if (U.mtab !== "plan") setMTab("plan"); // on wide screens the piece's tile lives in the Plan tab's board
   const it = r.items.find((i) => i.u === U.sel);
   const p = toSvg(e);
   drag = { it, ox: p.x - it.x, oy: p.y - it.y, moved: false };
@@ -522,6 +601,7 @@ svg.addEventListener("keydown", (e) => {
   const r = room(); if (!U.sel || !r) return;
   const it = r.items.find((i) => i.u === U.sel); if (!it) return;
   const st = e.shiftKey ? 25 : 5, k = e.key;
+  if (k === "Escape") { U.sel = null; renderEditor(); return; }
   if (k === "ArrowLeft") it.x -= st; else if (k === "ArrowRight") it.x += st; else if (k === "ArrowUp") it.y -= st; else if (k === "ArrowDown") it.y += st;
   else if (k === "r" || k === "R") rotate(it);
   else if (k === "Delete" || k === "Backspace") { e.preventDefault(); return removeItem(it.u); }
@@ -534,10 +614,20 @@ function removeItem(u) { const r = room(); r.items = r.items.filter((i) => i.u !
 function doesntFit(it) { const r = room(); return !!r && issues(r, it).some((x) => x.lvl === "bad"); }
 
 /* ---------- room tabs ---------- */
+/* The room switcher in the plan tile's header: a native select under a pill that shows the room's name and size. */
 function renderTabs() {
-  $("#roomTabs").innerHTML = U.home.rooms.map((r) => `<button class="rtab" role="tab" type="button" aria-selected="${r.id === U.active}" data-room="${r.id}">${esc(r.name)}<small>${r.w}×${r.d}</small></button>`).join("");
+  const r = room(), sel = $("#roomSel");
+  sel.innerHTML = U.home.rooms.map((x) => `<option value="${x.id}" ${r && x.id === r.id ? "selected" : ""}>${esc(x.name)} · ${x.w} × ${x.d}</option>`).join("");
+  $(".plantile .tilehead").hidden = !r;
+  $("#rpName").textContent = r ? r.name : "";
+  $("#rpName").dir = "auto";
+  $("#rpSize").textContent = r ? `${r.w} × ${cm(r.d)}` : "";
+  requestAnimationFrame(fitPick);
 }
-$("#roomTabs").addEventListener("click", (e) => { const b = e.target.closest("[data-room]"); if (!b) return; U.active = b.dataset.room; U.sel = null; renderEditor(); });
+/** The room's name always shows whole when it can: its size steps aside first. */
+function fitPick() { const n = $("#rpName"), z = $("#rpSize"); z.hidden = false; if (n.scrollWidth > n.clientWidth + 1) z.hidden = true; }
+window.addEventListener("resize", () => { if (U.home) fitPick(); });
+$("#roomSel").addEventListener("change", (e) => { U.active = e.target.value; U.sel = null; sfx.pick(); renderEditor(); });
 
 /* ---------- catalog ---------- */
 function renderFilters() {
@@ -547,6 +637,7 @@ function renderFilters() {
   $("#budgetSel").innerHTML = [0, 600, 1200, 2000, 3000].map((v) => `<option value="${v}">${v ? t("upTo", { amount: AED(v) }) : t("anyPrice")}</option>`).join("");
   $("#budgetSel").value = String(f.budget);
   $("#fitOnly").checked = f.fitOnly;
+  document.querySelectorAll("#shapeSeg [data-shape]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.shape === f.shape));
 }
 const saveFilters = () => LS.set("arcasa.filters", U.filters);
 function renderCatalog() {
@@ -554,11 +645,11 @@ function renderCatalog() {
   $("#catRoomNote").textContent = r ? t("checkingFit", { room: r.name, size: `${r.w} × ${cm(r.d)}` }) : t("addRoomFirst");
   // Balcony furniture shows for balcony rooms (first, there), or anywhere when its category is picked.
   const balcony = !!r && roomType(r) === "balcony";
-  const list = CATALOG.filter((p) => (f.style === "all" || p.style === f.style) && (f.cat === "all" || p.cat === f.cat) && (!f.budget || p.price <= f.budget) && (p.cat !== "outdoor" || balcony || f.cat === "outdoor"))
+  const list = CATALOG.filter((p) => (f.style === "all" || p.style === f.style) && (f.cat === "all" || p.cat === f.cat) && (f.shape === "all" || shapeOf(p) === f.shape) && (!f.budget || p.price <= f.budget) && (p.cat !== "outdoor" || balcony || f.cat === "outdoor"))
     .map((p) => ({ p, fit: r ? catFit(r, p) : null })).filter((x) => !f.fitOnly || !r || x.fit === "fits");
   const card = ({ p, fit }) => { const hex = (p.colors && U.pick[p.id]) || p.color, q = hex === p.color ? p : { ...p, color: hex }; return `<article class="prod">
-    <div class="tile">${footprint(q, { tile: true })}${previewImg(q)}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}<span class="dims num">${p.w} × ${p.d} × ${cm(p.h)}</span></div>
-    <div class="body"><h3 class="nm">${esc(pName(p))}</h3><p class="meta">${esc(retailer(p.retailer))} · ${styleName(p.style, STYLES[p.style])}</p>
+    <div class="tile">${footprint(q, { tile: true })}${previewImg(q)}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}<span class="dims num">${sizeText(p)}</span></div>
+    <div class="body"><h3 class="nm">${esc(pName(p))}</h3><p class="meta">${esc(retailer(p.retailer))} · ${styleName(p.style, STYLES[p.style])}${shapeOf(p) !== "box" ? ` · ${shapeName(p)}` : ""}</p>
     ${p.colors ? swatches(p, hex, "data-pick") : ""}
     <div class="foot"><span class="price">${AED(p.price)}</span><button class="add" type="button" data-add="${p.id}" ${!r || fit === "big" ? "disabled" : ""} aria-label="${esc(t("placeIn", { name: pName(p), room: r ? r.name : t("aRoom") }))}">${icon("plus")}</button></div></div>
   </article>`; };
@@ -566,9 +657,13 @@ function renderCatalog() {
   const order = balcony ? ["outdoor", ...Object.keys(CATS).filter((c) => c !== "outdoor")] : Object.keys(CATS);
   const groups = f.cat === "all" ? order.map((c) => [c, list.filter((x) => x.p.cat === c)]).filter(([, a]) => a.length) : [[f.cat, list]];
   $("#catCount").textContent = list.length ? t("showingN", { n: list.length }) : "";
-  $("#catList").innerHTML = list.length ? groups.map(([c, a]) => `${f.cat === "all" ? `<h3 class="catsec"><span>${catName(c, CATS[c])}</span><small class="num">${a.length}</small></h3>` : ""}${a.map(card).join("")}`).join("")
-    : `<p class="empty">${t("noMatch")}</p>`;
+  // Pieces you already have go in by size, from a banner that leads the catalog.
+  const own = `<div class="ownbanner"><span class="t"><b>${t("notInCatalog")}</b><span>${t("ownTitle")}</span></span><span class="shapebtns">${ownShapeBtns()}</span></div>`;
+  $("#catList").innerHTML = own + (list.length ? groups.map(([c, a]) => `${f.cat === "all" ? `<h3 class="catsec"><span>${catName(c, CATS[c])}</span><small class="num">${a.length}</small></h3>` : ""}${a.map(card).join("")}`).join("")
+    : `<p class="empty">${t("noMatch")}</p>`);
 }
+const ownShapeBtns = () => [["box", "shapeBox"], ["round", "shapeRound"], ["L", "shapeL"]].map(([k, l]) => `<button type="button" data-own="${k}" aria-label="${esc(t(l))}">${icon({ box: "box", round: "round", L: "lshape" }[k])}</button>`).join("");
+$("#shapeSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-shape]"); if (!b) return; U.filters.shape = b.dataset.shape; saveFilters(); renderFilters(); renderCatalog(); });
 $("#styleChips").addEventListener("click", (e) => { const b = e.target.closest("[data-style]"); if (!b) return; U.filters.style = b.dataset.style; saveFilters(); renderFilters(); renderCatalog(); });
 $("#catSel").addEventListener("change", (e) => { U.filters.cat = e.target.value; saveFilters(); renderCatalog(); });
 $("#budgetSel").addEventListener("change", (e) => { U.filters.budget = +e.target.value; saveFilters(); renderCatalog(); });
@@ -588,7 +683,7 @@ $("#catList").addEventListener("click", (e) => {
   // A colour picked on the card is kept as the piece's finish colour; the catalog colour needs none.
   const opt = colorOption(p, U.pick[p.id]);
   if (opt && opt.hex !== p.color) it.finish = { color: opt.hex };
-  r.items.push(it); U.sel = it.u;
+  r.items.push(it); U.sel = it.u; markFresh(it.u);
   if (window.matchMedia("(max-width:999px)").matches) setMTab("plan");
   commit();
   const iss = issues(r, it).length;
@@ -600,27 +695,35 @@ $("#catList").addEventListener("click", (e) => {
 function renderInspector() {
   const r = room(), el = $("#inspector");
   if (!r) { el.innerHTML = ""; return; }
-  const it = U.sel && r.items.find((i) => i.u === U.sel);
-  if (it && CAT[it.sku]) {
-    const p = CAT[it.sku], a = rectOf(it), iss = issues(r, it), alts = similar(p);
+  const it = U.sel && r.items.find((i) => i.u === U.sel), p = it && prodOf(it);
+  // The board re-deals when the selection changes: the piece's tile takes the room's place with a short settle.
+  const key = p ? "p:" + it.u : "r:" + r.id;
+  if (el.dataset.key !== key) { el.dataset.key = key; el.classList.remove("deal"); void el.offsetWidth; el.classList.add("deal"); }
+  if (it && p) {
+    const a = rectOf(it), iss = issues(r, it), alts = similar(p), isL = shapeOf(p) === "L";
     const st = iss.length ? iss.map((i) => `<p class="issue"><span class="${i.lvl === "bad" ? "fit big" : "fit tight"}">${i.lvl === "bad" ? t("doesntFit") : t("tightShort")}</span>${esc(issueText(i, CAT))}</p>`).join("")
       : `<p class="issue"><span class="fit">${t("fits")}</span>${t("fitsClear")}</p>`;
     el.classList.remove("collapsed");
     // A colour from the piece's own options shows as its chosen swatch; a photo's colour gets a note.
     const opt = optionOf(it);
     const fin = it.finish && !opt ? `<p class="finish-note"><i style="background:${colorOf(it)}"></i><span>${t(it.finish.tex ? "finishFromPhoto" : "finishColourOnly")}</span> <button class="linkbtn" id="finReset" type="button">${t("finishReset")}</button></p>` : "";
-    el.innerHTML = `<div class="ins-head">${fpSwatch({ ...p, color: colorOf(it) })}
-        <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${esc(retailer(p.retailer))} · ${p.w} × ${p.d} × ${cm(p.h)} · ${t("atXY", { x: Math.round(a.x), y: Math.round(a.y) })}${it.rot ? " · " + t("turned") + " " + num(it.rot) + "°" : ""}</p></div>
-        <span class="price">${AED(p.price)}</span></div>
-      ${st}${p.colors ? `<div class="ins-colour"><span>${t("colour")}${opt ? ` · <b>${esc(colourName(opt.name))}</b>` : ""}</span>${swatches(p, opt ? opt.hex : "", "data-colour")}</div>` : ""}${fin}
-      <div class="ins-acts"><button class="btn quiet" id="rotBtn" type="button">${icon("rotate")}${t("rotate")}</button><button class="btn quiet" id="finBtn" type="button">${icon("photo")}${t("matchPhoto")}</button><button class="btn quiet" id="deselBtn" type="button">${icon("check")}${t("done")}</button><button class="btn danger" id="delBtn" type="button">${icon("trash")}${t("remove")}</button></div>
-      <div class="alts"><h3>${t("similarLess")}</h3>
-      ${alts.length ? alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t">${esc(pName(q))}<small class="num">${q.w} × ${cm(q.d)} · ${esc(retailer(q.retailer))}</small></span><span class="save">${t("saveAmount", { amount: AED(p.price - q.price) })}</span><button class="btn small primary" type="button" data-swap="${q.id}">${t("swap")}</button></div>`).join("")
-        : `<p class="fine">${t("noCheaper")}</p>`}</div>`;
+    // A compact tile: what it is, whether it fits and why, and one row of actions. Tapping the floor (or Esc) deselects.
+    const ib = (id, ic, label, cls = "") => `<button class="iconbtn${cls}" id="${id}" type="button" aria-label="${esc(label)}" title="${esc(label)}">${icon(ic)}</button>`;
+    const acts = ib("rotBtn", "rotate", t("rotate")) + (isL ? ib("flipBtn", "flip", t("flipAria")) : "")
+      + (p.own ? ib("ownEdit", "ruler2", t("ownChange")) : ib("finBtn", "photo", t("matchPhoto"))) + ib("delBtn", "trash", t("remove"), " danger");
+    el.innerHTML = `<div class="ins-head">${fpSwatch(lookOf(it))}
+        <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num"><span>${shapeName(p)}</span> · <span>${sizeFoot(p)}</span>${p.own ? ` · <span>${t("ownPiece")}</span>` : ""}</p></div>
+        ${p.own ? "" : `<span class="price">${AED(p.price)}</span>`}</div>
+      ${st}
+      <div class="ins-row"><div class="ins-acts">${acts}</div>${p.colors ? swatches(p, opt ? opt.hex : "", "data-colour") : ""}</div>${fin}`;
+    $("#extraTiles").innerHTML = p.own ? "" : `<section class="tile alts"><h3>${t("similarLess")}</h3>
+      ${alts.length ? alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t"><span>${esc(pName(q))}</span><small class="num">${q.w} × ${cm(q.d)} · ${esc(retailer(q.retailer))}</small><span class="save">${t("saveAmount", { amount: AED(p.price - q.price) })}</span></span><button class="btn small primary" type="button" data-swap="${q.id}">${t("swap")}</button></div>`).join("")
+        : `<p class="fine">${t("noCheaper")}</p>`}</section>`;
     $("#rotBtn").onclick = () => { rotate(it); commit(); };
     $("#delBtn").onclick = () => removeItem(it.u);
-    $("#deselBtn").onclick = () => { U.sel = null; renderEditor(); };
-    $("#finBtn").onclick = () => openFinish({
+    if (isL) $("#flipBtn").onclick = () => { it.flip = !it.flip; if (!it.flip) delete it.flip; sfx.turn(doesntFit(it)); commit(); };
+    if (p.own) $("#ownEdit").onclick = () => openOwn(p.shape, it);
+    if (!p.own) $("#finBtn").onclick = () => openFinish({
       p, finish: it.finish, toast, canTexture: photoCount(U.home, it.u) < MAX_PHOTO,
       onApply: (f) => {
         it.finish = f; sfx.place(); commit();
@@ -636,18 +739,19 @@ function renderInspector() {
       const again = $(`#inspector [data-colour="${p.id}|${hex}"]`); if (again) again.focus();
     }));
     // A photo finish belongs to the piece it was matched to, so a swap goes back to catalog colours.
-    el.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(t("swapped", { name: pName(q), amount: AED(p.price - q.price) })); it.sku = q.id; delete it.finish; sfx.place(); commit(); }));
+    $("#extraTiles").querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(t("swapped", { name: pName(q), amount: AED(p.price - q.price) })); it.sku = q.id; delete it.finish; sfx.place(); commit(); }));
     return;
   }
   const n = r.items.length, bad = r.items.filter((i) => issues(r, i).length).length, cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
   const armed = U.confirm === "room:" + r.id;
   el.classList.add("collapsed");
+  // The room's type and its removal live in their own tile, below the total, so the room tile stays short.
+  $("#extraTiles").innerHTML = `<section class="tile roomset" aria-label="${esc(t("roomSettings"))}"><div class="room-acts"><label class="field roomtype"><span>${t("roomType")}</span><select id="roomTypeSel">${typeOptions(roomType(r))}</select></label>
+    <button class="btn small danger${armed ? " armed" : ""}" id="rmRoom" type="button">${armed ? t("tapAgainRoom") : t("removeRoom")}</button></div></section>`;
   el.innerHTML = `<div class="ins-head"><div class="t"><h2>${esc(r.name)}</h2>
       <p class="roomsum num"><span><b>${((r.w * r.d) / 10000).toFixed(1)}</b> ${m2}</span><span>${count(n, "piece")}</span><span>${count(r.doors.length, "door")} · ${count(r.windows.length, "window")}</span></p></div>
       <span class="price">${AED(cost)}</span></div>
-    <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>
-    <div class="room-acts"><label class="field roomtype"><span>${t("roomType")}</span><select id="roomTypeSel">${typeOptions(roomType(r))}</select></label>
-    <button class="btn small danger${armed ? " armed" : ""}" id="rmRoom" type="button">${armed ? t("tapAgainRoom") : t("removeRoom")}</button></div>`;
+    <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>`;
   $("#roomTypeSel").onchange = (e) => { r.type = e.target.value; commit(); };
   $("#rmRoom").onclick = () => {
     if (!armed) { U.confirm = "room:" + r.id; renderInspector(); setTimeout(() => { if (U.confirm === "room:" + r.id) { U.confirm = null; renderInspector(); } }, 4000); return; }
@@ -657,18 +761,32 @@ function renderInspector() {
 
 /* ---------- basket ---------- */
 function basketData(home) {
-  const by = {}; let total = 0, n = 0;
-  for (const r of home.rooms) for (const i of r.items) { const p = CAT[i.sku]; if (!p) continue; (by[p.retailer] ||= []).push({ p, room: r.name, color: colorOf(i), opt: optionOf(i) }); total += p.price; n++; }
-  return { by, total, n };
+  const by = {}, mine = []; let total = 0, n = 0;
+  for (const r of home.rooms) for (const i of r.items) {
+    const p = prodOf(i); if (!p) continue;
+    // Pieces you already have are listed apart: no retailer, no price, not in the total.
+    if (p.own) { mine.push({ p, it: i, room: r.name }); continue; }
+    (by[p.retailer] ||= []).push({ p, room: r.name, color: colorOf(i), opt: optionOf(i) }); total += p.price; n++;
+  }
+  return { by, total, n, mine };
 }
+/* The board's satellite tiles: the home total (it opens the list). */
+function renderBoard() {
+  const { total, n } = basketData(U.home);
+  $("#totalMeta").textContent = `${t("wholeHome")} · ${count(n, "piece")}`;
+  $("#totalFig").textContent = AED(total);
+}
+$("#totalTile").onclick = () => { setMTab("list"); window.scrollTo(0, 0); };
 function renderBasket() {
-  const { by, total, n } = basketData(U.home);
+  const { by, total, n, mine } = basketData(U.home);
   $("#mCount").textContent = n ? String(n) : "";
   const shops = Object.keys(by).length;
   $("#basket").innerHTML = `<div class="total"><span>${t("wholeHome")} · ${count(n, "piece")}${shops ? ` · ${count(shops, "retailer")}` : ""}</span><strong>${AED(total)}</strong></div>
     ${n ? Object.entries(by).map(([ret, arr]) => `<section class="retailer"><div class="rh"><h3>${esc(retailer(ret))}</h3><span class="price">${AED(arr.reduce((s, x) => s + x.p.price, 0))}</span></div>
       <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}${x.opt ? ` · ${esc(colourName(x.opt.name))}` : ""}</small></span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
       : `<p class="empty">${t("noFurniturePlaced")}</p>`}
+    ${mine.length ? `<section class="retailer mine"><div class="rh"><h3>${t("ownListTitle")}</h3><span class="fine">${t("ownListNote")}</span></div>
+      <ul>${mine.map((x) => `<li>${fpSwatch(lookOf(x.it))}<span class="t"><span dir="auto">${esc(x.p.name)}</span><small><span dir="auto">${esc(x.room)}</span> · ${shapeName(x.p)} · ${sizeText(x.p)}</small></span></li>`).join("")}</ul></section>` : ""}
     <p class="fine">${t("commissionNote")}</p>`;
 }
 
@@ -677,8 +795,9 @@ function setMTab(tab) {
   U.mtab = tab; $("#app").dataset.mtab = tab;
   requestAnimationFrame(fitName); // the title changes size between tabs
   document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mtab === tab));
+  $(".tabbar").style.setProperty("--ti", ["rooms", "plan", "cat", "list"].indexOf(tab));
   if (tab === "list") renderShareBox();
-  if (tab === "plan") requestAnimationFrame(() => (U.mode === "3d" ? draw3D() : renderPlan())); // measured now that it's visible
+  if (tab === "plan") requestAnimationFrame(() => { if (U.mode === "3d") draw3D(); else renderPlan(); fitPick(); }); // measured now that it's visible
 }
 document.querySelector(".tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-mtab]"); if (b) { setMTab(b.dataset.mtab); window.scrollTo(0, 0); } });
 
@@ -702,6 +821,8 @@ function init3D() {
   const fill = new THREE.DirectionalLight(0xfff4e6, 0.22); fill.position.set(700, 500, -600); T.scene.add(fill);
   T.group = new THREE.Group(); T.scene.add(T.group);
   T.theta = 0.65; T.phi = 0.95; T.zoom = 1;
+  // The how-to note shows until the first time someone turns or drags in 3D.
+  if (LS.get("arcasa.seen3d", false)) box.querySelector(".note3d").classList.add("gone");
   T.ray = new THREE.Raycaster();
   T.floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const c = T.r.domElement, pts = new Map();
@@ -710,6 +831,7 @@ function init3D() {
   const floorAt = (e) => { T.ray.setFromCamera(ndc(e), T.cam); const p = new THREE.Vector3(); return T.ray.ray.intersectPlane(T.floor, p) ? p : null; };
   c.addEventListener("pointerdown", (e) => {
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); c.setPointerCapture(e.pointerId);
+    if (!LS.get("arcasa.seen3d", false)) { LS.set("arcasa.seen3d", true); box.querySelector(".note3d").classList.add("gone"); }
     if (pts.size > 1) { drag = null; return; }
     start = { x: e.clientX, y: e.clientY }; moved = false;
     T.ray.setFromCamera(ndc(e), T.cam);
@@ -718,7 +840,7 @@ function init3D() {
     if (hit && r && fp) {
       const it = r.items.find((i) => i.u === hit.object.userData.u);
       if (it) {
-        if (U.sel !== it.u) { U.sel = it.u; build3D(); renderInspector(); }
+        if (U.sel !== it.u) { U.sel = it.u; if (U.mtab !== "plan") setMTab("plan"); build3D(); renderInspector(); }
         drag = { it, ox: it.x - fp.x, oy: it.y - fp.z, lifted: false };
         sfx.pick();
       }
@@ -738,7 +860,7 @@ function init3D() {
     }
     if (pts.size === 2) {
       const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch) T.zoom = Math.max(0.45, Math.min(2.4, T.zoom * (pinch / d)));
+      if (pinch) T.zoom = Math.max(0.35, Math.min(1.6, T.zoom * (pinch / d)));
       pinch = d;
     } else {
       T.theta -= (e.clientX - prev.x) * 0.008;
@@ -754,7 +876,7 @@ function init3D() {
     start = null;
   };
   c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
-  c.addEventListener("wheel", (e) => { e.preventDefault(); T.zoom = Math.max(0.45, Math.min(2.4, T.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); draw3D(); }, { passive: false });
+  c.addEventListener("wheel", (e) => { e.preventDefault(); T.zoom = Math.max(0.35, Math.min(1.6, T.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); draw3D(); }, { passive: false });
   new ResizeObserver(() => { if (U.mode === "3d") draw3D(); }).observe(box);
   T.ok = true;
   return true;
@@ -770,14 +892,14 @@ function build3D() {
   g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
   while (g.children.length) g.remove(g.children[0]);
   T.groups = {}; T.pick = [];
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ color: tok("--floor"), roughness: 0.9 }));
+  // The floor carries the plan's dots, one every 50 cm from the room's top-left corner.
+  const tex = dotTexture().clone(); tex.needsUpdate = true;
+  tex.repeat.set(r.w / 50, r.d / 50); tex.offset.set(0.5, 0.5 - ((r.d / 50) % 1));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(r.w / 2, 0, r.d / 2); floor.receiveShadow = true; g.add(floor);
   const S = Math.max(r.w, r.d), sc = T.sun.shadow.camera;
   T.sun.position.set(r.w / 2 - S * 0.45, S * 1.3, r.d / 2 + S * 0.6); T.sun.target.position.set(r.w / 2, 0, r.d / 2);
   sc.left = sc.bottom = -S * 0.85; sc.right = sc.top = S * 0.85; sc.near = 1; sc.far = S * 4; sc.updateProjectionMatrix();
-  const size = Math.ceil(Math.max(r.w, r.d) / 50) * 50;
-  const grid = new THREE.GridHelper(size, size / 50, tok("--muted"), tok("--muted"));
-  grid.position.set(size / 2, 0.5, size / 2); grid.material.transparent = true; grid.material.opacity = 0.25; g.add(grid);
   const H = 260, t = 10;
   for (const [x, z, w, d] of [[r.w / 2, -t / 2, r.w + 2 * t, t], [r.w / 2, r.d + t / 2, r.w + 2 * t, t], [-t / 2, r.d / 2, t, r.d], [r.w + t / 2, r.d / 2, t, r.d]]) {
     const geo = new THREE.BoxGeometry(w, H, d);
@@ -787,12 +909,12 @@ function build3D() {
   }
   const accent = tok("--oxblood");
   for (const it of r.items) {
-    const p = CAT[it.sku]; if (!p) continue;
+    const p = prodOf(it); if (!p) continue;
     const a = rectOf(it), h = Math.max(1, p.h), bad = issues(r, it).length, on = U.sel === it.u;
     const grp = new THREE.Group();
     // The real-looking model, built at catalog size with its front on +Z, turned with the piece,
     // in its photo finish when it has one.
-    const model = furnitureModel(p, it.finish);
+    const model = furnitureModel(p, it.finish, sideOf(p, it));
     model.rotation.y = ((it.rot || 0) * Math.PI) / 180;
     if (bad) model.traverse((o) => { if (o.material && o.material.emissive) o.material.emissive.setHex(0x2a0505); });
     grp.add(model);
@@ -801,11 +923,12 @@ function build3D() {
     const hit = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = h / 2; hit.userData.u = it.u; grp.add(hit);
     if (on || bad) {
-      const e = new THREE.LineSegments(new THREE.EdgesGeometry(on ? geo : new THREE.PlaneGeometry(a.w, a.d)), new THREE.LineBasicMaterial({ color: on ? accent : 0xc0392b, transparent: true, opacity: on ? 0.9 : 0.8 }));
-      if (on) e.position.y = h / 2; else { e.rotation.x = -Math.PI / 2; e.position.y = 1.2; }
-      grp.add(e);
-      const ring = new THREE.Mesh(new THREE.PlaneGeometry(a.w + 16, a.d + 16), new THREE.MeshBasicMaterial({ color: on ? accent : 0xc0392b, transparent: true, opacity: on ? 0.25 : 0.18, depthWrite: false }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = p.cat === "rug" ? h + 0.4 : 0.8; grp.add(ring);
+      // The piece's own outline on the floor (a circle, an L or a box), with a soft fill: oxblood when selected, red when it doesn't fit.
+      const pts = outline(p, it, a), c = on ? accent : 0xc0392b, y = p.cat === "rug" ? h + 0.4 : 0.8;
+      const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map((v) => new THREE.Vector3(v.x, y + 0.4, v.y))), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: on ? 0.95 : 0.8 }));
+      const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((v) => new THREE.Vector2(v.x, -v.y)))), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: on ? 0.22 : 0.16, depthWrite: false }));
+      fill.rotation.x = -Math.PI / 2; fill.position.y = y;
+      grp.add(fill, line);
     }
     g.add(grp); T.groups[it.u] = grp; T.pick.push(hit); placeGroup(it);
   }
@@ -813,13 +936,38 @@ function build3D() {
   draw3D();
 }
 onTextureLoad(() => draw3D()); // a photo finish's texture has loaded: show it
+/** A piece's floor outline in its group's frame (centred on its box), as plan x and y. */
+function outline(p, it, a) {
+  const f = footprintOf(p, it), cx = a.x + a.w / 2, cy = a.y + a.d / 2;
+  if (f.ell) return Array.from({ length: 64 }, (_, i) => { const t = (i / 64) * Math.PI * 2; return { x: f.ell.rx * Math.cos(t), y: f.ell.ry * Math.sin(t) }; });
+  if (f.kind === "L") return lCorners(p, f.side).map(([x, y]) => { const [X, Y] = turnPoint(x, y, p.w, p.d, it.rot); return { x: X + a.x - cx, y: Y + a.y - cy }; });
+  return [{ x: -a.w / 2, y: -a.d / 2 }, { x: a.w / 2, y: -a.d / 2 }, { x: a.w / 2, y: a.d / 2 }, { x: -a.w / 2, y: a.d / 2 }];
+}
+/** One 50 cm tile of the floor: the floor colour with a dot at its centre. Redrawn when the theme's colours change. */
+function dotTexture() {
+  const key = tok("--floor") + tok("--dot");
+  if (T.dots && T.dots.key === key) return T.dots.tex;
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d");
+  x.fillStyle = tok("--floor"); x.fillRect(0, 0, 64, 64);
+  x.fillStyle = tok("--dot"); x.beginPath(); x.arc(32, 32, 3.4, 0, Math.PI * 2); x.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = T.r.capabilities.getMaxAnisotropy();
+  T.dots = { key, tex };
+  return tex;
+}
 function draw3D() {
   if (!T.ok || U.mode !== "3d") return;
   const box = $("#three"), w = box.clientWidth, h = box.clientHeight, r = room(); if (!w || !h || !r) return;
-  T.r.setSize(w, h); T.cam.aspect = w / h; T.cam.updateProjectionMatrix();
-  const R = Math.max(r.w, r.d) * 2.0 * T.zoom, cx = r.w / 2, cz = r.d / 2;
-  T.cam.position.set(cx + R * Math.sin(T.phi) * Math.sin(T.theta), R * Math.cos(T.phi), cz + R * Math.sin(T.phi) * Math.cos(T.theta));
-  T.cam.lookAt(cx, 40, cz); T.r.render(T.scene, T.cam);
+  T.r.setSize(w, h); T.cam.aspect = w / h;
+  // Frame the whole room, walls included, with room to spare on every side: the distance at which the room's
+  // bounding sphere fits the narrower of the two fields of view, so a tall phone frame never clips the walls.
+  const WALL = 260, rad = 0.5 * Math.hypot(r.w, r.d, WALL);
+  const vf = (T.cam.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * T.cam.aspect);
+  const R = (rad / Math.sin(Math.min(vf, hf) / 2)) * 1.04 * T.zoom, cx = r.w / 2, cz = r.d / 2, cy = WALL * 0.3;
+  T.cam.near = Math.max(5, R / 200); T.cam.far = R * 6; T.cam.updateProjectionMatrix();
+  T.cam.position.set(cx + R * Math.sin(T.phi) * Math.sin(T.theta), cy + R * Math.cos(T.phi), cz + R * Math.sin(T.phi) * Math.cos(T.theta));
+  T.cam.lookAt(cx, cy, cz); T.r.render(T.scene, T.cam);
 }
 function setView(v) {
   if (v === "3d" && !init3D()) return;
@@ -829,6 +977,88 @@ function setView(v) {
 }
 $("#v2d").onclick = () => setView("2d");
 $("#v3d").onclick = () => setView("3d");
+
+/* ---------- your own piece ----------
+   A piece entered by size, in one of three shapes. It is checked like any other and never priced. */
+const OWN_COLOURS = [["Sand", "#c9b89c"], ["Oak", "#b98a55"], ["Walnut", "#5e3d24"], ["Stone grey", "#8a9096"], ["Sage", "#a3ab94"], ["Ink blue", "#3d4b5f"], ["Clay", "#b48a72"], ["Ivory", "#e4ddd0"]];
+const OWN_START = { box: { w: 120, d: 60, h: 75 }, round: { w: 90, d: 90, h: 45 }, L: { w: 240, d: 160, h: 80, seat: 90 } };
+// A round piece is a circle by its diameter, unless "Oval" is on, which asks for its width and depth.
+const ownOval = () => ownState.shape === "round" && $("#oOval").checked;
+const ownDlg = $("#ownDlg");
+let ownState = { shape: "box", color: OWN_COLOURS[0][1], edit: null, touched: false };
+const setOwnSizes = (v) => { $("#oW").value = v.w; $("#oD").value = v.d; $("#oH").value = v.h; $("#oSeat").value = v.seat || 90; };
+function openOwn(shape = "box", edit = null) {
+  const r = room();
+  if (!r) { toast(t("addRoomFirst")); return; }
+  ownState = { shape: OWN_START[shape] ? shape : "box", color: OWN_COLOURS[0][1], edit, touched: !!edit };
+  if (edit) { const o = edit.own; ownState.color = o.color; $("#oName").value = o.name; setOwnSizes(o); $("#oOval").checked = o.shape === "round" && o.w !== o.d; }
+  else { $("#oName").value = ""; setOwnSizes(OWN_START[ownState.shape]); $("#oOval").checked = false; }
+  $("#ownDlgTitle").textContent = t(edit ? "ownEditTitle" : "ownTitle");
+  $("#oSubmit").textContent = edit ? t("ownSave") : t("ownPlace", { room: r.name });
+  $("#oErr").textContent = "";
+  syncOwn();
+  if (!ownDlg.open) ownDlg.showModal();
+}
+function readOwn() {
+  const v = (id) => Math.round(+$(id).value);
+  const w = v("#oW"), d = ownState.shape === "round" && !ownOval() ? w : v("#oD");
+  return { name: $("#oName").value.trim().slice(0, 40), shape: ownState.shape, w, d, h: v("#oH"), color: ownState.color, ...(ownState.shape === "L" && { seat: v("#oSeat") }) };
+}
+const inRange = (n, [lo, hi]) => Number.isFinite(n) && n >= lo && n <= hi;
+/** What's wrong with an own piece, in words, or "" when it's fine. */
+function ownError(o) {
+  if (!o.name) return t("ownErrName");
+  if (!inRange(o.w, OWN_LIMITS.w) || !inRange(o.d, OWN_LIMITS.d) || !inRange(o.h, OWN_LIMITS.h)) return t("ownErrSize");
+  if (o.shape === "L" && !(inRange(o.seat, OWN_LIMITS.seat) && o.seat <= Math.min(o.w, o.d) - 10)) return t("ownErrSeat");
+  return "";
+}
+function syncOwn() {
+  document.querySelectorAll("#oShape [data-shape]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.shape === ownState.shape));
+  $("#oSeatF").hidden = ownState.shape !== "L";
+  $("#oOvalF").hidden = ownState.shape !== "round";
+  $("#oDF").hidden = ownState.shape === "round" && !ownOval();
+  $("#oWLabel").textContent = ownState.shape === "round" && !ownOval() ? t("diaCm") : t("widthCm");
+  $("#oColours").setAttribute("aria-label", t("colour"));
+  $("#oColours").innerHTML = OWN_COLOURS.map(([n, hex]) => `<button class="swatch" type="button" data-ocol="${hex}" aria-pressed="${hex === ownState.color}" aria-label="${esc(colourName(n))}" title="${esc(colourName(n))}"><i style="background:${hex}"></i></button>`).join("");
+  // A live drawing of the piece at its proportions, on the plan's dotted floor.
+  const o = readOwn(), okSize = inRange(o.w, OWN_LIMITS.w) && inRange(o.d, OWN_LIMITS.d) && (o.shape !== "L" || (o.seat >= 20 && o.seat <= Math.min(o.w, o.d) - 10));
+  const p = ownProduct({ ...o, h: inRange(o.h, OWN_LIMITS.h) ? o.h : 1 });
+  $("#oPrev").innerHTML = okSize ? `${footprint(p, { tile: true })}<span class="dims num">${sizeText(p)}</span>` : "";
+}
+$("#oShape").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-shape]"); if (!b) return;
+  ownState.shape = b.dataset.shape;
+  if (!ownState.touched) setOwnSizes(OWN_START[ownState.shape]); // untouched sizes follow the shape's usual size
+  syncOwn();
+});
+$("#oColours").addEventListener("click", (e) => { const b = e.target.closest("[data-ocol]"); if (!b) return; ownState.color = b.dataset.ocol; syncOwn(); $(`#oColours [data-ocol="${ownState.color}"]`).focus(); });
+for (const id of ["#oW", "#oD", "#oH", "#oSeat"]) $(id).addEventListener("input", () => { ownState.touched = true; syncOwn(); });
+$("#oOval").addEventListener("change", () => { if ($("#oOval").checked && +$("#oD").value === +$("#oW").value) $("#oD").value = Math.max(10, Math.round(+$("#oW").value * 0.6)); syncOwn(); });
+$("#ownClose").onclick = () => ownDlg.close();
+$("#ownForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const r = room(), o = readOwn(), err = ownError(o);
+  $("#oErr").textContent = err;
+  if (err || !r) return;
+  const p = ownProduct(o);
+  if (ownState.edit) {
+    const it = ownState.edit; it.own = o;
+    ownDlg.close(); sfx.place(); commit(); toast(t("ownSaved", { name: o.name }));
+    return;
+  }
+  const spot = freeSpot(r, p) || { x: Math.max(0, Math.round((r.w - p.w) / 10) * 5), y: Math.max(0, Math.round((r.d - p.d) / 10) * 5), rot: 0 };
+  const it = { u: uid("i"), sku: OWN, own: o, x: spot.x, y: spot.y, rot: spot.rot };
+  r.items.push(it); U.sel = it.u; markFresh(it.u);
+  ownDlg.close();
+  setMTab("plan");
+  commit();
+  if (issues(r, it).length) sfx.warn(); else sfx.place();
+  toast(issues(r, it).length ? t("placedWarn") : t("ownPlaced", { name: o.name }));
+});
+// Every "add your own piece" button (the board's tile, the catalog's banner) opens it with that shape.
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-own]"); if (b) openOwn(b.dataset.own); });
+/** A piece just placed settles onto the plan once. */
+function markFresh(u) { U.fresh = u; clearTimeout(markFresh.t); markFresh.t = setTimeout(() => { U.fresh = null; }, 700); }
 
 /* ---------- add room ---------- */
 const dlg = $("#scanDlg");
@@ -901,7 +1131,7 @@ function sheetMarkup(home, { editable = false } = {}) {
       return `<h3><span dir="auto">${esc(r.name)}</span> <span class="mono" style="font-weight:400;font-size:14px;color:var(--muted)">${r.w} × ${cm(r.d)}</span></h3>
       <div class="roomsheet"><svg viewBox="${m.viewBox}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(r.name)} plan">${m.markup}</svg>
       <div class="tbl"><table><thead><tr><th>${t("thPiece")}</th><th class="num">${t("thSize")}</th><th class="num">${t("thAED")}</th></tr></thead><tbody>
-      ${r.items.length ? r.items.filter((i) => CAT[i.sku]).map((i) => { const p = CAT[i.sku], iss = issues(r, i), opt = optionOf(i); return `<tr><td>${esc(pName(p))}<div class="meta">${esc(retailer(p.retailer))}${opt ? ` · ${esc(colourName(opt.name))}` : ""}${iss.length ? ` · <span style="color:var(--big-ink)">${esc(issueText(iss[0], CAT))}</span>` : ""}</div></td><td class="num">${p.w}×${p.d}×${p.h}</td><td class="num">${num(p.price)}</td></tr>`; }).join("") : `<tr><td colspan="3" style="color:var(--muted)">${t("noFurnitureShort")}</td></tr>`}
+      ${r.items.length ? r.items.filter((i) => prodOf(i)).map((i) => { const p = prodOf(i), iss = issues(r, i), opt = optionOf(i); return `<tr><td><span dir="auto">${esc(pName(p))}</span><div class="meta">${p.own ? t("ownPiece") : esc(retailer(p.retailer))}${shapeOf(p) !== "box" ? ` · ${shapeName(p)}` : ""}${opt ? ` · ${esc(colourName(opt.name))}` : ""}${iss.length ? ` · <span style="color:var(--big-ink)">${esc(issueText(iss[0], CAT))}</span>` : ""}</div></td><td class="num">${p.w}×${p.d}×${p.h}</td><td class="num">${p.own ? "—" : num(p.price)}</td></tr>`; }).join("") : `<tr><td colspan="3" style="color:var(--muted)">${t("noFurnitureShort")}</td></tr>`}
       <tr><td><strong>${t("roomTotal")}</strong></td><td></td><td class="num"><strong>${num(cost)}</strong></td></tr></tbody></table></div></div>`;
     }).join("")}
     <div class="foot">${t("sheetFoot")}${pt ? t("madeWith") : ""}</div>`;
@@ -943,7 +1173,7 @@ function planJSON(home) {
       name: r.name, width_cm: r.w, depth_cm: r.d,
       doors: r.doors.map((d) => ({ wall: d.wall, offset_cm: d.off, width_cm: d.w })),
       windows: r.windows.map((d) => ({ wall: d.wall, offset_cm: d.off, width_cm: d.w })),
-      furniture: r.items.filter((i) => CAT[i.sku]).map((i) => { const p = CAT[i.sku], a = rectOf(i); const opt = optionOf(i); return { sku: p.id, name: p.name, ...(opt && { colour: opt.name }), retailer: p.retailer, x_cm: a.x, y_cm: a.y, width_cm: a.w, depth_cm: a.d, height_cm: p.h, rotation: i.rot, price_aed: p.price }; }),
+      furniture: r.items.filter((i) => prodOf(i)).map((i) => { const p = prodOf(i), a = rectOf(i); const opt = optionOf(i); return { sku: p.id, name: p.name, shape: shapeOf(p), ...(shapeOf(p) === "L" && { corner_side: sideOf(p, i) }), ...(opt && { colour: opt.name }), ...(p.own ? { already_owned: true } : { retailer: p.retailer, price_aed: p.price }), x_cm: a.x, y_cm: a.y, width_cm: a.w, depth_cm: a.d, height_cm: p.h, rotation: i.rot }; }),
     })),
   }, null, 2);
 }

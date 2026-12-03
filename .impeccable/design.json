@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-10T10:51:27.106Z",
+  "generatedAt": "2026-12-03T19:47:22.000Z",
   "title": "Design System: Arcasa",
   "extensions": {
     "colorMeta": {
@@ -354,7 +354,26 @@
           "#AEA391",
           "#D2C9B9",
           "#F5EEE0"
-        ]
+        ],
+        "purpose": "The ruled grid of the welcome illustration only."
+      },
+      "dot": {
+        "role": "neutral",
+        "displayName": "Plan Dot",
+        "canonical": "oklch(71.9% 0.045 81.0)",
+        "dark": "#5E4E41",
+        "print": "#c8c8c8",
+        "tonalRamp": [
+          "#110A02",
+          "#2C2212",
+          "#4A3E2A",
+          "#6A5B43",
+          "#8B7B60",
+          "#AB9C85",
+          "#CFC2AE",
+          "#F7EDDC"
+        ],
+        "purpose": "A round dot every 50 cm on every floor drawing: 2D plan, thumbnails, catalog tiles, own-piece preview, 3D floor texture."
       },
       "wall": {
         "role": "neutral",
@@ -408,7 +427,7 @@
     "themes": {
       "light": "default (:root)",
       "dark": "prefers-color-scheme: dark; each colorMeta entry carries its dark value",
-      "print": "layout sheet only: white ground, #111 ink"
+      "print": "layout sheet only: white ground, #111 ink, #c8c8c8 plan dots"
     },
     "typographyMeta": {
       "display": {
@@ -453,7 +472,13 @@
         "name": "float",
         "value": "0 14px 34px -14px rgba(36,28,23,.45), 0 2px 6px -2px rgba(36,28,23,.18)",
         "dark": "0 16px 36px -14px rgba(0,0,0,.7), 0 2px 6px -2px rgba(0,0,0,.4)",
-        "purpose": "Floating chrome only: tab bar, dialogs, toast, the 2D/3D toggle on the plan."
+        "purpose": "Floating chrome only: tab bar, dialogs, toast."
+      },
+      {
+        "name": "lift",
+        "value": "0 12px 24px -16px rgba(36,28,23,.42)",
+        "dark": "0 12px 24px -16px rgba(0,0,0,.6)",
+        "purpose": "Hover only (fine pointer), on tiles that open something: room tiles, home cards, total tiles; paired with a 2px rise."
       },
       {
         "name": "pressed-segment",
@@ -476,18 +501,53 @@
       },
       {
         "name": "state",
-        "value": ".2s-.3s",
-        "purpose": "Background and colour transitions on buttons, segments, tabs."
+        "value": ".2s",
+        "purpose": "Background and colour transitions on buttons, segments, tiles."
+      },
+      {
+        "name": "hover-step",
+        "value": "translateY(-1px), 150ms; (hover:hover) and (pointer:fine) only",
+        "purpose": "Buttons, icon buttons, shape buttons, the room switcher face."
+      },
+      {
+        "name": "press",
+        "value": "translateY(1px) scale(.985), 90ms in; 120ms back",
+        "purpose": "Buttons, icon buttons, shape buttons, tiles that open something."
+      },
+      {
+        "name": "tile-lift",
+        "value": "translateY(-2px) + lift shadow, 180ms; fine pointer only",
+        "purpose": "Room tiles, home cards, total tiles."
+      },
+      {
+        "name": "thumb-zoom",
+        "value": "scale(1.03) inside the frame, .6s in / .4s out",
+        "purpose": "Home card plan thumbnails on hover."
+      },
+      {
+        "name": "tab-slide",
+        "value": "brass pill translateX by tab index, .24s; mirrored under dir=rtl",
+        "purpose": "The tab bar's active pill slides between tabs."
       },
       {
         "name": "pane-in",
-        "value": "paneIn .45s: fade up 8px",
-        "purpose": "Switching panes."
+        "value": "paneIn .32s: fade up 8px",
+        "purpose": "Switching panes and the board."
+      },
+      {
+        "name": "deal",
+        "value": "deal .24s: from opacity .35, translateY(6px) scale(.985)",
+        "purpose": "A new selection re-deals the piece tile."
+      },
+      {
+        "name": "settle",
+        "value": "settle .5s: from opacity 0, translateY(-14px) scale(.96)",
+        "purpose": "A newly placed piece settles once on the plan."
       },
       {
         "name": "sheet-up",
         "value": "sheetUp .45-.5s: fade up 24px",
-        "purpose": "Dialogs, inspector, scanner cards."
+        "purpose": "Dialogs and scanner cards."
       },
       {
         "name": "weave",
@@ -501,7 +561,7 @@
       },
       {
         "name": "reduced-motion",
-        "value": "prefers-reduced-motion: animations and transitions .01ms, loom shown finished, hold 700ms",
+        "value": "prefers-reduced-motion: animations .01ms and one iteration, transitions off, loom shown finished, hold 700ms",
         "purpose": "Motion is never load-bearing."
       }
     ],
@@ -519,7 +579,7 @@
       {
         "name": "wide",
         "value": "min-width: 1000px",
-        "purpose": "Two-column editor with sticky plan; tab bar docks."
+        "purpose": "Two-column editor: side column clamp(400px,33vw,470px) with tab bar and open pane, sticky plan tile rising to the title row; tab bar docks; --gap 18px."
       }
     ],
     "minimums": {
@@ -539,6 +599,18 @@
         "latin"
       ],
       "hosting": "self-hosted woff2 in public/fonts, font-display: swap"
+    },
+    "layout": {
+      "gap": {
+        "phone": "14px",
+        "wide": "18px",
+        "token": "--gap"
+      },
+      "tileRadius": "28px",
+      "innerDrawingRadius": "20px (tile radius less 8px inset)",
+      "roomTileMin": "158px",
+      "homeTileMin": "320px",
+      "planDotStep": "50cm"
     }
   },
   "components": [
@@ -548,7 +620,7 @@
       "refersTo": "button-primary",
       "description": "The one brass action on a surface.",
       "html": "<button class=\"ds-btn ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/></svg>Scan a room</button>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:999px;font:700 15px Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)} .ds-btn:active{transform:scale(.98)} .ds-btn:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-btn-primary{background:var(--brass,#B08A3E);color:var(--on-brass,#241C17)} .ds-btn-primary:hover{background:var(--brass-hi,#BF9A4C)}"
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:999px;font:700 15px Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .12s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1)} .ds-btn:active{transform:translateY(1px) scale(.985);transition-duration:90ms} .ds-btn:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-btn-primary{background:var(--brass,#B08A3E);color:var(--on-brass,#241C17)} .ds-btn-primary:hover{background:var(--brass-hi,#BF9A4C)} @media (hover:hover) and (pointer:fine){.ds-btn:hover{transform:translateY(-1px);transition-duration:150ms}} @media (prefers-reduced-motion:reduce){.ds-btn{transition:none}}"
     },
     {
       "name": "Quiet Button",
@@ -556,7 +628,7 @@
       "refersTo": "button-quiet",
       "description": "Secondary actions on cushion.",
       "html": "<button class=\"ds-btn-quiet\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"9\" width=\"18\" height=\"6\" rx=\"1.5\"/><path d=\"M7 9v3M11 9v3M15 9v3\"/></svg>Enter sizes</button>",
-      "css": ".ds-btn-quiet{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--raised,#DCD0BB);color:var(--ink,#241C17);font:700 15px Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)} .ds-btn-quiet:hover{background:var(--raised2,#E5DBC9)} .ds-btn-quiet:active{transform:scale(.98)} .ds-btn-quiet:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px}"
+      "css": ".ds-btn-quiet{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--raised,#DCD0BB);color:var(--ink,#241C17);font:700 15px Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .12s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1)} .ds-btn-quiet:hover{background:var(--raised2,#E5DBC9)} .ds-btn-quiet:active{transform:translateY(1px) scale(.985);transition-duration:90ms} .ds-btn-quiet:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} @media (hover:hover) and (pointer:fine){.ds-btn-quiet:hover{transform:translateY(-1px);transition-duration:150ms}} @media (prefers-reduced-motion:reduce){.ds-btn-quiet{transition:none}}"
     },
     {
       "name": "Danger Button",
@@ -594,25 +666,33 @@
       "name": "Floating Tab Bar",
       "kind": "nav",
       "refersTo": "tabbar",
-      "description": "Indigo pill at the thumb; brass active tab; oxblood count badge.",
-      "html": "<nav class=\"ds-tabbar\"><button aria-pressed=\"true\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M11 4v16M11 12h9\"/></svg>Rooms</button><button aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m12 3 9 5-9 5-9-5z\"/><path d=\"m3 13 9 5 9-5\"/></svg>Plan</button><button aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z\"/></svg>Furniture</button><button aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8h14l-1 12H6z\"/><path d=\"M9 8a3 3 0 0 1 6 0\"/></svg>List<span class=\"ds-count\">8</span></button></nav>",
-      "css": ".ds-tabbar{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;height:68px;max-width:520px;border-radius:34px;background:var(--indigo,#2E3A57);box-shadow:0 14px 34px -14px rgba(36,28,23,.45),0 2px 6px -2px rgba(36,28,23,.18)} .ds-tabbar button{position:relative;border:0;border-radius:28px;background:transparent;color:var(--on-indigo,#E9EAF1);font:700 12px Almarai,'Segoe UI',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;transition:background-color .3s cubic-bezier(.16,1,.3,1),color .3s cubic-bezier(.16,1,.3,1)} .ds-tabbar button[aria-pressed=true]{background:var(--brass,#B08A3E);color:var(--on-brass,#241C17)} .ds-tabbar button:focus-visible{outline:2.5px solid var(--on-indigo,#E9EAF1);outline-offset:-4px} .ds-count{position:absolute;top:6px;right:calc(50% - 26px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--oxblood,#6E2A22);color:var(--on-oxblood,#F3E6D6);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}"
+      "description": "Indigo pill at the thumb; one brass pill slides to the active tab; oxblood count badge.",
+      "html": "<nav class=\"ds-tabbar\" style=\"--ti:1\"><button aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M11 4v16M11 12h9\"/></svg>Rooms</button><button aria-pressed=\"true\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m12 3 9 5-9 5-9-5z\"/><path d=\"m3 13 9 5 9-5\"/></svg>Plan</button><button aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z\"/></svg>Furniture</button><button aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8h14l-1 12H6z\"/><path d=\"M9 8a3 3 0 0 1 6 0\"/></svg>List<span class=\"ds-count\">8</span></button></nav>",
+      "css": ".ds-tabbar{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;height:68px;max-width:520px;border-radius:34px;background:var(--indigo,#2E3A57);box-shadow:0 14px 34px -14px rgba(36,28,23,.45),0 2px 6px -2px rgba(36,28,23,.18)} .ds-tabbar button{position:relative;border:0;border-radius:28px;background:transparent;color:var(--on-indigo,#E9EAF1);font:700 12px Almarai,'Segoe UI',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;transition:background-color .3s cubic-bezier(.16,1,.3,1),color .3s cubic-bezier(.16,1,.3,1)} .ds-tabbar::before{content:'';position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 24px) / 4);border-radius:28px;background:var(--brass,#B08A3E);transform:translateX(calc(var(--ti,0) * (100% + 4px)));transition:transform .24s cubic-bezier(.16,1,.3,1)} .ds-tabbar button[aria-pressed=true]{color:var(--on-brass,#241C17)} .ds-tabbar button:not([aria-pressed=true]):hover{background:var(--indigo-2,#3D4B6F)} .ds-tabbar button:focus-visible{outline:2.5px solid var(--on-indigo,#E9EAF1);outline-offset:-4px} .ds-count{position:absolute;top:6px;right:calc(50% - 26px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--oxblood,#6E2A22);color:var(--on-oxblood,#F3E6D6);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center} .ds-tabbar button{z-index:1;background:transparent}"
     },
     {
-      "name": "Room Row",
+      "name": "Room Tile",
       "kind": "card",
       "refersTo": "card",
-      "description": "Cushion card with a plan thumbnail, size and tabular cost.",
-      "html": "<button class=\"ds-room\"><svg viewBox=\"-12 -12 544 434\"><rect x=\"60\" y=\"300\" width=\"220\" height=\"90\" rx=\"18\" fill=\"#8A93A3\"/><rect x=\"440\" y=\"160\" width=\"50\" height=\"60\" rx=\"10\" fill=\"#3F6B70\"/><rect width=\"520\" height=\"410\" rx=\"12\" fill=\"none\" stroke=\"#241C17\" stroke-width=\"12\"/></svg><span class=\"ds-info\"><b>Living room</b><small>520 × 410 cm · 4 pieces</small></span><span class=\"ds-price\">AED 5,290</span></button>",
-      "css": ".ds-room{display:flex;align-items:center;gap:14px;width:100%;background:var(--raised,#DCD0BB);color:var(--ink,#241C17);border:0;border-radius:28px;padding:10px;text-align:start;font-family:Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .2s cubic-bezier(.16,1,.3,1)} .ds-room:hover{background:var(--raised2,#E5DBC9)} .ds-room:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-room svg{flex:none;width:84px;height:68px;background:var(--floor,#E5DBC9);border-radius:20px;padding:6px} .ds-info{flex:1;display:flex;flex-direction:column;gap:4px} .ds-info b{font-size:17px} .ds-info small{font-size:14px;color:var(--muted,#4A3B30)} .ds-price{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;padding-inline-end:6px}"
+      "description": "A cushion tile with the room's dotted plan on top and its figures beneath; lifts on hover.",
+      "html": "<button class=\"ds-room\"><svg viewBox=\"-14 -14 548 438\"><path d=\"M0 0h0M50 0h0M100 0h0M150 0h0M200 0h0M250 0h0M300 0h0M350 0h0M400 0h0M450 0h0M500 0h0M0 50h0M50 50h0M100 50h0M150 50h0M200 50h0M250 50h0M300 50h0M350 50h0M400 50h0M450 50h0M500 50h0M0 100h0M50 100h0M100 100h0M150 100h0M200 100h0M250 100h0M300 100h0M350 100h0M400 100h0M450 100h0M500 100h0M0 150h0M50 150h0M100 150h0M150 150h0M200 150h0M250 150h0M300 150h0M350 150h0M400 150h0M450 150h0M500 150h0M0 200h0M50 200h0M100 200h0M150 200h0M200 200h0M250 200h0M300 200h0M350 200h0M400 200h0M450 200h0M500 200h0M0 250h0M50 250h0M100 250h0M150 250h0M200 250h0M250 250h0M300 250h0M350 250h0M400 250h0M450 250h0M500 250h0M0 300h0M50 300h0M100 300h0M150 300h0M200 300h0M250 300h0M300 300h0M350 300h0M400 300h0M450 300h0M500 300h0M0 350h0M50 350h0M100 350h0M150 350h0M200 350h0M250 350h0M300 350h0M350 350h0M400 350h0M450 350h0M500 350h0M0 400h0M50 400h0M100 400h0M150 400h0M200 400h0M250 400h0M300 400h0M350 400h0M400 400h0M450 400h0M500 400h0\" fill=\"none\" stroke=\"var(--dot,#B3A285)\" stroke-linecap=\"round\" stroke-width=\"8\"/><rect x=\"60\" y=\"300\" width=\"220\" height=\"90\" rx=\"14\" fill=\"#8A93A3\"/><circle cx=\"440\" cy=\"80\" r=\"45\" fill=\"#B98A5A\"/><path d=\"M200 40h200v150h-70v-70H200z\" fill=\"#6E7480\" stroke-linejoin=\"round\"/><rect width=\"520\" height=\"410\" rx=\"14\" fill=\"none\" stroke=\"var(--wall,#241C17)\" stroke-width=\"14\"/></svg><span class=\"ds-info\"><span class=\"ds-top\"><b>Living room</b><span class=\"ds-price\">AED 5,290</span></span><small>520 × 410 cm · 4 pieces</small></span></button>",
+      "css": ".ds-room{display:flex;flex-direction:column;gap:10px;width:220px;background:var(--raised,#DCD0BB);color:var(--ink,#241C17);border:0;border-radius:28px;padding:8px 8px 14px;text-align:start;font-family:Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .2s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1),box-shadow .12s cubic-bezier(.16,1,.3,1)} .ds-room:active{transform:translateY(1px) scale(.985);transition-duration:90ms} @media (hover:hover) and (pointer:fine){.ds-room:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px rgba(36,28,23,.42);transition-duration:180ms}} .ds-room:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-room svg{display:block;width:100%;height:auto;aspect-ratio:4/3;background:var(--floor,#E5DBC9);border-radius:20px;padding:16px;box-sizing:border-box} .ds-info{display:flex;flex-direction:column;gap:4px;padding-inline:8px} .ds-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px} .ds-info b{font-size:17px;font-weight:800} .ds-info small{font-size:13px;color:var(--muted,#4A3B30)} .ds-price{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}"
     },
     {
-      "name": "List Total",
+      "name": "Piece Tile",
+      "kind": "custom",
+      "refersTo": "tile",
+      "description": "The board's compact selected-piece tile: one-line name, shape and floor size, price, fit pill with its reason, one row of 44px icon buttons with Remove as the ringed danger icon; re-deals with a 240ms settle.",
+      "html": "<section class=\"ds-piece\"><div class=\"ds-ph\"><span class=\"ds-sw\"></span><span class=\"ds-pt\"><b>Corniche corner sofa</b><small>L-shape · 260 × 170 cm</small></span><strong>AED 3,950</strong></div><div class=\"ds-reason\"><span class=\"ds-fitp\">Fits</span>Clear of the walls and the door swing</div><div class=\"ds-acts\"><button class=\"ds-ib\" aria-label=\"Rotate\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 12a8 8 0 1 1-2.3-5.7L20 8\"/><path d=\"M20 3v5h-5\"/></svg></button><button class=\"ds-ib\" aria-label=\"Flip\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v18\"/><path d=\"M8 7l-4 5 4 5zM16 7l4 5-4 5z\"/></svg></button><button class=\"ds-ib\" aria-label=\"Match photo\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"m21 16-5-5-8 8\"/></svg></button><button class=\"ds-ib ds-danger\" aria-label=\"Remove\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"/></svg></button></div></section>",
+      "css": ".ds-piece{display:flex;flex-direction:column;gap:8px;max-width:420px;background:var(--raised,#DCD0BB);color:var(--ink,#241C17);border-radius:28px;padding:12px 14px;font-family:Almarai,'Segoe UI',system-ui,sans-serif;animation:ds-deal .24s cubic-bezier(.16,1,.3,1) both} @keyframes ds-deal{from{opacity:.35;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}} .ds-ph{display:flex;align-items:center;gap:12px} .ds-sw{width:56px;height:42px;border-radius:12px;background:var(--floor,#E5DBC9);flex:none} .ds-pt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px} .ds-pt b{font-size:17px;font-weight:800;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ds-pt small{font-size:13px;color:var(--muted,#4A3B30)} .ds-ph strong{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums} .ds-reason{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700} .ds-fitp{display:inline-flex;align-items:center;gap:6px;font-size:13px;border-radius:999px;padding:4px 10px 4px 6px;background:var(--fit-bg,#BFC79B);color:var(--fit-ink,#2C3D1C)} .ds-fitp::before{content:'';width:12px;height:12px;border-radius:50%;border:2px solid currentColor} .ds-acts{display:flex;gap:8px} .ds-ib{width:44px;height:44px;border-radius:22px;border:0;background:var(--raised2,#E5DBC9);color:var(--ink,#241C17);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .12s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1)} .ds-ib:hover{background:var(--ground,#CDBFA8)} .ds-ib:active{transform:translateY(1px) scale(.985);transition-duration:90ms} @media (hover:hover) and (pointer:fine){.ds-ib:hover{transform:translateY(-1px);transition-duration:150ms}} .ds-ib:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-danger{background:transparent;color:var(--oxblood,#6E2A22);box-shadow:inset 0 0 0 1.5px var(--oxblood,#6E2A22)} .ds-danger:hover,.ds-danger:focus-visible{background:var(--oxblood,#6E2A22);color:var(--on-oxblood,#F3E6D6)} @media (prefers-reduced-motion:reduce){.ds-piece{animation:none}.ds-ib{transition:none}}"
+    },
+    {
+      "name": "Total Tile",
       "kind": "card",
-      "refersTo": "total-card",
-      "description": "The one indigo card: the shopping-list total.",
-      "html": "<div class=\"ds-total\"><span>Furniture total</span><strong>AED 9,470</strong></div>",
-      "css": ".ds-total{background:var(--indigo,#2E3A57);color:var(--on-indigo,#E9EAF1);border-radius:28px;padding:18px 20px;display:flex;flex-direction:column;gap:2px;font-family:Almarai,'Segoe UI',system-ui,sans-serif} .ds-total span{font-size:14px;opacity:.9} .ds-total strong{font-size:36px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}"
+      "refersTo": "total-tile",
+      "description": "The indigo total on the board and in the Rooms stats (and, at 36px, the shopping-list total card); opens the list.",
+      "html": "<button class=\"ds-total\"><span>Whole home · 10 pieces</span><strong>AED 13,940</strong></button>",
+      "css": ".ds-total{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:200px;min-height:92px;border:0;text-align:start;background:var(--indigo,#2E3A57);color:var(--on-indigo,#E9EAF1);border-radius:28px;padding:16px;font-family:Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .2s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1),box-shadow .12s cubic-bezier(.16,1,.3,1)} .ds-total:hover{background:var(--indigo-2,#3D4B6F)} .ds-total:active{transform:translateY(1px) scale(.985);transition-duration:90ms} @media (hover:hover) and (pointer:fine){.ds-total:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px rgba(36,28,23,.42);transition-duration:180ms}} .ds-total:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-total span{font-size:13px;font-weight:700;opacity:.88} .ds-total strong{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}"
     },
     {
       "name": "Woven Band",
@@ -625,11 +705,13 @@
   ],
   "narrative": {
     "northStar": "Majlis at Dusk",
-    "overview": "Arcasa is the majlis where a family sits down at evening to decide what goes where. The room is dim and warm: a sand ground that never glares, cushion surfaces one step lighter, near-black ink. Three house colours do three separate jobs. Oxblood is identity and selection, brass is the one thing you should press, and indigo is the calm chrome that holds the app together. Everything else stays in sand.\n\nThe density is generous and phone-first: big soft cards, pill controls at a 44 px minimum, a floating indigo tab bar at the thumb. Colour is flat. There are no gradients and no glass; depth comes from tonal steps of sand, with one soft shadow reserved for things that float. The single ornament is a woven band of oxblood, brass and indigo threads. It rules titles, it weaves itself while things load, and after a scan it becomes a small loom with real over/under plain weave while the room's walls draw in and the furniture settles.\n\nDark mode follows the phone and stays just as dim and warm (ground #1F1915): the same roles, re-tuned values, never a cold black or a bright white. The rejected look is the category default: a white retailer canvas with product photos and a blue button, and the owner's earlier teal drafting-table look.",
+    "overview": "Arcasa is the majlis where a family sits down at evening to decide what goes where. The room is dim and warm: a sand ground that never glares, cushion surfaces one step lighter, near-black ink. Three house colours do three separate jobs. Oxblood is identity and selection, brass is the one thing you should press, and indigo is the calm chrome that holds the app together. Everything else stays in sand.\n\nThe density is generous and phone-first: big soft cards, pill controls at a 44 px minimum, a floating indigo tab bar at the thumb. The room editor is one bento board: the plan is the largest tile, and the selected piece, the home total and your own piece each own a tile beside or beneath it. Colour is flat. There are no gradients and no glass; depth comes from tonal steps of sand, with one soft shadow reserved for things that float and a lighter lift for tiles under a hovering pointer. The single ornament is a woven band of oxblood, brass and indigo threads. It rules titles, it weaves itself while things load, and after a scan it becomes a small loom with real over/under plain weave while the room's walls draw in and the furniture settles.\n\nDark mode follows the phone and stays just as dim and warm (ground #1F1915): the same roles, re-tuned values, never a cold black or a bright white. The rejected look is the category default: a white retailer canvas with product photos and a blue button, and the owner's earlier teal drafting-table look.",
     "keyCharacteristics": [
       "Dim sand ground (#CDBFA8 light, #1F1915 dark); warm near-black ink; no pure white anywhere.",
       "Three roles, three colours: brass acts, oxblood identifies and selects, indigo holds the chrome.",
       "Cushion-soft shapes (14, 20 and 28 px radii, pills for every control).",
+      "One bento board: cushion tiles 14 px apart on phones and 18 px on desktop, around the plan tile.",
+      "Every floor carries a dot every 50 cm, in 2D, 3D, thumbnails and catalog tiles.",
       "One ornament, the woven band; one signature moment, the scan-complete loom.",
       "Almarai for Arabic and Latin alike; bilingual home titles with the Arabic line in oxblood.",
       "Fit status is always colour plus ring form plus words.",
@@ -663,7 +745,7 @@
       },
       {
         "name": "The Flat Cushion Rule",
-        "body": "Surfaces are flat colour at rest: no gradients, no glass, no blur. If it doesn't float, it doesn't cast a shadow.",
+        "body": "Surfaces are flat colour at rest: no gradients, no glass, no blur. If it doesn't float, it doesn't cast a shadow (the hover Lift on tiles that open something is the one exception, and it leaves with the pointer).",
         "section": "elevation"
       }
     ],
@@ -675,7 +757,10 @@
       "**Do** keep every touch target at 44 px or more and every on-plan label at 11 px or more on screen.",
       "**Do** use logical properties so the interface mirrors for Arabic; keep the floor plan unmirrored.",
       "**Do** set Arabic in Almarai at full weight, with the home's Arabic name in oxblood directly under its title.",
-      "**Do** make motion slow, eased (cubic-bezier(.16,1,.3,1)) and settling, and collapse it under prefers-reduced-motion."
+      "**Do** make motion slow, eased (cubic-bezier(.16,1,.3,1)) and settling, and collapse it under prefers-reduced-motion.",
+      "**Do** draw every floor as plan floor with a dot every 50 cm, the same in 2D, 3D, thumbnails and catalog tiles.",
+      "**Do** lay the editor out as one board of 28 px cushion tiles, one gap apart (14 px phones, 18 px desktop), with the plan as the largest tile.",
+      "**Do** draw and fit-check every piece in its true shape (box, round, L)."
     ],
     "donts": [
       "**Don't** use a white canvas, a blue primary button or retailer-style photo grids; that is the category default this world refuses.",
@@ -684,7 +769,8 @@
       "**Don't** put white text on brass, or use oxblood or indigo as a primary-action fill.",
       "**Don't** let a fit status rely on colour alone.",
       "**Don't** shrink plan text below 11 px to make it fit; shorten it or leave it to the inspector.",
-      "**Don't** cast shadows from cards or rows at rest; only floating chrome and overlays get the float shadow."
+      "**Don't** cast shadows from cards or rows at rest; only floating chrome and overlays get the float shadow.",
+      "**Don't** put the selected piece's size pill over the piece itself."
     ]
   }
 }

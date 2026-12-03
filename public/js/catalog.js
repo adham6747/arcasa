@@ -34,6 +34,7 @@ const RAW = [
   ["s4", "Corniche corner sofa", "sofa", "modern", 260, 170, 80, 3950, "Dunes Living", "#6b7178", "sofa-corner"],
   ["s5", "Majlis floor seating set", "sofa", "arabic", 300, 90, 45, 2800, "Majlis House", "#8c3b2e", "majlis-floor-set"],
   ["s6", "Hatta 3-seat sofa", "sofa", "scandinavian", 206, 88, 80, 1650, "Saffron Home", "#bfb8a8", "sofa-rounded-arms-wide"],
+  ["s7", "Barsha L-shaped sofa", "sofa", "minimalist", 250, 175, 82, 3350, "Saffron Home", "#a7a08f", "sofa-corner"],
   ["a1", "Rattan lounge chair", "chair", "scandinavian", 75, 78, 80, 690, "Palm & Oak", "#c49a62", "chair-rattan"],
   ["a2", "Velvet accent chair", "chair", "modern", 72, 76, 82, 850, "Dunes Living", "#3f6b6f", "chair-accent"],
   ["a3", "Carved armchair", "chair", "arabic", 80, 80, 95, 1150, "Majlis House", "#7a5130", "chair-carved-wood"],
@@ -43,12 +44,14 @@ const RAW = [
   ["c3", "Brass tray table", "table", "arabic", 70, 70, 45, 480, "Majlis House", "#b38b2d", "coffee-table-brass-tray"],
   ["c4", "Steel frame coffee table", "table", "industrial", 110, 60, 42, 640, "Saffron Home", "#4a4a4a", "coffee-table-steel-frame"],
   ["c5", "Travertine coffee table", "table", "minimalist", 115, 60, 38, 980, "Saffron Home", "#cdbfa6", "coffee-table-travertine"],
+  ["c6", "Oval travertine coffee table", "table", "minimalist", 130, 75, 36, 1190, "Saffron Home", "#d3c4a8", "coffee-table-oval"],
   ["e1", "Round side table", "sidetable", "modern", 45, 45, 55, 260, "Dunes Living", "#36332f", "side-table-round-pedestal"],
   ["e2", "Brass drum side table", "sidetable", "arabic", 40, 40, 50, 340, "Majlis House", "#b38b2d", "side-table-brass-drum"],
   ["e3", "Narrow console table", "sidetable", "minimalist", 120, 35, 78, 640, "Saffron Home", "#6b4a30", "console-table-narrow"],
   ["d1", "4-seat dining set", "dining", "minimalist", 120, 80, 75, 1450, "Saffron Home", "#d4c7b2", "dining-set-4-light-wood"],
   ["d2", "6-seat dining set", "dining", "modern", 180, 90, 75, 2600, "Dunes Living", "#5d5650", "dining-set-6-dark"],
   ["d3", "Round dining set", "dining", "scandinavian", 105, 105, 75, 1250, "Palm & Oak", "#c29a6b", "dining-set-round"],
+  ["d4", "Oval 6-seat dining set", "dining", "modern", 210, 120, 75, 3150, "Dunes Living", "#6f5a48", "dining-set-oval"],
   ["b1", "Queen bed, 160 x 200", "bed", "scandinavian", 172, 212, 100, 1950, "Palm & Oak", "#cbb99b", "bed-slatted-headboard"],
   ["b2", "King bed, 180 x 200", "bed", "modern", 194, 216, 110, 2750, "Dunes Living", "#7d8287", "bed-channel-headboard"],
   ["b3", "Upholstered queen bed", "bed", "arabic", 175, 215, 130, 2300, "Majlis House", "#9c7a5b", "bed-arched-headboard"],
@@ -86,8 +89,20 @@ const COLORS = {
   r1: [["Natural", "#cdb98f"], ["Bleached", "#e3dac6"], ["Charcoal", "#6a645a"]],
 };
 
+// Pieces that aren't plain boxes. "round" is a circle or an oval filling the piece's width x depth.
+// "L" is a corner piece: a back run the full width and `seat` deep, and a return `arm` wide down one side
+// (`side`, as the piece faces you at no turn). The plan, the fit check and the 3D model all follow the shape.
+const SHAPES = {
+  c1: { shape: "round" }, c3: { shape: "round" }, c6: { shape: "round" }, e1: { shape: "round" }, e2: { shape: "round" },
+  d3: { shape: "round" }, d4: { shape: "round" },
+  s4: { shape: "L", seat: 90, arm: 90, side: "right" },
+  s7: { shape: "L", seat: 92, arm: 92, side: "left" },
+  o3: { shape: "L", seat: 75, arm: 75, side: "left" },
+};
+
 export const CATALOG = RAW.map(([id, name, cat, style, w, d, h, price, retailer, color, model]) => ({
-  id, name, cat, style, w, d, h, price, retailer, color, model,
+  id, name, cat, style, w, d, h, price, retailer, color, model, shape: "box",
+  ...SHAPES[id],
   ...(COLORS[id] && { colors: COLORS[id].map(([name, hex]) => ({ name, hex })) }),
 }));
 
@@ -95,3 +110,20 @@ export const CATALOG = RAW.map(([id, name, cat, style, w, d, h, price, retailer,
 export const colorOption = (p, hex) => (p && p.colors && typeof hex === "string" ? p.colors.find((c) => c.hex === hex.toLowerCase()) : undefined) || null;
 
 export const CAT = Object.fromEntries(CATALOG.map((p) => [p.id, p]));
+
+/* ---------- your own pieces ----------
+   A piece you already have (or one from a shop that isn't in the catalog), entered at its own size.
+   It is placed as { sku: "own", own: { name, shape, w, d, h, color, seat } } and is checked for fit like any
+   other piece, but it has no price and no retailer, so it never goes on the shopping list. */
+export const OWN = "own";
+export const OWN_SHAPES = ["box", "round", "L"];
+export const OWN_LIMITS = { w: [10, 600], d: [10, 600], h: [1, 300], seat: [20, 300] };
+/** The product-like description of an own piece, shaped like a catalog row so every check and drawing can use it. */
+export function ownProduct(o) {
+  const shape = OWN_SHAPES.includes(o.shape) ? o.shape : "box";
+  return {
+    id: OWN, own: true, name: o.name, cat: "own", style: "", w: o.w, d: o.d, h: o.h, price: 0, retailer: "", color: o.color,
+    shape, model: "own-" + shape.toLowerCase(),
+    ...(shape === "L" && { seat: o.seat, arm: o.seat, side: "right" }),
+  };
+}

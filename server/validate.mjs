@@ -1,4 +1,4 @@
-import { CAT } from "../public/js/catalog.js";
+import { CAT, OWN, OWN_SHAPES, OWN_LIMITS } from "../public/js/catalog.js";
 import { ROOM_TYPES } from "../public/js/geometry.js";
 import { MAX_TEX, MAX_PHOTO } from "../public/js/finish.js";
 
@@ -46,6 +46,20 @@ function finish(f) {
   return out;
 }
 
+/* A piece the user entered by size (catalog.js, ownProduct). */
+function own(o, label) {
+  if (!o || typeof o !== "object") bad(`${label} is missing its size.`);
+  if (!OWN_SHAPES.includes(o.shape)) bad(`${label} needs a shape: box, round or L.`);
+  if (typeof o.color !== "string" || !HEX.test(o.color)) bad(`${label} needs a colour.`);
+  const [w, d, h] = ["w", "d", "h"].map((k) => int(o[k], OWN_LIMITS[k][0], OWN_LIMITS[k][1], `${label} ${{ w: "width", d: "depth", h: "height" }[k]}`));
+  const out = { name: str(o.name, 40, `${label} name`), shape: o.shape, w, d, h, color: o.color.toLowerCase() };
+  if (o.shape === "L") {
+    out.seat = int(o.seat, OWN_LIMITS.seat[0], OWN_LIMITS.seat[1], `${label} seat depth`);
+    if (out.seat > Math.min(w, d) - 10) bad(`${label}: the seat depth must be at least 10 cm less than the width and the depth.`);
+  }
+  return out;
+}
+
 function opening(o, r, label) {
   if (!o || typeof o !== "object") bad(`${label} is not valid.`);
   if (!WALLS.includes(o.wall)) bad(`${label} needs a wall of N, S, E or W.`);
@@ -87,11 +101,14 @@ export function validateHome(input) {
     room.items = items.map((it, j) => {
       const l = `${label} piece ${j + 1}`;
       if (!it || typeof it !== "object") bad(`${l} is not valid.`);
-      if (!CAT[it.sku]) bad(`${l} uses an unknown catalog item.`);
+      if (it.sku !== OWN && !CAT[it.sku]) bad(`${l} uses an unknown catalog item.`);
       // A piece faces one of four ways: 0, 90, 180 or 270 degrees. Anything else snaps to the nearest.
       const q = Math.round(Number(it.rot) / 90);
       const rot = Number.isFinite(q) ? (((q % 4) + 4) % 4) * 90 : 0;
       const piece = { u: str(it.u, 40, `${l} id`), sku: it.sku, x: int(it.x, -2000, 4000, `${l} x`), y: int(it.y, -2000, 4000, `${l} y`), rot };
+      if (it.sku === OWN) piece.own = own(it.own, l);
+      // An L piece can be flipped so its return is on the other side.
+      if (it.flip === true) piece.flip = true;
       const f = finish(it.finish);
       if (f) piece.finish = f;
       return piece;

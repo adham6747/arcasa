@@ -231,7 +231,8 @@ function sofa(p, o = {}) {
 function cornerSofa(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
   const fab = skin(p, 1, 0.95), deep = skin(p, 0.86, 0.95), lm = mat(WOOD.dark, 0.7);
-  const legH = 10, baseH = 16, seatT = 12, armW = 18, backT = 18, md = 90, rw = 90, armH = 58, seatY = legH + baseH;
+  // md: how deep the back run is; rw: how wide the return is (the catalog row's seat and arm). The return is on the right.
+  const legH = 10, baseH = 16, seatT = 12, armW = 18, backT = 18, md = p.seat || 90, rw = p.arm || 90, armH = 58, seatY = legH + baseH;
   for (const [x, z] of [[-W / 2 + 8, -D / 2 + 8], [W / 2 - 8, -D / 2 + 8], [-W / 2 + 8, -D / 2 + md - 8], [W / 2 - 8, D / 2 - 8], [W / 2 - rw + 8, D / 2 - 8], [W / 2 - rw + 8, -D / 2 + md - 8]]) box(g, lm, 6, legH, 6, x, 0, z);
   soft(g, deep, W, baseH, md, 3, 0, legH, -D / 2 + md / 2);
   soft(g, deep, rw, baseH, D - md, 3, W / 2 - rw / 2, legH, -D / 2 + md + (D - md) / 2);
@@ -380,6 +381,21 @@ function travertineCoffee(p) {
   return g;
 }
 
+/** An oval top (a round one when D = W): a cylinder squashed to the footprint. */
+function ovalDisc(g, m, W, D, t, y0, inset = 0.6) {
+  const o = cyl(g, m, W / 2, W / 2 - inset, t, 0, y0, 0, 64);
+  o.scale.z = D / W;
+  return o;
+}
+/** An oval stone top on an oval plinth. */
+function ovalCoffee(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, stone = surface(p, stoneTex, 1, 0.8), base = surface(p, stoneTex, 0.92, 0.85);
+  ovalDisc(g, stone, W, D, 5, H - 5);
+  const plinth = cyl(g, base, W * 0.3, W * 0.28, H - 5, 0, 0, 0, 48);
+  plinth.scale.z = (D * 0.6) / (W * 0.6);
+  return g;
+}
+
 /* ---------- dining ---------- */
 function diningSet(p, o) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
@@ -401,6 +417,21 @@ function diningSet(p, o) {
     diningChair(g, x, D / 2 - 23, Math.PI, chair);
     diningChair(g, x, -D / 2 + 23, 0, chair);
   }
+  return g;
+}
+
+/** An oval table on two pedestals, two chairs down each long side and one at each end, all inside the footprint. */
+function ovalDining(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
+  const top = surface(p, woodTex, 1, 0.55), leg = skin(p, 0.85, 0.6);
+  ovalDisc(g, top, W, D, 3.5, H - 3.5, 0.5);
+  for (const s of [-1, 1]) {
+    cyl(g, leg, 5, 6, H - 6.5, s * W * 0.22, 3, 0, 20);
+    cyl(g, leg, 22, 24, 3, s * W * 0.22, 0, 0, 40).scale.z = 0.8;
+  }
+  const chair = { frame: mat(METAL.black, 0.45, 0.6), seat: mat(0x3a3633, 0.9), back: mat(0x3a3633, 0.9) };
+  for (const x of [-W * 0.2, W * 0.2]) { diningChair(g, x, D / 2 - 23, Math.PI, chair); diningChair(g, x, -D / 2 + 23, 0, chair); }
+  diningChair(g, W / 2 - 23, 0, -Math.PI / 2, chair); diningChair(g, -W / 2 + 23, 0, Math.PI / 2, chair);
   return g;
 }
 
@@ -740,7 +771,7 @@ function teakLounge(p) {
 }
 /** A low L-shaped majlis for a balcony: woven base, seat and back cushions in the piece's outdoor fabric. */
 function outdoorMajlis(p) {
-  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, sd = 75, baseH = 18, seatT = 13, seatY = baseH;
+  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h, sd = p.seat || 75, baseH = 18, seatT = 13, seatY = baseH;
   const base = textured(caneTex(0x7d6c58), 0.9), fab = skin(p, 1, 0.95), back = skin(p, 0.88, 0.95);
   box(g, base, W, baseH, sd, 0, 0, -D / 2 + sd / 2);
   box(g, base, sd, baseH, D - sd, -W / 2 + sd / 2, 0, -D / 2 + sd + (D - sd) / 2);
@@ -768,6 +799,26 @@ function rug(p, draw) {
   return g;
 }
 
+/* ---------- your own pieces ----------
+   Pieces entered by size: a soft block in the piece's colour, in its shape, so it reads as "yours" next to the
+   detailed catalog models. The L's return is on the right; furnitureModel mirrors it for a left-hand piece. */
+function ownBox(p) {
+  const g = new THREE.Group(), H = Math.max(1, p.h);
+  soft(g, skin(p, 1, 0.85), p.w, H, p.d, Math.min(4, H / 3), 0, 0, 0);
+  return g;
+}
+function ownRound(p) {
+  const g = new THREE.Group();
+  cyl(g, skin(p, 1, 0.85), p.w / 2, p.w / 2, Math.max(1, p.h), 0, 0, 0, 56).scale.z = p.d / p.w;
+  return g;
+}
+function ownL(p) {
+  const g = new THREE.Group(), W = p.w, D = p.d, H = Math.max(1, p.h), s = p.seat, a = p.arm, m = skin(p, 1, 0.85), r = Math.min(4, H / 3);
+  soft(g, m, W, H, s, r, 0, 0, -D / 2 + s / 2);
+  soft(g, m, a, H, D - s, r, W / 2 - a / 2, 0, -D / 2 + s + (D - s) / 2);
+  return g;
+}
+
 /* ---------- the models a catalog piece can use ----------
    Named by what they look like, so any product (a real retailer's included) can pick the closest one with
    its catalog row's `model`; the model is built at that product's own size and colour. */
@@ -780,6 +831,7 @@ const MODELS = {
   "sofa-rounded-arms-wide": (p) => sofa(p, { leg: "wood", legH: 15, armW: 18, round: true, pillow: 0x6e2a22 }),
   "chair-rattan": rattanChair, "chair-accent": accentChair, "chair-carved-wood": carvedArmchair, "chair-tub": tubChair, "chair-office": officeChair,
   "coffee-table-round-wood": roundCoffee, "coffee-table-marble-plinth": marbleCoffee, "coffee-table-brass-tray": trayTable, "coffee-table-steel-frame": steelCoffee, "coffee-table-travertine": travertineCoffee,
+  "coffee-table-oval": ovalCoffee, "dining-set-oval": ovalDining,
   "dining-set-4-light-wood": (p) => diningSet(p, { seats: 4, chairFrame: mat(WOOD.light, 0.6), chairSeat: mat(LINEN, 0.95) }),
   "dining-set-6-dark": (p) => diningSet(p, { seats: 6, panelLegs: true, chairFrame: mat(METAL.black, 0.45, 0.6), chairSeat: mat(0x3a3633, 0.9), chairBack: mat(0x3a3633, 0.9) }),
   "dining-set-round": (p) => diningSet(p, { round: true, chairFrame: mat(WOOD.oak, 0.6), chairSeat: mat(tone(p.color, 1.1), 0.9) }),
@@ -796,7 +848,10 @@ const MODELS = {
   "desk-wood": workDesk, "desk-workshop": workshopDesk,
   "tv-unit-fluted": lowTv, "tv-unit-steel-shelf": steelTv,
   "rug-jute": (p) => rug(p, juteTex), "rug-kilim": (p) => rug(p, kilimTex),
+  "own-box": ownBox, "own-round": ownRound, "own-l": ownL,
 };
+// Which side an L model is built with its return on; a piece placed the other way round is mirrored.
+const L_SIDE = { "sofa-corner": "right", "majlis-outdoor-corner": "left", "own-l": "right" };
 /** Every model a catalog row can name. */
 export const MODEL_TYPES = Object.keys(MODELS);
 // A piece with no model, or one not built yet, falls back to a model of its category.
@@ -819,8 +874,9 @@ const BY_CAT = {
  * A detailed model of catalog piece p at its real size, front facing +Z, sitting on y = 0.
  * finish (optional) dresses it from a photo: { color, tex } where tex is a saved JPEG data URL,
  * or { color, texture } with a live THREE texture while a photo is being matched.
+ * side (optional, L pieces) is the side its return should be on: "left" or "right"; it defaults to the catalog's.
  */
-export function furnitureModel(p, finish) {
+export function furnitureModel(p, finish, side) {
   const whole = p.cat === "rug";
   const map = finish ? finish.texture || (finish.tex ? photoTexture(finish.tex, whole) : null) : null;
   const q = finish && finish.color ? { ...p, color: finish.color, map } : p;
@@ -829,5 +885,8 @@ export function furnitureModel(p, finish) {
   if (make) g = make(q);
   else { g = new THREE.Group(); soft(g, skin(q, 1, 0.8), q.w, Math.max(1, q.h), q.d, Math.min(4, q.h / 3), 0, 0, 0); }
   if (map && !whole) g.traverse((o) => { if (o.isMesh && o.material.map === map) projectUVs(o.geometry, TILE_CM); });
+  // Mirror an L piece whose return belongs on the other side from the model's (three.js flips the faces to match).
+  const want = side || p.side;
+  if (p.shape === "L" && want && want !== (L_SIDE[p.model] || "right")) g.scale.x = -1;
   return g;
 }

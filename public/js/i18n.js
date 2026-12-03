@@ -138,7 +138,7 @@ const S = {
   hintNudge: ["nudge 5 cm,", "تحريك 5 سم،"],
   hint25: ["25 cm", "25 سم"],
   hintDel: ["remove", "إزالة"],
-  hintGrid: ["Grid squares are 50 cm", "كل مربع في الشبكة 50 سم"],
+  hintGrid: ["Dots are 50 cm apart", "النقاط تبعد 50 سم عن بعضها"],
   need3dNet: ["The 3D viewer needs an internet connection the first time.", "يحتاج العرض ثلاثي الأبعاد إلى اتصال بالإنترنت في المرة الأولى."],
   removedFromPlan: ["Removed from plan", "أُزيلت من المخطط"],
   // inspector
@@ -353,6 +353,43 @@ const S = {
   scKeep: ["Add this furniture to the plan", "أضف هذا الأثاث إلى المخطط"],
   scNoFurn: ["No furniture was scanned.", "لم يُمسح أي أثاث."],
   scAgain: ["Scan again", "امسح مجددًا"],
+  // furniture shapes and your own pieces
+  shapeBox: ["Box", "مستطيل"],
+  shapeRound: ["Round", "دائري"],
+  shapeOval: ["Oval", "بيضاوي"],
+  shapeL: ["L-shape", "على شكل L"],
+  allShapes: ["All shapes", "كل الأشكال"],
+  shapeAll: ["All", "الكل"],
+  diaCm: ["Diameter (cm)", "القطر (سم)"],
+  sizeRound: ["Ø {d} cm · {h} cm high", "قطر {d} سم · ارتفاع {h} سم"],
+  roomSettings: ["Room settings", "إعدادات الغرفة"],
+  shapeFilter: ["Shape", "الشكل"],
+  flip: ["Flip", "اعكس"],
+  flipAria: ["Flip it so the corner is on the other side", "اعكسها ليصبح الركن في الجهة الأخرى"],
+  ownTitle: ["Add your own piece", "أضف قطعتك الخاصة"],
+  ownEditTitle: ["Change your piece", "عدّل قطعتك"],
+  ownLead: ["A piece you already have, or one that isn't in the catalog. Arcasa checks it fits, and keeps it off the shopping list.", "قطعة لديك بالفعل، أو قطعة غير موجودة في الكتالوج. يتحقق أركاسا من أنها تناسب الغرفة، ولا يضيفها إلى قائمة التسوق."],
+  notInCatalog: ["Not in the catalog?", "ليست في الكتالوج؟"],
+  ownName: ["Name", "الاسم"],
+  ownNamePh: ["e.g. My bookshelf", "مثال: مكتبتي"],
+  ownShape: ["Shape", "الشكل"],
+  heightCm: ["Height (cm)", "الارتفاع (سم)"],
+  seatCm: ["Depth of each side (cm)", "عمق كل جانب (سم)"],
+  ownPlace: ["Place it in {room}", "ضعها في {room}"],
+  ownSave: ["Save changes", "احفظ التغييرات"],
+  ownErrName: ["Give the piece a name.", "أعطِ القطعة اسمًا."],
+  ownErrSize: ["Width and depth go from 10 to 600 cm, and height from 1 to 300 cm.", "العرض والعمق من 10 إلى 600 سم، والارتفاع من 1 إلى 300 سم."],
+  ownErrSeat: ["Each side must be at least 20 cm deep and 10 cm less than the width and the depth.", "يجب أن يكون عمق كل جانب 20 سم على الأقل، وأقل من العرض والعمق بمقدار 10 سم."],
+  ownPlaced: ["{name} placed. It stays off the shopping list.", "تمت إضافة {name}. لن تُضاف إلى قائمة التسوق."],
+  ownSaved: ["{name} updated.", "تم تحديث {name}."],
+  ownPiece: ["Your own piece", "قطعتك الخاصة"],
+  ownChange: ["Change size", "غيّر المقاس"],
+  ownListTitle: ["Pieces you already have", "قطع لديك بالفعل"],
+  ownListNote: ["Not counted in the total.", "غير محسوبة في الإجمالي."],
+  roomLabel: ["Room", "الغرفة"],
+  openList: ["Open the shopping list", "افتح قائمة التسوق"],
+  addRoomTile: ["Add a room", "أضف غرفة"],
+  newHomeTile: ["Start a new home", "ابدأ منزلًا جديدًا"],
 };
 
 /** Translate a key, filling {placeholders} from vars. Unknown keys return the key, so gaps are visible. */
@@ -375,7 +412,8 @@ const NAME_AR = {
   s5: "طقم جلسة مجلس أرضية", s6: "كنبة حتّا بثلاثة مقاعد",
   a1: "كرسي استرخاء من الراتان", a2: "كرسي مخملي", a3: "كرسي منحوت بذراعين", a4: "كرسي بوكليه دائري",
   c1: "طاولة قهوة مستديرة من البلوط", c2: "طاولة قهوة رخامية", c3: "طاولة صينية نحاسية", c4: "طاولة قهوة بإطار فولاذي", c5: "طاولة قهوة من الترافرتين",
-  d1: "طقم طعام لأربعة أشخاص", d2: "طقم طعام لستة أشخاص", d3: "طقم طعام مستدير",
+  d1: "طقم طعام لأربعة أشخاص", d2: "طقم طعام لستة أشخاص", d3: "طقم طعام مستدير", d4: "طقم طعام بيضاوي لستة أشخاص",
+  s7: "كنبة برشا على شكل L", c6: "طاولة قهوة بيضاوية من الترافرتين",
   b1: "سرير كوين، 160 × 200", b2: "سرير كينغ، 180 × 200", b3: "سرير كوين منجّد", b4: "سرير كوين منخفض",
   w1: "خزانة ملابس ببابين", w2: "خزانة ملابس بثلاثة أبواب", w3: "بوفيه من البلوط", w4: "خزانة منحوتة", w5: "رفوف معدنية",
   k1: "مكتب عمل", k2: "مكتب ورشة", k3: "كرسي مكتب",
@@ -392,7 +430,7 @@ export const catName = (k, en) => (isAr && CAT_AR[k]) || en;
 const COLOUR_AR = {
   "Stone grey": "رمادي حجري", "Ink blue": "أزرق حبري", Sand: "رملي", Oat: "شوفاني", Sage: "أخضر مريمية", Clay: "طيني",
   Teal: "أزرق مخضرّ", Mustard: "خردلي", Blush: "وردي فاتح", Slate: "رمادي أردوازي", Mink: "بني رمادي", Ivory: "عاجي",
-  Natural: "طبيعي", Bleached: "فاتح", Charcoal: "فحمي",
+  Natural: "طبيعي", Bleached: "فاتح", Charcoal: "فحمي", Oak: "بلوطي", Walnut: "جوزي",
 };
 /** A catalog colour's name ("Sage"), in the current language. */
 export const colourName = (name) => (isAr && COLOUR_AR[name]) || name;
@@ -403,7 +441,7 @@ export const retailer = (r) => (isAr && RETAILER_AR[r]) || r;
 /** Fit-check messages carry a code (see geometry.js); show them in the current language. */
 export function issueText(i, CAT) {
   if (!isAr) return i.msg;
-  if (i.code === "overlap") return t("issueOverlap", { name: CAT[i.with] ? pName(CAT[i.with]) : "" });
+  if (i.code === "overlap") return t("issueOverlap", { name: CAT[i.with] ? pName(CAT[i.with]) : i.withName || "" });
   return t({ gone: "issueGone", wall: "issueWall", door: "issueDoor" }[i.code] || "", {}) || i.msg;
 }
 
