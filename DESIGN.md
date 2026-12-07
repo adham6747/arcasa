@@ -3,11 +3,13 @@ name: Arcasa
 description: Place real furniture in your real room and know it fits, in a dim, warm majlis at dusk.
 colors:
   ground: "#CDBFA8"
-  raised: "#DCD0BB"
-  raised2: "#E5DBC9"
+  raised: "#E1D7C4"
+  raised2: "#EAE2D2"
   ink: "#241C17"
   muted: "#4A3B30"
   line: "#B5A487"
+  edge: "#AD9C80"
+  field-edge: "#725F4A"
   oxblood: "#6E2A22"
   on-oxblood: "#F3E6D6"
   brass: "#B08A3E"
@@ -22,7 +24,7 @@ colors:
   tight-ink: "#4A3006"
   big-bg: "#D8A494"
   big-ink: "#5E1B12"
-  floor: "#E5DBC9"
+  floor: "#EAE2D2"
   grid: "#D3C6AE"
   dot: "#B3A285"
   wall: "#241C17"
@@ -257,7 +259,7 @@ A dim, warm, low-glare palette: sand neutrals carry nearly every surface, and th
 - **Dusk Brass** (#B08A3E; hover Lifted Brass #BF9A4C; dark #C9A458): the only primary-action colour. Primary buttons ("Scan a room", "Plan your own home"), the add-to-room button on catalog tiles, the active pill in the tab bar, text selection, the saving dot. Ink sits on it (#241C17), never white.
 
 ### Secondary
-- **Majlis Oxblood** (#6E2A22; dark #D08371): identity and selection. The wordmark and brandmark, the Arabic home-name line, selected filter chips, the selected piece's outline and its size pill on the plan, the Remove icon's ring, focus rings, the switch's on state, links, errors, the count badge, and destructive buttons (outlined, filling only when armed). Cream text (#F3E6D6) sits on it.
+- **Majlis Oxblood** (#6E2A22; dark #D08371): identity and selection. The wordmark and brandmark, the Arabic home-name line, selected filter chips, the selected option in every segmented control (Sign in / Create account, Plan / 3D, the shape filter), the selected piece's outline and its size pill on the plan, the Remove icon's ring, focus rings, the switch's on state, links, errors, the count badge, and destructive buttons (outlined, filling only when armed). Cream text (#F3E6D6) sits on it.
 
 ### Tertiary
 - **Night Indigo** (#2E3A57; dark #28314A): calm chrome. The floating tab bar and the total wherever it shows (the shopping-list total card, the total tile on the board, the total tile in the Rooms stats), plus windows on the plan. Pale text (#E9EAF1) sits on it. Indigo-2 (#3D4B6F) is its one lifted step.
@@ -268,14 +270,16 @@ A dim, warm, low-glare palette: sand neutrals carry nearly every surface, and th
 - **Faded Oxblood-Red** (#D8A494 on #5E1B12 ink): too big. On the plan, tight and too-big pieces take their status ink as a dashed outline.
 
 ### Neutral
-- **Dusk Sand** (#CDBFA8): the page ground, the active segment, the scan-complete overlay.
-- **Cushion** (#DCD0BB): raised cards, room rows, chips, quiet buttons, dialogs, the inspector.
-- **Pale Cushion** (#E5DBC9): inputs, hovered cushions, nested rows inside cards, the layout document.
-- **Plan Floor** (#E5DBC9) and **Plan Dot** (#B3A285; dark #5E4E41; #c8c8c8 in print): every floor drawing (the 2D plan, room and home thumbnails, catalog tiles, the own-piece preview and the 3D floor texture) is plan floor with a round dot every 50 cm.
+- **Dusk Sand** (#CDBFA8): the page ground, the scan-complete overlay.
+- **Cushion** (#E1D7C4; dark #30271F): raised cards, room rows, chips, quiet buttons, dialogs, the inspector.
+- **Pale Cushion** (#EAE2D2; dark #3B3029): inputs, hovered cushions, nested rows inside cards, the layout document.
+- **Plan Floor** (#EAE2D2; dark #3B3029) and **Plan Dot** (#B3A285; dark #5E4E41; #c8c8c8 in print): every floor drawing (the 2D plan, room and home thumbnails, catalog tiles, the own-piece preview and the 3D floor texture) is plan floor with a round dot every 50 cm.
 - **Plan Grid** (#D3C6AE): the ruled grid of the welcome illustration only.
 - **Wall Ink** (#241C17): the main ink and the plan's walls (in dark mode walls invert to the light ink #E8DCCB).
 - **Worn Leather** (#4A3B30): muted secondary text and dimension lines.
-- **Seam** (#B5A487): hairline dividers, the switch's off track, scrollbars.
+- **Seam** (#B5A487): hairline dividers inside cards, scrollbars.
+- **Edge** (#AD9C80; dark #54463B): the 1 px hairline around every cushion card, tile and quiet control (buttons, icon buttons, chips, segment tracks, the room switcher, the save pill), and the dashed border of the new-home tile.
+- **Field Edge** (#725F4A; dark #857462): the 1.5 px outline of every input and select, at least 3:1 against what it sits on; also the switch's off ring and knob.
 - **Door Umber** (#6B5A4A): door swings, drawn dashed.
 
 ### Named Rules
@@ -283,7 +287,7 @@ A dim, warm, low-glare palette: sand neutrals carry nearly every surface, and th
 
 **The Three Jobs Rule.** Oxblood identifies and selects; brass acts; indigo holds. Never swap them: no oxblood primary buttons, no brass selection, no indigo content cards beyond the total.
 
-**The Dusk Rule.** No pure white and no bright surfaces. The lightest light-mode surface is Pale Cushion (#E5DBC9); dark mode never goes below #1F1915 or above the warm ink #E8DCCB.
+**The Dusk Rule.** No pure white and no bright surfaces. The lightest light-mode surface is Pale Cushion (#EAE2D2); dark mode never goes below #1F1915 or above the warm ink #E8DCCB.
 
 ## Typography
 
@@ -327,10 +331,9 @@ Depth is tonal first: ground, cushion, pale cushion, each one step lighter, carr
 ### Shadow Vocabulary
 - **Float** (`box-shadow: 0 14px 34px -14px rgba(36,28,23,.45), 0 2px 6px -2px rgba(36,28,23,.18)`; dark `0 16px 36px -14px rgba(0,0,0,.7), 0 2px 6px -2px rgba(0,0,0,.4)`): floating chrome and overlays only.
 - **Lift** (`box-shadow: 0 12px 24px -16px rgba(36,28,23,.42)`; dark `0 12px 24px -16px rgba(0,0,0,.6)`): hover only, on tiles that open something; never at rest, never on touch.
-- **Pressed segment** (`box-shadow: 0 1px 3px rgba(36,28,23,.18)`): the selected option in a segmented control.
 
 ### Named Rules
-**The Flat Cushion Rule.** Surfaces are flat colour at rest: no gradients, no glass, no blur. If it doesn't float, it doesn't cast a shadow (the hover Lift on tiles that open something is the one exception, and it leaves with the pointer).
+**The Flat Cushion Rule.** Surfaces are flat colour at rest: no gradients, no glass, no blur. If it doesn't float, it doesn't cast a shadow (the hover Lift on tiles that open something is the one exception, and it leaves with the pointer). Flat does not mean edgeless: every cushion keeps its 1 px Edge hairline, so the sand tones never blur into one another on a phone screen.
 
 ## Shapes
 
@@ -377,13 +380,13 @@ Status that never relies on colour alone: each pill pairs a background, an ink a
 - **Border:** none.
 - **Internal Padding:** 10–16px; home cards carry a 196 px plan thumbnail drawn from the home's own rooms, which scales to 1.03 inside its frame under a hovering pointer.
 - **Total card:** the shopping-list total is the one indigo card: pale text, a 36px tabular figure. The board's total tile and the Rooms stats total are the same indigo voice at tile size (22–28px figure), lifting to Indigo-2 on hover and opening the list.
-- **New home tile:** the homes grid ends in a tile with no fill, a 2 px dashed seam border and 28 px radius, holding a 21px title, the name field and the button.
+- **New home tile:** the homes grid ends in a tile with no fill, a 2 px dashed edge border and 28 px radius, holding a 21px title, the name field and the button.
 
 ### Inputs / Fields
-- **Style:** pale cushion fill, transparent 1.5 px border, 14px radius, 48 px tall, 16px text.
+- **Style:** pale cushion fill, 1.5 px Field Edge border, 14px radius, 48 px tall, 16px text.
 - **Focus:** the border turns oxblood; the caret is oxblood.
 - **Inline titles:** the home name and its Arabic line are borderless textareas that show a cushion tint on hover and pale cushion on focus.
-- **Switch:** 44 × 26 track, seam when off, oxblood when on.
+- **Switch:** 44 × 26 track. Off: pale cushion with a Field Edge ring and knob. On: oxblood with a cream knob.
 - **Own-piece dialog:** a Box / Round / L segment, size fields (Diameter with an Oval switch for Round; the depth of each side for L), and a live drawing of the piece on a plan-floor preview (20 px radius) with its size at the top end.
 
 ### Navigation
