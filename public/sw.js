@@ -1,12 +1,11 @@
 // Offline support.
 // The app's own files are always fetched fresh first, so a new deploy never mixes with old cached code.
 // The saved copy is used only when the network is unavailable. API answers are never cached.
-const VERSION = "arcasa-v14";
+const VERSION = "arcasa-v15";
 const SHELL = [
   "/", "/index.html", "/css/app.css",
   "/js/app.js", "/js/api.js", "/js/i18n.js", "/js/catalog.js", "/js/geometry.js", "/js/sample.js", "/js/scanner.js", "/js/models.js", "/js/sounds.js", "/js/finish.js", "/js/finishdlg.js", "/js/preview.js",
-  "/fonts/almarai-400-latin.woff2", "/fonts/almarai-700-latin.woff2", "/fonts/almarai-800-latin.woff2",
-  "/fonts/almarai-400-arabic.woff2", "/fonts/almarai-700-arabic.woff2", "/fonts/almarai-800-arabic.woff2",
+  "/fonts/alexandria-latin.woff2", "/fonts/alexandria-latin-ext.woff2", "/fonts/alexandria-arabic.woff2",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png",
 ];
 

@@ -95,14 +95,14 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
   /* ---------- labels ---------- */
   function label(text) {
     const c = document.createElement("canvas"), x = c.getContext("2d"), fs = 40;
-    x.font = `600 ${fs}px Almarai, system-ui, sans-serif`;
+    x.font = `500 ${fs}px Alexandria, system-ui, sans-serif`;
     const w = Math.ceil(x.measureText(text).width) + 36, h = 64;
     c.width = w; c.height = h;
-    x.font = `600 ${fs}px Almarai, system-ui, sans-serif`;
-    x.fillStyle = "rgba(31,25,21,0.85)";
+    x.font = `500 ${fs}px Alexandria, system-ui, sans-serif`;
+    x.fillStyle = "rgba(18,17,15,0.85)";
     const r = 18;
     x.beginPath(); x.moveTo(r, 0); x.lineTo(w - r, 0); x.quadraticCurveTo(w, 0, w, r); x.lineTo(w, h - r); x.quadraticCurveTo(w, h, w - r, h); x.lineTo(r, h); x.quadraticCurveTo(0, h, 0, h - r); x.lineTo(0, r); x.quadraticCurveTo(0, 0, r, 0); x.fill();
-    x.fillStyle = "#F3E6D6"; x.textBaseline = "middle"; x.fillText(text, 18, h / 2 + 2);
+    x.fillStyle = "#F1ECE3"; x.textBaseline = "middle"; x.fillText(text, 18, h / 2 + 2);
     const tex = new THREE.CanvasTexture(c);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     sp.scale.set(w * 0.3, h * 0.3, 1);
@@ -114,10 +114,10 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
   const meshTex = (() => {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const x = c.getContext("2d");
-    x.strokeStyle = "rgba(214,178,102,0.95)"; x.lineWidth = 2;
+    x.strokeStyle = "rgba(211,169,108,0.95)"; x.lineWidth = 2;
     x.strokeRect(1, 1, 62, 62);
     x.beginPath(); x.moveTo(0, 64); x.lineTo(64, 0); x.stroke();
-    x.fillStyle = "rgba(214,178,102,0.2)"; x.fillRect(0, 0, 64, 64);
+    x.fillStyle = "rgba(211,169,108,0.2)"; x.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
   })();
   const cellMat = new THREE.MeshBasicMaterial({ map: meshTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });

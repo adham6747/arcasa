@@ -35,6 +35,24 @@
         ],
         "createdAt": "2026-12-03T19:29:20.514Z",
         "reason": "Claude: spent decision-round sketch (first-viewport thumbnail shown as a skeleton on the decision page, never shipped); the round is closed and the built app is what ships."
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-12-08T09:49:33.211Z",
+        "reason": "Agent: user pinned a warm, low-glare look with no stark white; the stone ground #E4DED3 is the chosen Unit Plan world's ground"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-12-08T09:49:33.278Z",
+        "reason": "Agent: .loadbar is an indeterminate loading indicator shown only while loading, static under reduced motion; not scrolling content"
       }
     ]
   }

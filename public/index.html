@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Arcasa</title>
 <meta name="description" content="Scan your home, place UAE furniture that fits, and leave with a plan and shopping list.">
-<meta name="theme-color" content="#CDBFA8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1F1915" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#E4DED3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1E1C19" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,8 +14,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="preload" href="/fonts/almarai-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/almarai-800-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alexandria-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/app.css">
 <script>
   // Set language and direction before the first paint so Arabic never flashes left-to-right.
@@ -25,21 +24,19 @@
 </script>
 </head>
 <body>
-<!-- Launch: a home draws itself and fills with furniture while the app starts -->
+<!-- Launch: a room's walls draw and its furniture settles in while the app starts -->
 <div id="splash" class="splash" role="status" aria-live="polite">
   <div class="splash-card">
-    <svg class="splash-home" viewBox="0 0 200 180" aria-hidden="true">
-      <rect class="sh-floor" x="36" y="78" width="128" height="84" rx="4"/>
-      <path class="sh-line sh-walls" pathLength="1" d="M36 80V162H164V80"/>
-      <path class="sh-line sh-roof" pathLength="1" d="M22 88 100 26 178 88"/>
-      <rect class="sh-piece sh-indigo" style="--d:1.0s" x="84" y="94" width="32" height="22" rx="4"/>
-      <rect class="sh-piece sh-rug" style="--d:1.15s" x="54" y="156" width="92" height="4" rx="2"/>
-      <g class="sh-piece" style="--d:1.3s"><rect class="sh-oxblood" x="68" y="126" width="64" height="18" rx="7"/><rect class="sh-oxblood" x="62" y="138" width="76" height="16" rx="7"/></g>
-      <g class="sh-piece" style="--d:1.45s"><rect class="sh-brass" x="141" y="104" width="16" height="13" rx="4"/><rect class="sh-door" x="148" y="117" width="2" height="38" rx="1"/></g>
-      <g class="sh-piece" style="--d:1.6s"><circle class="sh-olive" cx="50" cy="134" r="9"/><rect class="sh-door" x="45" y="142" width="10" height="13" rx="2.5"/></g>
+    <svg class="splash-home" viewBox="-10 -10 540 430" aria-hidden="true">
+      <rect class="sh-floor" x="0" y="0" width="520" height="410"/>
+      <rect class="sh-piece" style="--d:.8s" x="167" y="15" width="180" height="40" rx="6"/>
+      <rect class="sh-piece" style="--d:.95s" x="197" y="205" width="120" height="60" rx="10"/>
+      <rect class="sh-piece on" style="--d:1.1s" x="150" y="300" width="214" height="88" rx="14"/>
+      <rect class="sh-piece" style="--d:1.25s" x="420" y="190" width="76" height="72" rx="14"/>
+      <path class="sh-door" d="M0 300A90 90 0 0 1 90 390"/>
+      <path class="sh-line" pathLength="1" d="M0 300V0H520V410H0V390"/>
     </svg>
     <p class="splash-text" id="splashText" data-i18n="loadingApp">Loading your home</p>
-    <div class="weave splash-weave" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   </div>
 </div>
 <script>
@@ -77,22 +74,19 @@
 <section id="authView" class="welcome" hidden>
   <div class="welcome-art" aria-hidden="true">
     <svg viewBox="-74 -72 624 512" class="welcome-plan">
-      <rect x="0" y="0" width="520" height="410" rx="10" class="wp-floor"/>
-      <path class="wp-grid" d="M50 0V410 M100 0V410 M150 0V410 M200 0V410 M250 0V410 M300 0V410 M350 0V410 M400 0V410 M450 0V410 M500 0V410 M0 50H520 M0 100H520 M0 150H520 M0 200H520 M0 250H520 M0 300H520 M0 350H520 M0 400H520"/>
-      <path class="wp-dim" d="M0 -44H520M0 -54V-34M520 -54V-34M-44 0V410M-54 0H-34M-54 410H-34"/>
-      <text class="wp-label" x="260" y="-56" text-anchor="middle">520 cm</text>
-      <text class="wp-label" x="-56" y="205" text-anchor="middle" transform="rotate(-90 -56 205)">410 cm</text>
-      <path class="wp-door" d="M0 300A88 88 0 0 1 88 388M88 388V410"/>
-      <rect x="150" y="300" width="214" height="88" rx="22" class="wp-oxblood"/>
-      <rect x="197" y="205" width="120" height="60" rx="30" class="wp-brass"/>
-      <rect x="167" y="15" width="180" height="40" rx="10" class="wp-indigo"/>
-      <rect x="420" y="190" width="72" height="76" rx="20" class="wp-indigo"/>
-      <circle cx="62" cy="62" r="34" class="wp-olive"/>
-      <rect x="-6" y="-6" width="532" height="422" rx="14" class="wp-wall"/>
-      <path class="wp-window" d="M330 -6H470"/>
-      <path class="wp-gap" d="M-6 300V388"/>
+      <rect x="0" y="0" width="520" height="410" class="wp-floor"/>
+      <path class="wp-dim" d="M0 -44H520M0 -52V-36M520 -52V-36M-44 0V410M-52 0H-36M-52 410H-36"/>
+      <text class="wp-label" x="260" y="-58" text-anchor="middle" data-i18n="dimW">520 cm</text>
+      <text class="wp-label" x="-58" y="205" text-anchor="middle" transform="rotate(-90 -58 205)" data-i18n="dimD">410 cm</text>
+      <path class="wp-door" d="M0 300A88 88 0 0 1 88 388"/>
+      <rect x="150" y="300" width="214" height="88" rx="16" class="wp-pc on"/>
+      <rect x="197" y="205" width="120" height="60" rx="10" class="wp-pc"/>
+      <rect x="167" y="15" width="180" height="40" rx="6" class="wp-pc"/>
+      <rect x="420" y="190" width="72" height="76" rx="14" class="wp-pc"/>
+      <circle cx="62" cy="62" r="34" class="wp-pc"/>
+      <path class="wp-wall" d="M-7 300V-7H520M520 -7H527V417H-7V388"/>
+      <path class="wp-window" d="M330 -7H470"/>
     </svg>
-    <div class="weave"><i></i><i></i><i></i><i></i></div>
   </div>
   <div class="welcome-body">
     <button class="langbtn" type="button" data-setlang data-i18n="switchLang" data-i18n-attr="aria-label:switchLangAria" aria-label="Switch to Arabic" lang="ar">العربية</button>
@@ -109,7 +103,7 @@
       <p class="err" id="aErr" role="alert"></p>
       <button class="btn primary big" id="aSubmit" type="submit">Sign in</button>
     </form>
-    <button class="btn quiet big" id="guestBtn" type="button" data-i18n="tryGuest">Try it without an account</button>
+    <button class="btn big" id="guestBtn" type="button" data-i18n="tryGuest">Try it without an account</button>
     <p class="fine" id="serverState"></p>
   </div>
 </section>
@@ -121,15 +115,14 @@
     <button class="iconbtn" id="acctBtn" type="button" aria-label="Account" data-i18n-attr="aria-label:account"><svg class="ic"><use href="#i-user"/></svg></button>
   </header>
   <h1 class="title" data-i18n="yourHomes">Your homes</h1>
-  <div class="weave thin" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <p id="guestNote" class="note" hidden><span data-i18n="guestNote1">Homes are saved on this phone only.</span> <button class="linkbtn" id="guestSignup" type="button" data-i18n="createAnAccount">Create an account</button><span data-i18n="guestNote2"> to keep them on every device and share plans.</span></p>
   <div class="homes">
     <div id="homesList" class="homeslist"></div>
     <form id="newHomeForm" class="newhome">
       <h2 data-i18n="newHomeTile">Start a new home</h2>
       <label class="sr" for="newHomeName" data-i18n="newHomeName">New home name</label>
-      <input id="newHomeName" class="input" dir="auto" placeholder="Name a new home, e.g. 2BR, Dubai Marina" data-i18n-attr="placeholder:newHomePh" maxlength="80">
-      <button class="btn primary" type="submit"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="newHome">New home</span></button>
+      <div class="row"><input id="newHomeName" class="input" dir="auto" placeholder="e.g. 2BR, Dubai Marina" aria-label="Name a new home" data-i18n-attr="placeholder:newHomePh, aria-label:newHomeLabel" maxlength="80">
+      <button class="btn primary" type="submit"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="newHome">New home</span></button></div>
     </form>
   </div>
   <p class="fine center"><span data-i18n="or">or</span> <button class="linkbtn" type="button" id="sampleBtn" data-i18n="exploreSample">explore a furnished sample flat</button></p>
@@ -143,24 +136,25 @@
     <span class="pill" id="saveState" aria-live="polite" data-i18n="saved">Saved</span>
   </header>
   <label class="home-name"><span class="sr" data-i18n="homeNameLabel">Home name</span><textarea id="homeName" dir="auto" maxlength="80" rows="1" spellcheck="false"></textarea></label>
-  <label class="home-name-ar"><span class="sr" data-i18n="homeNameArLabel">Home name in Arabic</span><textarea id="homeNameAr" maxlength="80" rows="1" dir="rtl" lang="ar" spellcheck="false" placeholder="أضف اسم المنزل بالعربية"></textarea></label>
+  <p class="facts num" id="homeFacts" aria-live="polite"></p>
 
   <div class="ws" id="app" data-mtab="rooms">
     <section class="pane rooms" aria-label="Rooms" data-i18n-attr="aria-label:tabRooms">
-      <div class="weave thin" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div class="stats" id="homeStats"></div>
-      <div class="roomlist" id="roomList"></div>
+      <div class="keystrip" id="roomStrip" role="group" aria-label="Rooms, drawn to one scale" data-i18n-attr="aria-label:roomsToScale"></div>
+      <div class="sched" id="roomList"></div>
       <div class="addroom">
-        <button class="btn primary big" id="scanBtn" type="button"><svg class="ic"><use href="#i-scan"/></svg><span data-i18n="scanARoom">Scan a room</span></button>
-        <button class="btn quiet big" id="emptyAdd" type="button"><svg class="ic"><use href="#i-ruler"/></svg><span data-i18n="enterSizes">Enter sizes</span></button>
+        <button class="btn primary big" id="addRoomBtn" type="button"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="addRoom">Add a room</span></button>
       </div>
+      <div id="roomEdit"></div>
     </section>
 
     <section class="pane plan" aria-label="Room plan" data-i18n-attr="aria-label:tabPlan">
       <div class="tile plantile">
         <div class="tilehead">
-          <label class="roompick" id="roomPick"><span class="sr" data-i18n="roomLabel">Room</span><select id="roomSel"></select>
-            <span class="rp-face" aria-hidden="true"><b id="rpName"></b><small class="num" id="rpSize"></small><svg class="ic"><use href="#i-chevron"/></svg></span></label>
+          <div class="plancap">
+            <p class="pcline"><b id="pcName" dir="auto"></b> <span class="pcsize num" id="pcSize"></span></p>
+            <div class="keystrip compact" id="planStrip" role="group" aria-label="Room" data-i18n-attr="aria-label:roomLabel"></div>
+          </div>
           <div class="seg small viewseg" role="group" aria-label="View" data-i18n-attr="aria-label:view">
             <button id="v2d" type="button" aria-pressed="true" data-i18n="planBtn">Plan</button><button id="v3d" type="button" aria-pressed="false" data-i18n="threeD">3D</button>
           </div>
@@ -171,43 +165,39 @@
           <div id="emptyRoom" class="emptyroom" hidden>
             <h2 data-i18n="addFirstRoom">Add your first room</h2>
             <p data-i18n="addFirstRoomShort">Scan it with your camera, or type in the measurements.</p>
-            <button class="btn primary" id="emptyScan" type="button"><svg class="ic"><use href="#i-scan"/></svg><span data-i18n="scanARoom">Scan a room</span></button>
+            <button class="btn primary" id="emptyScan" type="button"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="addRoom">Add a room</span></button>
           </div>
         </div>
       </div>
     </section>
 
     <section class="pane board" aria-label="Selected piece" data-i18n-attr="aria-label:tabPlan">
-      <section class="tile inspector" id="inspector" aria-live="polite"></section>
-      <button class="tile totaltile" id="totalTile" type="button" aria-label="Open the shopping list" data-i18n-attr="aria-label:openList"><span id="totalMeta"></span><strong class="num" id="totalFig"></strong></button>
-      <section class="tile owntile" aria-labelledby="ownTileT">
-        <h3 id="ownTileT" data-i18n="ownTitle">Add your own piece</h3>
-        <div class="shapebtns">
-          <button type="button" data-own="box" aria-label="Box" data-i18n-attr="aria-label:shapeBox"><svg class="ic"><use href="#i-box"/></svg></button>
-          <button type="button" data-own="round" aria-label="Round" data-i18n-attr="aria-label:shapeRound"><svg class="ic"><use href="#i-round"/></svg></button>
-          <button type="button" data-own="L" aria-label="L-shape" data-i18n-attr="aria-label:shapeL"><svg class="ic"><use href="#i-lshape"/></svg></button>
-        </div>
-      </section>
+      <section class="inspector" id="inspector" aria-live="polite"></section>
       <div class="extra" id="extraTiles"></div>
       <p class="hint"><span data-i18n="hintDrag">Drag to move</span><span><kbd>R</kbd> <span data-i18n="hintRotate">rotate</span></span><span><kbd>←↑→↓</kbd> <span data-i18n="hintNudge">nudge 5 cm,</span> <kbd>Shift</kbd> <span data-i18n="hint25">25 cm</span></span><span><kbd>Del</kbd> <span data-i18n="hintDel">remove</span></span><span data-i18n="hintGrid">Dots are 50 cm apart</span></p>
     </section>
 
     <section class="pane cat" aria-label="Furniture catalog" data-i18n-attr="aria-label:furniture">
       <div class="panehead"><h2 class="panetitle" data-i18n="furniture">Furniture</h2><span class="fine num" id="catCount"></span></div>
-      <p class="fine" id="catRoomNote"></p>
-      <div class="chips" id="styleChips"></div>
+      <p class="fine catnote" id="catRoomNote"></p>
       <div class="filters">
         <select id="catSel" class="input" aria-label="Category" data-i18n-attr="aria-label:category"></select>
-        <select id="budgetSel" class="input" aria-label="Maximum price" data-i18n-attr="aria-label:maxPrice">
-          <option value="0" data-i18n="anyPrice">Any price</option><option value="600">Up to AED 600</option><option value="1200">Up to AED 1,200</option><option value="2000">Up to AED 2,000</option><option value="3000">Up to AED 3,000</option>
-        </select>
         <label class="switch"><input type="checkbox" id="fitOnly"><span data-i18n="fitsOnly">Fits only</span></label>
-      </div>
-      <div class="seg shapeseg" id="shapeSeg" role="group" aria-label="Shape" data-i18n-attr="aria-label:shapeFilter">
-        <button type="button" data-shape="all" aria-pressed="true" aria-label="All shapes" data-i18n="shapeAll" data-i18n-attr="aria-label:allShapes">All</button>
-        <button type="button" data-shape="box" aria-pressed="false"><svg class="ic"><use href="#i-box"/></svg><span data-i18n="shapeBox">Box</span></button>
-        <button type="button" data-shape="round" aria-pressed="false"><svg class="ic"><use href="#i-round"/></svg><span data-i18n="shapeRound">Round</span></button>
-        <button type="button" data-shape="L" aria-pressed="false"><svg class="ic"><use href="#i-lshape"/></svg><span data-i18n="shapeL">L-shape</span></button>
+        <details class="morefilters" id="moreFilters">
+          <summary><span data-i18n="moreFilters">More filters</span> <b class="num" id="mfCount"></b><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="mf">
+            <label class="field"><span data-i18n="styleLabel">Style</span><select id="styleSel"></select></label>
+            <label class="field"><span data-i18n="maxPrice">Maximum price</span><select id="budgetSel">
+              <option value="0" data-i18n="anyPrice">Any price</option><option value="600">Up to AED 600</option><option value="1200">Up to AED 1,200</option><option value="2000">Up to AED 2,000</option><option value="3000">Up to AED 3,000</option>
+            </select></label>
+            <div class="seg shapeseg" id="shapeSeg" role="group" aria-label="Shape" data-i18n-attr="aria-label:shapeFilter">
+              <button type="button" data-shape="all" aria-pressed="true" aria-label="All shapes" data-i18n="shapeAll" data-i18n-attr="aria-label:allShapes">All</button>
+              <button type="button" data-shape="box" aria-pressed="false"><svg class="ic"><use href="#i-box"/></svg><span data-i18n="shapeBox">Box</span></button>
+              <button type="button" data-shape="round" aria-pressed="false"><svg class="ic"><use href="#i-round"/></svg><span data-i18n="shapeRound">Round</span></button>
+              <button type="button" data-shape="L" aria-pressed="false"><svg class="ic"><use href="#i-lshape"/></svg><span data-i18n="shapeL">L-shape</span></button>
+            </div>
+          </div>
+        </details>
       </div>
       <div class="catgrid" id="catList"></div>
     </section>
@@ -219,10 +209,11 @@
       <div class="sharecard">
         <div class="sharebox" id="shareBox"></div>
         <div class="actions2">
-          <button class="btn quiet" id="sheetBtn" type="button"><svg class="ic"><use href="#i-doc"/></svg><span data-i18n="layoutSheet">Layout sheet</span></button>
-          <button class="btn quiet" id="copyListBtn" type="button"><svg class="ic"><use href="#i-copy"/></svg><span data-i18n="copyList">Copy list</span></button>
+          <button class="btn" id="sheetBtn" type="button"><svg class="ic"><use href="#i-doc"/></svg><span data-i18n="layoutSheet">Layout sheet</span></button>
+          <button class="btn" id="copyListBtn" type="button"><svg class="ic"><use href="#i-copy"/></svg><span data-i18n="copyList">Copy list</span></button>
         </div>
         <label class="switch"><input type="checkbox" id="partnerOn"><span data-i18n="partnerMode">Partner mode: put my studio's name on the layout sheet</span></label>
+        <label class="field home-name-ar"><span data-i18n="nameArSheet">Name in Arabic, for the layout sheet</span><textarea id="homeNameAr" maxlength="80" rows="1" dir="rtl" lang="ar" spellcheck="false" placeholder="أضف اسم المنزل بالعربية"></textarea></label>
       </div>
     </section>
   </div>
@@ -250,8 +241,8 @@
   <div class="dhead"><h2 id="acctTitle" data-i18n="account">Account</h2><button class="iconbtn" id="acctClose" type="button" aria-label="Close" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
   <div class="dbody">
     <p class="who" id="who"></p>
-    <button class="btn quiet big" id="signOut" type="button" data-i18n="signOut">Sign out</button>
-    <div class="langrow"><span data-i18n="language">Language</span><button class="btn quiet" type="button" data-setlang data-i18n="switchLang" data-i18n-attr="aria-label:switchLangAria" aria-label="Switch to Arabic" lang="ar">العربية</button></div>
+    <button class="btn big" id="signOut" type="button" data-i18n="signOut">Sign out</button>
+    <div class="langrow"><span data-i18n="language">Language</span><button class="btn" type="button" data-setlang data-i18n="switchLang" data-i18n-attr="aria-label:switchLangAria" aria-label="Switch to Arabic" lang="ar">العربية</button></div>
     <label class="switch setrow"><span data-i18n="sounds">Sounds and vibration</span><input type="checkbox" id="soundOn"></label>
     <div class="danger-zone" id="dangerZone">
       <p class="fine" data-i18n="deleteNote">Deleting your account removes every saved home and share link for good.</p>
@@ -326,11 +317,11 @@
 <!-- Layout sheet -->
 <section id="sheet" hidden aria-label="Layout sheet">
   <div class="sheetbar">
-    <button class="btn quiet" id="sheetClose" type="button"><svg class="ic flip"><use href="#i-back"/></svg><span data-i18n="back">Back</span></button>
+    <button class="btn" id="sheetClose" type="button"><svg class="ic flip"><use href="#i-back"/></svg><span data-i18n="back">Back</span></button>
     <span class="sp"></span>
     <button class="btn primary" id="printBtn" type="button" data-i18n="print">Print or save PDF</button>
-    <button class="btn quiet" id="copyList" type="button" data-i18n="copyShopping">Copy shopping list</button>
-    <button class="btn quiet" id="copyJson" type="button" data-i18n="copyData">Copy plan data</button>
+    <button class="btn" id="copyList" type="button" data-i18n="copyShopping">Copy shopping list</button>
+    <button class="btn" id="copyJson" type="button" data-i18n="copyData">Copy plan data</button>
   </div>
   <div class="doc" id="sheetDoc"></div>
 </section>
@@ -339,7 +330,7 @@
 <div id="buildOverlay" class="building" hidden role="status" aria-live="polite">
   <div class="building-card">
     <svg class="building-plan" viewBox="0 0 100 100" aria-hidden="true"></svg>
-    <svg class="loom" viewBox="0 0 300 30" aria-hidden="true"></svg>
+    <span class="buildbar" aria-hidden="true"><i></i></span>
     <p class="building-text" id="buildText" data-i18n="settingUp">Setting up your room</p>
   </div>
 </div>
@@ -351,8 +342,8 @@
   setTimeout(function () {
     if (document.querySelector("#authView:not([hidden]), .page:not([hidden])")) return;
     var box = document.createElement("div");
-    box.style.cssText = "max-width:420px;margin:40px auto;padding:20px;font:16px/1.5 system-ui,sans-serif";
-    box.innerHTML = "<p><strong>Arcasa didn't start.</strong> This usually happens right after an update.</p><button type='button' style='font:inherit;padding:12px 18px;border-radius:24px;border:0;background:#B08A3E;color:#241C17'>Reload the app</button>";
+    box.style.cssText = "max-width:420px;margin:40px auto;padding:20px;font:16px/1.5 Alexandria,system-ui,sans-serif";
+    box.innerHTML = "<p><strong>Arcasa didn't start.</strong> This usually happens right after an update.</p><button type='button' style='font:inherit;padding:12px 18px;border-radius:10px;border:0;background:#8C6A3E;color:#FBF7F0'>Reload the app</button>";
     box.querySelector("button").onclick = function () {
       var jobs = [];
       if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }));

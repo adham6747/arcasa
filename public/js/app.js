@@ -148,7 +148,7 @@ function show(id) {
 let tt;
 function toast(m) { const t = $("#toast"); t.hidden = true; void t.offsetWidth; t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), 3200); }
 const icon = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
-const loader = (text) => `<div class="loading"><div class="weave" aria-hidden="true"><i></i><i></i><i></i><i></i></div>${esc(text)}</div>`;
+const loader = (text) => `<div class="loading"><span class="loadbar" aria-hidden="true"><i></i></span>${esc(text)}</div>`;
 const attention = (n) => (n === 1 ? t("needsAttention1") : t("needAttention", { pieces: count(n, "piece") }));
 const FIT = { fits: ["fit", t("fits")], tight: ["fit tight", t("tight")], big: ["fit big", t("big")] };
 /** A placed piece's colour: matched from a photo, or the catalog's. */
@@ -211,21 +211,44 @@ function footprint(p, { tile = false } = {}) {
 // A small swatch: the 3D render of the piece once it is drawn, its footprint until then.
 const fpSwatch = (p) => `<span class="sw fpw">${footprint(p)}${previewImg(p)}</span>`;
 
-/* Mini plan of one room, for thumbnails. */
-function thumbSvg(r) {
-  const t = Math.max(r.w, r.d) / 26;
-  const items = r.items.map((i) => { const p = prodOf(i); return p ? shapeEl(p, i, `fill="${colorOf(i)}" ${p.cat === "rug" ? 'fill-opacity=".5"' : ""}`) : ""; }).join("");
-  return `<svg viewBox="${-t} ${-t} ${r.w + 2 * t} ${r.d + 2 * t}" aria-hidden="true"><path class="fp-dots" d="${dotGrid(r.w, r.d)}" stroke-width="${r1(t * 0.55)}"/>${items}<rect width="${r.w}" height="${r.d}" rx="${t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/></svg>`;
-}
-/* Rooms of a home laid side by side, for the homes list. */
+/* Rooms of a home side by side at one scale, bottom-aligned, for the homes list. */
 function homeThumb(home) {
-  if (!home || !home.rooms || !home.rooms.length) return `<svg viewBox="0 0 24 24" class="ic" style="width:44px;height:44px;color:var(--muted)" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7v9h-17z"/></svg>`;
-  let x = 0; const gap = 40, t = 14, H = Math.max(...home.rooms.map((r) => r.d));
-  const parts = home.rooms.map((r) => { const s = `<g transform="translate(${x} 0)">${r.items.map((i) => { const p = prodOf(i); return p ? shapeEl(p, i, `fill="${colorOf(i)}"`, 10) : ""; }).join("")}<rect width="${r.w}" height="${r.d}" rx="8" fill="none" stroke="var(--wall)" stroke-width="${t}"/></g>`; x += r.w + gap; return s; });
-  return `<svg viewBox="${-t} ${-t} ${x - gap + 2 * t} ${H + 2 * t}" aria-hidden="true">${parts.join("")}</svg>`;
+  if (!home || !home.rooms || !home.rooms.length) return `<svg viewBox="0 0 24 24" class="ic" style="width:40px;height:40px;color:var(--ink-2)" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7v9h-17z"/></svg>`;
+  let x = 0; const gap = 60, t = 12, H = Math.max(...home.rooms.map((r) => r.d));
+  const parts = home.rooms.map((r) => {
+    const s = `<g transform="translate(${x} ${H - r.d})"><rect width="${r.w}" height="${r.d}" fill="var(--floor)"/>${r.items.map((i) => { const p = prodOf(i); return p && p.cat !== "rug" ? shapeEl(p, i, `fill="var(--piece)"`, 8) : ""; }).join("")}<rect x="${t / 2}" y="${t / 2}" width="${r.w - t}" height="${r.d - t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/></g>`;
+    x += r.w + gap; return s;
+  });
+  return `<svg viewBox="0 0 ${x - gap} ${H}" preserveAspectRatio="${isAr ? "xMaxYMax" : "xMinYMax"} meet" aria-hidden="true">${parts.join("")}</svg>`;
+}
+/* The key strip: every room of the home drawn to one shared scale, bottom-aligned, the current one in bronze.
+   Each room is a button that switches to it; a room too small to tap still gets a 44 px target. */
+function keyStrip(el, H) {
+  const rooms = U.home ? U.home.rooms : [];
+  if (!rooms.length) { el.innerHTML = ""; return; }
+  const gap = 12, avail = el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || 320;
+  const sumW = rooms.reduce((n, r) => n + r.w, 0), maxD = Math.max(...rooms.map((r) => r.d));
+  const sc = Math.min(H / maxD, Math.max(0.02, (avail - gap * (rooms.length - 1) - 4) / sumW)), cur = room();
+  el.innerHTML = rooms.map((r) => {
+    const w = r.w * sc, d = r.d * sc, k = 1 / sc, wall = Math.max(1.5, Math.min(3.5, w / 36)) * k;
+    const items = r.items.map((i) => { const p = prodOf(i); return p && p.cat !== "rug" ? shapeEl(p, i, 'class="kp"', 6) : ""; }).join("");
+    return `<button class="kroom" type="button" data-room="${r.id}" aria-pressed="${!!cur && cur.id === r.id}" aria-label="${esc(t("roomAt", { room: r.name, size: `${r.w} × ${cm(r.d)}` }))}" title="${esc(r.name)}" style="width:${Math.max(44, Math.round(w))}px">
+      <svg width="${r1(w)}" height="${r1(d)}" viewBox="0 0 ${r.w} ${r.d}" aria-hidden="true"><rect class="kf" width="${r.w}" height="${r.d}"/>${items}<rect class="kw" x="${r1(wall / 2)}" y="${r1(wall / 2)}" width="${r1(r.w - wall)}" height="${r1(r.d - wall)}" stroke-width="${r1(wall)}"/></svg>
+      <span class="kl" dir="auto" aria-hidden="true">${esc(r.name)}</span></button>`;
+  }).join("");
+}
+const roomCost = (r) => r.items.reduce((n, i) => n + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
+/** The floor a room's furniture leaves free, in m². Rugs lie under other things, so they take none. */
+function freeArea(r) {
+  const used = r.items.reduce((n, i) => {
+    const p = prodOf(i); if (!p || p.cat === "rug") return n;
+    const f = footprintOf(p, i);
+    return n + (f.ell ? Math.PI * f.ell.rx * f.ell.ry : f.rects.reduce((m, q) => m + q.w * q.d, 0));
+  }, 0);
+  return Math.max(0, r.w * r.d - used) / 10000;
 }
 
-/* Scan complete: walls draw, furniture settles in, the band weaves. Resolves when it's done. */
+/* Scan complete: walls draw, furniture settles in, a bronze rule runs. Resolves when it's done. */
 function showBuilding(r) {
   const box = $("#buildOverlay"), svgEl = box.querySelector(".building-plan");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -239,22 +262,16 @@ function showBuilding(r) {
     return `M${r.w} ${o}L${r.w - w} ${o}A${w} ${w} 0 0 0 ${r.w} ${o + w}`;
   });
   svgEl.setAttribute("viewBox", `${-pad} ${-pad} ${r.w + 2 * pad} ${r.d + 2 * pad}`);
-  svgEl.innerHTML = `<rect class="bp-floor" width="${r.w}" height="${r.d}" rx="${wt}"/>
+  svgEl.innerHTML = `<rect class="bp-floor" width="${r.w}" height="${r.d}"/>
     ${doors.map((d) => `<path class="bp-open" d="${d}" stroke-width="${wt / 3}" stroke-dasharray="${wt} ${wt * .8}"/>`).join("")}
-    ${items.map((i, n) => { const p = prodOf(i); return shapeEl(p, { ...i, rot: i.rot || 0 }, `class="bp-piece" style="animation-delay:${(1.05 + n * 0.14).toFixed(2)}s" fill="${p.color}" ${p.cat === "rug" ? 'fill-opacity=".5"' : ""}`); }).join("")}
-    <rect class="bp-wall" width="${r.w}" height="${r.d}" rx="${wt}" stroke-width="${wt}" style="--len:${2 * (r.w + r.d) + 20}"/>`;
-  // The loom: each thread segment runs mid-cell to mid-cell across one warp line. Alternate segments pass
-  // over it (drawn after the warp, hiding it) or under it (drawn before, so the warp shows), offset per thread.
-  const cols = 15, cw = 300 / cols, rows = [["t1", 3], ["t2", 12], ["t3", 21]];
-  const seg = (cls, c, y, i) => `<rect class="th ${cls}" style="animation-delay:${(0.3 + c * 0.07 + i * 0.12).toFixed(2)}s" x="${(c - 0.5) * cw + 0.6}" y="${y}" width="${cw - 1.2}" height="6" rx="3"/>`;
-  let under = "", over = "", warp = "";
-  rows.forEach(([cls, y], i) => { for (let c = 1; c < cols; c++) ((c + i) % 2 ? (over += seg(cls, c, y, i)) : (under += seg(cls, c, y, i))); });
-  for (let c = 1; c < cols; c++) warp += `<line class="warp" x1="${c * cw}" x2="${c * cw}" y1="0" y2="30"/>`;
-  box.querySelector(".loom").innerHTML = under + warp + over;
+    ${items.map((i, n) => { const p = prodOf(i); return shapeEl(p, { ...i, rot: i.rot || 0 }, `class="bp-piece" style="animation-delay:${(1.05 + n * 0.14).toFixed(2)}s" fill="${p.color}" fill-opacity="${p.cat === "rug" ? 0.35 : 0.5}" stroke="var(--wall)" stroke-opacity=".5" stroke-width="${r1(wt / 6)}"`); }).join("")}
+    <rect class="bp-wall" width="${r.w}" height="${r.d}" stroke-width="${wt}" style="--len:${2 * (r.w + r.d) + 20}"/>`;
   $("#buildText").innerHTML = `${esc(t("settingUpRoom", { room: isAr ? r.name : r.name.toLowerCase() }))}<small>${r.w} × ${cm(r.d)}${items.length ? ` · ${esc(t("placing", { pieces: count(items.length, "piece") }))}` : ""}</small>`;
   box.classList.remove("leaving"); box.hidden = false;
-  // Hold until the band is fully woven and has rested a moment, longer when furniture is settling in.
+  // Hold until the walls are drawn and the furniture has settled, longer when there is more of it; the bronze rule runs that long.
   const hold = reduce ? 700 : Math.max(2800, 1500 + items.length * 140 + 700);
+  box.style.setProperty("--hold", `${hold}ms`);
+  const bar = box.querySelector(".buildbar i"); bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = "";
   sfx.build(items.length, hold / 1000, reduce);
   // Resolve first so the new room renders underneath, then fade the overlay away to reveal it.
   return new Promise((done) => setTimeout(() => {
@@ -334,20 +351,17 @@ function renderHomes(homes) {
   $("#homesList").innerHTML = homes.length ? homes.map((h) => {
     const armed = U.confirm === "del:" + h.id;
     return `<article class="hcard">
-      <button class="thumb" type="button" data-open="${h.id}" aria-label="${esc(t("openX", { name: h.name }))}">${homeThumb(full(h.id))}</button>
-      <div class="body">
-        <h2 dir="auto">${esc(h.name)}</h2>${h.nameAr ? `<p class="ar" lang="ar">${esc(h.nameAr)}</p>` : ""}
-        <p class="meta">${count(h.rooms, "room")} · ${h.area_m2} ${m2} · ${count(h.items, "piece")} · ${esc(t("edited", { date: when(h.updatedAt) }))}${h.shared ? " · " + t("shared") : ""}</p>
-        <div class="foot">
-          ${h.issues ? `<span class="fit tight">${esc(attention(h.issues))}</span>` : h.items ? `<span class="fit">${t("everythingFits")}</span>` : `<span class="fine">${t("noFurnitureYet")}</span>`}
-          <span class="price">${AED(h.total_aed)}</span>
-        </div>
-        <div class="row"><button class="btn small danger${armed ? " armed" : ""}" data-del="${h.id}" type="button">${armed ? t("tapAgainDelete") : t("del")}</button>
-        <button class="btn small primary" data-open="${h.id}" type="button">${t("open")}</button></div>
-      </div>
+      <button class="open" type="button" data-open="${h.id}">
+        <span class="thumb">${homeThumb(full(h.id))}</span>
+        <span><span class="hn" dir="auto">${esc(h.name)}</span>
+        <span class="meta num">${count(h.rooms, "room")} · ${h.area_m2} ${m2} · ${count(h.items, "piece")} · ${esc(t("edited", { date: when(h.updatedAt) }))}${h.shared ? " · " + t("shared") : ""}</span></span>
+        <span class="foot">${h.issues ? `<span class="fit tight">${esc(attention(h.issues))}</span>` : h.items ? `<span class="fit">${t("everythingFits")}</span>` : `<span class="fit none">${t("noFurnitureYet")}</span>`}
+          <span class="price num">${AED(h.total_aed)}</span></span>
+      </button>
+      <div class="row"><button class="btn small danger ghost${armed ? " armed" : ""}" data-del="${h.id}" type="button">${armed ? t("tapAgainDelete") : t("del")}</button></div>
     </article>`;
   }).join("")
-    : `<div class="emptyhomes"><svg class="eh-art" viewBox="-14 -14 548 438" aria-hidden="true"><rect width="520" height="410" rx="10" class="wp-floor"/><rect x="150" y="300" width="214" height="88" rx="22" class="wp-oxblood"/><rect x="197" y="205" width="120" height="60" rx="30" class="wp-brass"/><rect x="167" y="15" width="180" height="40" rx="10" class="wp-indigo"/><rect x="420" y="190" width="72" height="76" rx="20" class="wp-indigo"/><circle cx="62" cy="62" r="34" class="wp-olive"/><rect x="-6" y="-6" width="532" height="422" rx="14" class="wp-wall"/></svg><div class="eh-text"><h2>${t("noHomesTitle")}</h2><p>${t("noHomesP")}</p></div></div>`;
+    : `<div class="emptyhomes"><svg class="eh-art" viewBox="-14 -14 548 438" aria-hidden="true"><rect width="520" height="410" class="wp-floor"/><rect x="150" y="300" width="214" height="88" rx="16" class="wp-pc on"/><rect x="197" y="205" width="120" height="60" rx="10" class="wp-pc"/><rect x="167" y="15" width="180" height="40" rx="6" class="wp-pc"/><rect x="420" y="190" width="72" height="76" rx="14" class="wp-pc"/><circle cx="62" cy="62" r="34" class="wp-pc"/><rect x="-7" y="-7" width="534" height="424" class="wp-wall"/></svg><div class="eh-text"><h2>${t("noHomesTitle")}</h2><p>${t("noHomesP")}</p></div></div>`;
   U.lastList = homes;
 }
 $("#homesList").addEventListener("click", async (e) => {
@@ -414,7 +428,7 @@ async function openHome(id, preloaded) {
 }
 $("#backBtn").onclick = () => { clearTimeout(U.save.timer); if (U.home) doSave(); U.home = null; LS.del("arcasa.lastHome"); openHomes(); };
 /* The home name is a textarea so long names wrap; keep it one logical line and sized to its text. */
-const fitName = () => { for (const ta of [$("#homeName"), $("#homeNameAr")]) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; } };
+const fitName = () => { for (const ta of [$("#homeName"), $("#homeNameAr")]) { ta.style.height = "auto"; if (ta.scrollHeight) ta.style.height = ta.scrollHeight + "px"; } };
 /* The Arabic-name line is for homes named in another script; hide it when the name is already Arabic and no Arabic name is set. */
 const syncNameAr = () => { $(".home-name-ar").hidden = /[\u0600-\u06FF]/.test(U.home.name) && !U.home.nameAr; };
 $("#homeNameAr").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
@@ -439,27 +453,65 @@ function renderEditor() {
   renderRoomsPane(); renderCatalog(); renderInspector(); renderBoard(); renderBasket();
 }
 
-/* ---------- rooms pane ---------- */
-function renderRoomsPane() {
-  const h = U.home, { total, n, mine } = basketData(h);
-  const area = h.rooms.reduce((s, r) => s + r.w * r.d, 0) / 10000;
-  $("#homeStats").innerHTML = `<div class="stat"><small>${t("statArea")}</small><b class="num">${area.toFixed(1)} <i>${m2}</i></b></div><div class="stat"><small>${t("statPieces")}</small><b class="num">${n + mine.length}</b></div><button class="stat total" type="button" data-golist aria-label="${esc(t("openList"))}"><small>${t("statTotal")}</small><b class="num">${AED(total)}</b></button>`;
-  $("#roomList").innerHTML = h.rooms.length ? h.rooms.map((r) => {
-    const cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
-    const bad = r.items.filter((i) => issues(r, i).some((x) => x.lvl === "bad")).length, warn = r.items.filter((i) => issues(r, i).length).length;
-    const status = bad ? `<span class="fit big">${esc(attention(bad))}</span>` : warn ? `<span class="fit tight">${t("tightN", { n: warn })}</span>` : r.items.length ? `<span class="fit">${t("everythingFits")}</span>` : `<span class="fine">${t("emptyRoom")}</span>`;
-    return `<button class="room" type="button" data-goroom="${r.id}">${thumbSvg(r)}
-      <span class="info"><span class="rtop"><b dir="auto">${esc(r.name)}</b><span class="price">${AED(cost)}</span></span><small class="num">${r.w} × ${cm(r.d)} · ${count(r.items.length, "piece")}</small>${status}</span></button>`;
-  }).join("") : `<div class="emptyhomes"><h2>${t("addFirstRoom")}</h2><p>${t("addFirstRoomP")}</p></div>`;
+/* ---------- rooms pane: the area schedule ---------- */
+/** A room's status in a word or two, with its glyph: fits, tight, doesn't fit, or empty. */
+function roomStatus(r) {
+  const bad = r.items.filter((i) => issues(r, i).some((x) => x.lvl === "bad")).length, warn = r.items.filter((i) => issues(r, i).length).length;
+  return bad ? `<span class="fit big">${esc(t("badN", { n: bad }))}</span>` : warn ? `<span class="fit tight">${esc(t("tightN", { n: warn }))}</span>`
+    : r.items.length ? `<span class="fit">${t("fits")}</span>` : `<span class="fit none">${t("emptyRoom")}</span>`;
 }
-$("#homeStats").addEventListener("click", (e) => { if (e.target.closest("[data-golist]")) { setMTab("list"); window.scrollTo(0, 0); } });
+function renderRoomsPane() {
+  const h = U.home, { total } = basketData(h), cur = room();
+  // Every room carries the same fact line in the same place: name and AED, then size and free floor, then fit.
+  $("#roomList").innerHTML = h.rooms.length ? `<div class="shead lbl" aria-hidden="true"><span>${t("thRoom")}</span><span>${t("thAED")}</span></div>`
+    + h.rooms.map((r) => `<button class="srow${cur && cur.id === r.id ? " cur" : ""}" type="button" data-goroom="${r.id}">
+      <span class="n" dir="auto">${esc(r.name)}</span><span class="a num">${num(roomCost(r))}</span>
+      <span class="s num">${r.w} × ${cm(r.d)} · ${esc(t("freeFloor", { area: `${freeArea(r).toFixed(1)} ${m2}` }))}</span><span class="st">${roomStatus(r)}</span></button>`).join("")
+    + `<button class="stot" type="button" data-golist aria-label="${esc(t("openList"))}: ${esc(AED(total))}"><span class="lbl">${t("total")}</span><b class="num">${num(total)}</b></button>`
+    : `<div class="emptyhomes"><h2>${t("addFirstRoom")}</h2><p>${t("addFirstRoomP")}</p></div>`;
+  renderRoomEdit();
+}
+function renderRoomEdit() {
+  // Each room: name, type, and a trash button. Armed, the confirm button takes the type's place for four seconds,
+  // so no other row's columns shift.
+  const h = U.home, el = $("#roomEdit");
+  el.innerHTML = h.rooms.length ? `<details class="roomedit"${U.editRooms ? " open" : ""}><summary><span>${t("editRooms")}</span>${icon("chevron")}</summary>
+    ${h.rooms.map((r) => { const armed = U.confirm === "room:" + r.id; return `<div class="re-row"><span class="n" dir="auto">${esc(r.name)}</span>
+      ${armed ? `<button class="btn small danger armed re-confirm" type="button" data-rmroom="${r.id}" aria-label="${esc(t("tapAgainRoom"))}">${t("tapAgainDelete")}</button>`
+        : `<select class="input" data-rtype="${r.id}" aria-label="${esc(t("roomTypeOf", { room: r.name }))}">${typeOptions(roomType(r))}</select>
+      <button class="iconbtn danger" type="button" data-rmroom="${r.id}" aria-label="${esc(t("removeRoomN", { room: r.name }))}" title="${esc(t("removeRoomN", { room: r.name }))}">${icon("trash")}</button>`}</div>`; }).join("")}</details>` : "";
+}
+$("#roomEdit").addEventListener("toggle", (e) => { U.editRooms = e.target.open; }, true);
+$("#roomEdit").addEventListener("change", (e) => {
+  const sel = e.target.closest("[data-rtype]"); if (!sel) return;
+  const r = U.home.rooms.find((x) => x.id === sel.dataset.rtype); if (!r) return;
+  r.type = sel.value; commit();
+  const again = $(`#roomEdit [data-rtype="${r.id}"]`); if (again) again.focus();
+});
+$("#roomEdit").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-rmroom]"); if (!b) return;
+  const id = b.dataset.rmroom, key = "room:" + id;
+  if (U.confirm !== key) {
+    U.confirm = key; renderRoomEdit(); $(`#roomEdit [data-rmroom="${id}"]`).focus();
+    setTimeout(() => { if (U.confirm === key) { U.confirm = null; renderRoomEdit(); } }, 4000); return;
+  }
+  U.confirm = null; U.home.rooms = U.home.rooms.filter((x) => x.id !== id); if (U.active === id) U.active = null;
+  sfx.remove(); commit(); toast(t("roomRemoved"));
+  const sum = $("#roomEdit summary"); if (sum) sum.focus();
+});
 $("#roomList").addEventListener("click", (e) => {
+  if (e.target.closest("[data-golist]")) { setMTab("list"); window.scrollTo(0, 0); return; }
   const b = e.target.closest("[data-goroom]"); if (!b) return;
   U.active = b.dataset.goroom; U.sel = null; setMTab("plan"); renderEditor(); window.scrollTo(0, 0);
 });
 
 /* ---------- plan SVG ---------- */
-const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+/** The lightness of colour hex laid over base at opacity a, 0 to 1. */
+const mixLum = (hex, base, a) => {
+  const n = parseInt(hex.slice(1), 16), m = /^#[0-9a-f]{6}$/i.test(base) ? parseInt(base.slice(1), 16) : 0xece7de;
+  const ch = (sh) => ((n >> sh) & 255) * a + ((m >> sh) & 255) * (1 - a);
+  return (0.299 * ch(16) + 0.587 * ch(8) + 0.114 * ch(0)) / 255;
+};
 function planMarkup(r, opts = {}) {
   const fs = Math.max(r.w, r.d) / 30, pad = Math.max(70, fs * 3.8), k = opts.k || "";
   // Screen pixels per plan unit, when the drawing width is known: text under 11 px on screen is shortened or left to the inspector.
@@ -469,36 +521,43 @@ function planMarkup(r, opts = {}) {
   const ordered = r.items.filter((i) => prodOf(i)).sort((a, b) => (prodOf(a).cat === "rug" ? 0 : 1) - (prodOf(b).cat === "rug" ? 0 : 1));
   // Labels: the name, or its first two words. When neither fits, or two different pieces would read the same
   // ("طاولة قهوة" twice), the piece shows its size instead ("Ø90", "72×76"), which is never ambiguous.
-  const labels = new Map();
+  const labels = new Map(), floorHex = tok("--floor");
+  // While a piece is being edited (the Plan tab), every other piece drops to a faint outline: only the piece in hand is solid.
+  const selOn = opts.edit && U.mtab === "plan" && U.sel && r.items.some((i) => i.u === U.sel);
+  // Every label on a plan is one size (never under 11 px on screen); a label that can't fit at that size steps down
+  // to its first two words, then to the piece's size, and otherwise stays off (the inspector names it).
+  const L = Math.max(minU, fs * 0.62);
   for (const it of ordered) {
     const p = prodOf(it), f = footprintOf(p, it), a = f.box;
     // The label sits on the piece's biggest part: the whole box, the back run of an L, or the middle of a circle.
     const lb = f.kind === "L" ? f.rects[0] : f.ell ? { x: a.x + a.w * 0.15, y: a.y + a.d * 0.15, w: a.w * 0.7, d: a.d * 0.7 } : a;
-    // Grow the label up to the 11 px floor when the piece has room for it; the box size is the only cap.
-    const fitF = (l) => Math.min(Math.max(fs * 0.85, minU), lb.w / (l.length * 0.6), lb.d / 1.6);
+    // The largest size a label fits at: Alexandria runs wide, about 0.66 em a letter, plus a little air at each end.
+    const room = (l) => Math.min(lb.w / (l.length * 0.66 + 0.4), lb.d / 1.6);
     const name = pName(p).split(/[,،]/)[0], two = name.split(" ").slice(0, 2).join(" ");
-    let lab = name, lf = fitF(name);
-    if (lf < minU && two !== name && fitF(two) > lf) { lab = two; lf = fitF(two); }
-    labels.set(it.u, { lab, lf, lb, fitF, name, short: lab !== name || lf < minU });
+    const lab = room(name) < L && two !== name ? two : name;
+    labels.set(it.u, { lab, lb, room, name, ok: room(lab) >= L });
   }
   const seen = {};
   for (const [, l] of labels) (seen[l.lab] ||= new Set()).add(l.name);
   for (const [u, l] of labels) {
-    if (l.lf < minU || seen[l.lab].size > 1) {
+    if (!l.ok || seen[l.lab].size > 1) {
       const p = prodOf(ordered.find((i) => i.u === u)), a = rectOf(ordered.find((i) => i.u === u));
-      const sz = isCircle(p) ? `Ø${p.w}` : `${a.w}×${a.d}`;
-      if (l.fitF(sz) > l.lf || seen[l.lab].size > 1) { l.lab = sz; l.lf = l.fitF(sz); }
+      l.lab = isCircle(p) ? `Ø${p.w}` : `${a.w}×${a.d}`; l.ok = l.room(l.lab) >= L;
     }
   }
+  // On the printed sheet each piece carries its row number from the table instead: names that small can't be read.
+  const keyNo = new Map(r.items.filter((i) => prodOf(i)).map((i, n) => [i.u, n + 1])), KF = Math.max(r.w, r.d) / 26;
   for (const it of ordered) {
     const p = prodOf(it), f = footprintOf(p, it), a = f.box, iss = issues(r, it), bad = iss.some((i) => i.lvl === "bad"), warn = iss.length && !bad, on = opts.edit && U.sel === it.u;
-    const stroke = bad ? "var(--big-ink)" : warn ? "var(--tight-ink)" : on ? "var(--oxblood)" : "var(--wall)", color = colorOf(it);
+    const stroke = bad ? "var(--big)" : warn ? "var(--tight)" : on ? "var(--bronze)" : "var(--wall)", color = colorOf(it), dim = selOn && !on;
+    const fo = on ? 0.95 : dim ? 0.1 : p.cat === "rug" ? 0.35 : 0.5;
     s += `<g data-uid="${it.u}" class="pc${on ? " on" : ""}${U.fresh === it.u ? " fresh" : ""}" style="cursor:${opts.edit ? "grab" : "default"}">`;
-    // A selected piece with a problem keeps its status dashes and gains a soft oxblood halo, so both read.
-    if (on && (bad || warn)) s += shapeEl(p, it, `fill="none" stroke="var(--oxblood)" stroke-opacity=".28" stroke-width="12"`);
-    s += shapeEl(p, it, `fill="${color}" fill-opacity="${p.cat === "rug" ? 0.5 : 0.92}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : 0.35}" stroke-width="${on ? 5 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""} stroke-linejoin="round"`);
-    const { lab, lf, lb } = labels.get(it.u);
-    const fill = p.cat === "rug" ? "var(--ink)" : lum(color) < 0.55 ? "#F6ECDD" : "#241C17";
+    // A selected piece with a problem keeps its status dashes and gains a soft bronze halo, so both read.
+    if (on && (bad || warn)) s += shapeEl(p, it, `fill="none" stroke="var(--bronze)" stroke-opacity=".3" stroke-width="12"`);
+    s += shapeEl(p, it, `fill="${color}" fill-opacity="${fo}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : dim ? 0.4 : 0.6}" stroke-width="${on ? 4 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""} stroke-linejoin="round"`);
+    const { lab, ok, lb } = labels.get(it.u);
+    // Labels sit on the piece's colour as drawn (its tint over the floor): light text on dark, dark on light.
+    const fill = dim ? "var(--ink-2)" : p.cat === "rug" ? "var(--ink)" : mixLum(color, floorHex, fo) < 0.5 ? "#F4EFE7" : "#24221F";
     if (p.cat !== "rug" && f.kind !== "round") {
       // The front edge (where you sit or open a door), matching the way the 3D model faces: drawn in the piece's own
       // frame and turned with it. On an L it runs along the front of the back run, short of the return.
@@ -507,12 +566,14 @@ function planMarkup(r, opts = {}) {
         ? (side === "left" ? [p.arm + p.w * 0.06, p.seat - m, p.w * 0.88, p.seat - m] : [p.w * 0.12, p.seat - m, p.w - p.arm - p.w * 0.06, p.seat - m])
         : [p.w * 0.2, p.d - m, p.w * 0.8, p.d - m];
       const [x1, y1] = turnPoint(line[0], line[1], p.w, p.d, it.rot), [x2, y2] = turnPoint(line[2], line[3], p.w, p.d, it.rot);
-      s += `<line class="front" x1="${r1(a.x + x1)}" y1="${r1(a.y + y1)}" x2="${r1(a.x + x2)}" y2="${r1(a.y + y2)}" stroke="${fill}" stroke-opacity=".55" stroke-width="${sw}" stroke-linecap="round"/>`;
+      s += `<line class="front" x1="${r1(a.x + x1)}" y1="${r1(a.y + y1)}" x2="${r1(a.x + x2)}" y2="${r1(a.y + y2)}" stroke="${fill}" stroke-opacity="${dim ? 0.3 : 0.55}" stroke-width="${sw}" stroke-linecap="round"/>`;
     }
-    if (lf >= Math.max(fs * 0.34, minU)) s += `<text x="${r1(lb.x + lb.w / 2)}" y="${r1(lb.y + lb.d / 2)}" text-anchor="middle" dominant-baseline="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${r1(lf)}" fill="${fill}">${esc(lab)}</text>`;
+    const cx = r1(lb.x + lb.w / 2), cy = r1(lb.y + lb.d / 2);
+    if (opts.key) s += `<circle cx="${cx}" cy="${cy}" r="${r1(KF * 0.95)}" fill="var(--ink)"/><text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="Alexandria, sans-serif" font-weight="600" font-size="${r1(KF)}" fill="var(--sheet)">${keyNo.get(it.u)}</text>`;
+    else if (ok) s += `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-family="Alexandria, sans-serif" font-weight="500" font-size="${r1(L)}" fill="${fill}">${esc(lab)}</text>`;
     s += `</g>`;
   }
-  const t = 10;
+  const t = 12;
   s += `<rect x="${-t / 2}" y="${-t / 2}" width="${r.w + t}" height="${r.d + t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/>`;
   for (const wn of r.windows) {
     if (wn.wall === "N" || wn.wall === "S") {
@@ -533,28 +594,31 @@ function planMarkup(r, opts = {}) {
     s += `<rect ${gap} fill="var(--floor)"/><path d="${path}" fill="none" stroke="var(--door)" stroke-width="2" stroke-dasharray="6 5"/>`;
   }
   const dy = -pad * 0.55, dx = -pad * 0.55;
-  s += `<g stroke="var(--muted)" stroke-width="1.5"><line x1="0" x2="${r.w}" y1="${dy}" y2="${dy}"/><line x1="0" x2="0" y1="${dy - 8}" y2="${dy + 8}"/><line x1="${r.w}" x2="${r.w}" y1="${dy - 8}" y2="${dy + 8}"/><line y1="0" y2="${r.d}" x1="${dx}" x2="${dx}"/><line y1="0" y2="0" x1="${dx - 8}" x2="${dx + 8}"/><line y1="${r.d}" y2="${r.d}" x1="${dx - 8}" x2="${dx + 8}"/></g>`;
-  s += `<text x="${r.w / 2}" y="${dy - fs * 0.6}" text-anchor="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink)">${cm(r.w)}</text>`;
-  s += `<text transform="translate(${dx - fs * 0.6} ${r.d / 2}) rotate(-90)" text-anchor="middle" font-family="Almarai, sans-serif" font-weight="700" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink)">${cm(r.d)}</text>`;
+  s += `<g stroke="var(--ink-2)" stroke-width="1.5"><line x1="0" x2="${r.w}" y1="${dy}" y2="${dy}"/><line x1="0" x2="0" y1="${dy - 8}" y2="${dy + 8}"/><line x1="${r.w}" x2="${r.w}" y1="${dy - 8}" y2="${dy + 8}"/><line y1="0" y2="${r.d}" x1="${dx}" x2="${dx}"/><line y1="0" y2="0" x1="${dx - 8}" x2="${dx + 8}"/><line y1="${r.d}" y2="${r.d}" x1="${dx - 8}" x2="${dx + 8}"/></g>`;
+  s += `<text x="${r.w / 2}" y="${dy - fs * 0.6}" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="500" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink-2)">${cm(r.w)}</text>`;
+  s += `<text transform="translate(${dx - fs * 0.6} ${r.d / 2}) rotate(-90)" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="500" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink-2)">${cm(r.d)}</text>`;
   if (opts.edit && U.sel) {
     const it = r.items.find((i) => i.u === U.sel);
     if (it) {
-      // The selected piece's size, in an oxblood pill where it covers the least of the other pieces: above, below, right
+      // The selected piece's size, in a bronze pill where it covers the least of the other pieces: above, below, right
       // or left of it, or in the open corner of an L. Never over the piece itself; drawn last so nothing covers it.
       const p = prodOf(it), f = footprintOf(p, it), a = f.box, F = Math.max(fs * 0.7, minU), txt = sizeFoot(p, a.w, a.d);
-      const pw = txt.length * F * 0.55 + F * 1.3, ph = F * 1.7, gap = F * 0.5, mid = a.y + a.d / 2 - ph / 2;
+      const pw = txt.length * F * 0.62 + F * 1.3, ph = F * 1.7, gap = F * 0.5, mid = a.y + a.d / 2 - ph / 2;
       const others = r.items.filter((o) => o.u !== it.u && prodOf(o) && prodOf(o).cat !== "rug").map(rectOf);
-      const centres = [[a.x + a.w / 2, a.y - gap - ph / 2], [a.x + a.w / 2, a.y + a.d + gap + ph / 2], [a.x + a.w + gap + pw / 2, mid + ph / 2], [a.x - gap - pw / 2, mid + ph / 2]];
+      const above = a.y - gap - ph / 2, below = a.y + a.d + gap + ph / 2, lx = a.x + pw / 2, rx = a.x + a.w - pw / 2;
+      const centres = [[a.x + a.w / 2, above], [a.x + a.w / 2, below], [a.x + a.w + gap + pw / 2, mid + ph / 2], [a.x - gap - pw / 2, mid + ph / 2], [lx, above], [rx, above], [lx, below], [rx, below]];
       if (f.kind === "L") {
         const open = f.side === "left" ? [p.w, p.seat, p.arm, p.d] : [0, p.seat, p.w - p.arm, p.d];
         const [x1, y1] = turnPoint(open[0], open[1], p.w, p.d, it.rot), [x2, y2] = turnPoint(open[2], open[3], p.w, p.d, it.rot);
         centres.push([a.x + (x1 + x2) / 2, a.y + (y1 + y2) / 2]);
       }
-      const spots = centres.map(([cx, cy]) => ({ x: Math.max(0, Math.min(r.w - pw, cx - pw / 2)), y: Math.max(0, Math.min(r.d - ph, cy - ph / 2)), w: pw, d: ph }));
+      const spots = centres.map(([cx, cy]) => ({ x: Math.max(-pad * 0.3, Math.min(r.w + pad * 0.5 - pw, cx - pw / 2)), y: Math.max(-pad * 0.3, Math.min(r.d + pad * 0.5 - ph, cy - ph / 2)), w: pw, d: ph }));
       const over = (b, o) => Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.d, o.y + o.d) - Math.max(b.y, o.y));
-      const own = f.rects || [a], cost = (b) => own.reduce((n, o) => n + over(b, o) * 20, 0) + others.reduce((n, o) => n + over(b, o), 0);
+      // Covering the piece itself is worst, another piece next, the wall least of all.
+      const own = f.rects || [a], floor = { x: 0, y: 0, w: r.w, d: r.d };
+      const cost = (b) => own.reduce((n, o) => n + over(b, o) * 20, 0) + others.reduce((n, o) => n + over(b, o), 0) + (b.w * b.d - over(b, floor)) * 0.3;
       const at = spots.reduce((best, b) => (cost(b) < cost(best) ? b : best), spots[0]);
-      s += `<g class="readout" aria-hidden="true"><rect x="${r1(at.x)}" y="${r1(at.y)}" width="${r1(pw)}" height="${r1(ph)}" rx="${r1(ph / 2)}" fill="var(--oxblood)"/><text x="${r1(at.x + pw / 2)}" y="${r1(at.y + ph / 2)}" text-anchor="middle" dominant-baseline="central" font-family="Almarai, sans-serif" font-weight="700" font-size="${r1(F)}" fill="var(--on-oxblood)">${esc(txt)}</text></g>`;
+      s += `<g class="readout" aria-hidden="true"><rect x="${r1(at.x)}" y="${r1(at.y)}" width="${r1(pw)}" height="${r1(ph)}" rx="${r1(ph / 2)}" fill="var(--bronze)"/><text x="${r1(at.x + pw / 2)}" y="${r1(at.y + ph / 2)}" text-anchor="middle" dominant-baseline="central" font-family="Alexandria, sans-serif" font-weight="500" font-size="${r1(F)}" fill="var(--on-bronze)">${esc(txt)}</text></g>`;
     }
   }
   return { markup: s, viewBox: `${-pad} ${-pad} ${r.w + pad * 1.6} ${r.d + pad * 1.6}` };
@@ -613,31 +677,40 @@ function removeItem(u) { const r = room(); r.items = r.items.filter((i) => i.u !
 /** True when a piece sticks out past a wall or overlaps another piece. A blocked door swing is only a warning, so it doesn't count. */
 function doesntFit(it) { const r = room(); return !!r && issues(r, it).some((x) => x.lvl === "bad"); }
 
-/* ---------- room tabs ---------- */
-/* The room switcher in the plan tile's header: a native select under a pill that shows the room's name and size. */
+/* ---------- room switching: the key strips ---------- */
+/* The plan's caption names the room; its key strip (two rooms or more) switches it. The Rooms tab has a larger one. */
 function renderTabs() {
-  const r = room(), sel = $("#roomSel");
-  sel.innerHTML = U.home.rooms.map((x) => `<option value="${x.id}" ${r && x.id === r.id ? "selected" : ""}>${esc(x.name)} · ${x.w} × ${x.d}</option>`).join("");
+  if (!U.home) return;
+  const r = room();
   $(".plantile .tilehead").hidden = !r;
-  $("#rpName").textContent = r ? r.name : "";
-  $("#rpName").dir = "auto";
-  $("#rpSize").textContent = r ? `${r.w} × ${cm(r.d)}` : "";
-  requestAnimationFrame(fitPick);
+  $("#pcName").textContent = r ? r.name : "";
+  $("#pcSize").textContent = r ? `${r.w} × ${cm(r.d)}` : "";
+  const ps = $("#planStrip"); ps.hidden = U.home.rooms.length < 2;
+  if (!ps.hidden) keyStrip(ps, 40);
+  keyStrip($("#roomStrip"), 108);
 }
-/** The room's name always shows whole when it can: its size steps aside first. */
-function fitPick() { const n = $("#rpName"), z = $("#rpSize"); z.hidden = false; if (n.scrollWidth > n.clientWidth + 1) z.hidden = true; }
-window.addEventListener("resize", () => { if (U.home) fitPick(); });
-$("#roomSel").addEventListener("change", (e) => { U.active = e.target.value; U.sel = null; sfx.pick(); renderEditor(); });
+let stripW = 0;
+window.addEventListener("resize", () => { if (U.home && window.innerWidth !== stripW) { stripW = window.innerWidth; renderTabs(); } });
+for (const id of ["#roomStrip", "#planStrip"]) $(id).addEventListener("click", (e) => {
+  const b = e.target.closest("[data-room]"); if (!b) return;
+  U.active = b.dataset.room; U.sel = null; sfx.pick();
+  if (id === "#roomStrip") { setMTab("plan"); window.scrollTo(0, 0); }
+  renderEditor();
+  const again = $(`${id} [data-room="${U.active}"]`); if (again && id === "#planStrip") again.focus();
+});
 
 /* ---------- catalog ---------- */
 function renderFilters() {
   const f = U.filters;
-  $("#styleChips").innerHTML = [["all", t("allStyles")], ...Object.entries(STYLES).map(([k, v]) => [k, styleName(k, v)])].map(([k, v]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${f.style === k}">${v}</button>`).join("");
+  $("#styleSel").innerHTML = [["all", t("allStyles")], ...Object.entries(STYLES).map(([k, v]) => [k, styleName(k, v)])].map(([k, v]) => `<option value="${k}" ${f.style === k ? "selected" : ""}>${v}</option>`).join("");
   $("#catSel").innerHTML = [["all", t("allCategories")], ...Object.entries(CATS).map(([k, v]) => [k, catName(k, v)])].map(([k, v]) => `<option value="${k}" ${f.cat === k ? "selected" : ""}>${v}</option>`).join("");
   $("#budgetSel").innerHTML = [0, 600, 1200, 2000, 3000].map((v) => `<option value="${v}">${v ? t("upTo", { amount: AED(v) }) : t("anyPrice")}</option>`).join("");
   $("#budgetSel").value = String(f.budget);
   $("#fitOnly").checked = f.fitOnly;
   document.querySelectorAll("#shapeSeg [data-shape]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.shape === f.shape));
+  const extra = (f.style !== "all") + (+f.budget > 0) + (f.shape !== "all");
+  $("#mfCount").textContent = extra ? String(extra) : "";
+  if (extra) $("#moreFilters").open = true;
 }
 const saveFilters = () => LS.set("arcasa.filters", U.filters);
 function renderCatalog() {
@@ -657,16 +730,16 @@ function renderCatalog() {
   const order = balcony ? ["outdoor", ...Object.keys(CATS).filter((c) => c !== "outdoor")] : Object.keys(CATS);
   const groups = f.cat === "all" ? order.map((c) => [c, list.filter((x) => x.p.cat === c)]).filter(([, a]) => a.length) : [[f.cat, list]];
   $("#catCount").textContent = list.length ? t("showingN", { n: list.length }) : "";
-  // Pieces you already have go in by size, from a banner that leads the catalog.
+  // Pieces you already have go in by size, from a row after the catalog: the furniture leads the screen.
   const own = `<div class="ownbanner"><span class="t"><b>${t("notInCatalog")}</b><span>${t("ownTitle")}</span></span><span class="shapebtns">${ownShapeBtns()}</span></div>`;
-  $("#catList").innerHTML = own + (list.length ? groups.map(([c, a]) => `${f.cat === "all" ? `<h3 class="catsec"><span>${catName(c, CATS[c])}</span><small class="num">${a.length}</small></h3>` : ""}${a.map(card).join("")}`).join("")
-    : `<p class="empty">${t("noMatch")}</p>`);
+  $("#catList").innerHTML = (list.length ? groups.map(([c, a]) => `${f.cat === "all" ? `<h3 class="catsec"><span>${catName(c, CATS[c])}</span><small class="num">${a.length}</small></h3>` : ""}${a.map(card).join("")}`).join("")
+    : `<p class="empty">${t("noMatch")}</p>`) + own;
 }
 const ownShapeBtns = () => [["box", "shapeBox"], ["round", "shapeRound"], ["L", "shapeL"]].map(([k, l]) => `<button type="button" data-own="${k}" aria-label="${esc(t(l))}">${icon({ box: "box", round: "round", L: "lshape" }[k])}</button>`).join("");
 $("#shapeSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-shape]"); if (!b) return; U.filters.shape = b.dataset.shape; saveFilters(); renderFilters(); renderCatalog(); });
-$("#styleChips").addEventListener("click", (e) => { const b = e.target.closest("[data-style]"); if (!b) return; U.filters.style = b.dataset.style; saveFilters(); renderFilters(); renderCatalog(); });
+$("#styleSel").addEventListener("change", (e) => { U.filters.style = e.target.value; saveFilters(); renderFilters(); renderCatalog(); });
 $("#catSel").addEventListener("change", (e) => { U.filters.cat = e.target.value; saveFilters(); renderCatalog(); });
-$("#budgetSel").addEventListener("change", (e) => { U.filters.budget = +e.target.value; saveFilters(); renderCatalog(); });
+$("#budgetSel").addEventListener("change", (e) => { U.filters.budget = +e.target.value; saveFilters(); renderFilters(); renderCatalog(); });
 $("#fitOnly").addEventListener("change", (e) => { U.filters.fitOnly = e.target.checked; saveFilters(); renderCatalog(); });
 $("#catList").addEventListener("click", (e) => {
   const sw = e.target.closest("[data-pick]");
@@ -701,24 +774,27 @@ function renderInspector() {
   if (el.dataset.key !== key) { el.dataset.key = key; el.classList.remove("deal"); void el.offsetWidth; el.classList.add("deal"); }
   if (it && p) {
     const a = rectOf(it), iss = issues(r, it), alts = similar(p), isL = shapeOf(p) === "L";
-    const st = iss.length ? iss.map((i) => `<p class="issue"><span class="${i.lvl === "bad" ? "fit big" : "fit tight"}">${i.lvl === "bad" ? t("doesntFit") : t("tightShort")}</span>${esc(issueText(i, CAT))}</p>`).join("")
-      : `<p class="issue"><span class="fit">${t("fits")}</span>${t("fitsClear")}</p>`;
+    const bad = iss.some((i) => i.lvl === "bad"), open = U.altsFor === it.u && alts.length > 0;
+    const fitWord = iss.length ? `<span class="fit ${bad ? "big" : "tight"}">${bad ? t("doesntFit") : t("tightShort")}</span>` : `<span class="fit">${t("fits")}</span>`;
+    // Why it doesn't fit, only when it doesn't.
+    const why = iss.map((i) => `<p class="issue">${esc(issueText(i, CAT))}</p>`).join("");
     el.classList.remove("collapsed");
     // A colour from the piece's own options shows as its chosen swatch; a photo's colour gets a note.
     const opt = optionOf(it);
     const fin = it.finish && !opt ? `<p class="finish-note"><i style="background:${colorOf(it)}"></i><span>${t(it.finish.tex ? "finishFromPhoto" : "finishColourOnly")}</span> <button class="linkbtn" id="finReset" type="button">${t("finishReset")}</button></p>` : "";
-    // A compact tile: what it is, whether it fits and why, and one row of actions. Tapping the floor (or Esc) deselects.
-    const ib = (id, ic, label, cls = "") => `<button class="iconbtn${cls}" id="${id}" type="button" aria-label="${esc(label)}" title="${esc(label)}">${icon(ic)}</button>`;
+    // One fact line (name; size and fit; AED) and one row of actions. Cheaper matches wait behind their own button.
+    const ib = (id, ic, label, cls = "", extra = "") => `<button class="iconbtn${cls}" id="${id}" type="button" aria-label="${esc(label)}" title="${esc(label)}"${extra}>${icon(ic)}</button>`;
+    const altBtn = p.own || !alts.length ? "" : `<button class="iconbtn" id="altBtn" type="button" aria-expanded="${open}" aria-controls="extraTiles" aria-label="${esc(t("cheaperN", { n: alts.slice(0, 3).length }))}" title="${esc(t("similarLess"))}">${icon("swap")}<span class="n num" aria-hidden="true">${alts.slice(0, 3).length}</span></button>`;
     const acts = ib("rotBtn", "rotate", t("rotate")) + (isL ? ib("flipBtn", "flip", t("flipAria")) : "")
-      + (p.own ? ib("ownEdit", "ruler2", t("ownChange")) : ib("finBtn", "photo", t("matchPhoto"))) + ib("delBtn", "trash", t("remove"), " danger");
+      + (p.own ? ib("ownEdit", "ruler2", t("ownChange")) : ib("finBtn", "photo", t("matchPhoto"))) + altBtn + ib("delBtn", "trash", t("remove"), " danger");
     el.innerHTML = `<div class="ins-head">${fpSwatch(lookOf(it))}
-        <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num"><span>${shapeName(p)}</span> · <span>${sizeFoot(p)}</span>${p.own ? ` · <span>${t("ownPiece")}</span>` : ""}</p></div>
+        <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${shapeOf(p) !== "box" ? `<span>${shapeName(p)}</span> · ` : ""}<span>${sizeFoot(p)}</span>${p.own ? ` · <span>${t("ownPiece")}</span>` : ""} ${fitWord}</p></div>
         ${p.own ? "" : `<span class="price">${AED(p.price)}</span>`}</div>
-      ${st}
+      ${why}
       <div class="ins-row"><div class="ins-acts">${acts}</div>${p.colors ? swatches(p, opt ? opt.hex : "", "data-colour") : ""}</div>${fin}`;
-    $("#extraTiles").innerHTML = p.own ? "" : `<section class="tile alts"><h3>${t("similarLess")}</h3>
-      ${alts.length ? alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t"><span>${esc(pName(q))}</span><small class="num">${q.w} × ${cm(q.d)} · ${esc(retailer(q.retailer))}</small><span class="save">${t("saveAmount", { amount: AED(p.price - q.price) })}</span></span><button class="btn small primary" type="button" data-swap="${q.id}">${t("swap")}</button></div>`).join("")
-        : `<p class="fine">${t("noCheaper")}</p>`}</section>`;
+    $("#extraTiles").innerHTML = open ? `<section class="alts"><h3>${t("similarLess")}</h3>
+      ${alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t"><span>${esc(pName(q))}</span><small class="num">${q.w} × ${cm(q.d)} · ${esc(retailer(q.retailer))}</small><span class="save">${t("saveAmount", { amount: AED(p.price - q.price) })}</span></span><button class="btn small primary" type="button" data-swap="${q.id}">${t("swap")}</button></div>`).join("")}</section>` : "";
+    if (altBtn) $("#altBtn").onclick = () => { U.altsFor = open ? null : it.u; renderInspector(); $("#altBtn").focus(); };
     $("#rotBtn").onclick = () => { rotate(it); commit(); };
     $("#delBtn").onclick = () => removeItem(it.u);
     if (isL) $("#flipBtn").onclick = () => { it.flip = !it.flip; if (!it.flip) delete it.flip; sfx.turn(doesntFit(it)); commit(); };
@@ -742,21 +818,12 @@ function renderInspector() {
     $("#extraTiles").querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const q = CAT[b.dataset.swap]; toast(t("swapped", { name: pName(q), amount: AED(p.price - q.price) })); it.sku = q.id; delete it.finish; sfx.place(); commit(); }));
     return;
   }
-  const n = r.items.length, bad = r.items.filter((i) => issues(r, i).length).length, cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
-  const armed = U.confirm === "room:" + r.id;
+  // No piece selected: the room's fact line, as on the Rooms tab (its name and size are in the caption above the plan).
+  const n = r.items.length, bad = r.items.filter((i) => issues(r, i).length).length;
   el.classList.add("collapsed");
-  // The room's type and its removal live in their own tile, below the total, so the room tile stays short.
-  $("#extraTiles").innerHTML = `<section class="tile roomset" aria-label="${esc(t("roomSettings"))}"><div class="room-acts"><label class="field roomtype"><span>${t("roomType")}</span><select id="roomTypeSel">${typeOptions(roomType(r))}</select></label>
-    <button class="btn small danger${armed ? " armed" : ""}" id="rmRoom" type="button">${armed ? t("tapAgainRoom") : t("removeRoom")}</button></div></section>`;
-  el.innerHTML = `<div class="ins-head"><div class="t"><h2>${esc(r.name)}</h2>
-      <p class="roomsum num"><span><b>${((r.w * r.d) / 10000).toFixed(1)}</b> ${m2}</span><span>${count(n, "piece")}</span><span>${count(r.doors.length, "door")} · ${count(r.windows.length, "window")}</span></p></div>
-      <span class="price">${AED(cost)}</span></div>
+  $("#extraTiles").innerHTML = "";
+  el.innerHTML = `<div class="roomfacts"><span class="s num">${esc(t("freeFloor", { area: `${freeArea(r).toFixed(1)} ${m2}` }))} · ${count(n, "piece")}</span><span class="a num">${AED(roomCost(r))}</span></div>
     <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>`;
-  $("#roomTypeSel").onchange = (e) => { r.type = e.target.value; commit(); };
-  $("#rmRoom").onclick = () => {
-    if (!armed) { U.confirm = "room:" + r.id; renderInspector(); setTimeout(() => { if (U.confirm === "room:" + r.id) { U.confirm = null; renderInspector(); } }, 4000); return; }
-    U.confirm = null; U.home.rooms = U.home.rooms.filter((x) => x.id !== r.id); U.active = null; sfx.remove(); commit(); toast(t("roomRemoved"));
-  };
 }
 
 /* ---------- basket ---------- */
@@ -770,23 +837,23 @@ function basketData(home) {
   }
   return { by, total, n, mine };
 }
-/* The board's satellite tiles: the home total (it opens the list). */
+/* The home in one line under its name: floor area, rooms, pieces, and (away from Rooms) the total. */
 function renderBoard() {
-  const { total, n } = basketData(U.home);
-  $("#totalMeta").textContent = `${t("wholeHome")} · ${count(n, "piece")}`;
-  $("#totalFig").textContent = AED(total);
+  const h = U.home, { total, n, mine } = basketData(h);
+  const area = h.rooms.reduce((sum, r) => sum + r.w * r.d, 0) / 10000;
+  $("#homeFacts").innerHTML = h.rooms.length ? `<b>${area.toFixed(1)} ${m2}</b> · ${count(h.rooms.length, "room")} · ${count(n + mine.length, "piece")}<span class="ftot"> · ${AED(total)}</span>` : esc(t("noRoomsYet"));
 }
-$("#totalTile").onclick = () => { setMTab("list"); window.scrollTo(0, 0); };
 function renderBasket() {
   const { by, total, n, mine } = basketData(U.home);
   $("#mCount").textContent = n ? String(n) : "";
   const shops = Object.keys(by).length;
-  $("#basket").innerHTML = `<div class="total"><span>${t("wholeHome")} · ${count(n, "piece")}${shops ? ` · ${count(shops, "retailer")}` : ""}</span><strong>${AED(total)}</strong></div>
+  $("#basket").innerHTML = `<p class="listmeta num">${count(n, "piece")}${shops ? ` · ${count(shops, "retailer")}` : ""}</p>
     ${n ? Object.entries(by).map(([ret, arr]) => `<section class="retailer"><div class="rh"><h3>${esc(retailer(ret))}</h3><span class="price">${AED(arr.reduce((s, x) => s + x.p.price, 0))}</span></div>
       <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}${x.opt ? ` · ${esc(colourName(x.opt.name))}` : ""}</small></span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
       : `<p class="empty">${t("noFurniturePlaced")}</p>`}
+    ${n ? `<div class="listsum"><span class="lbl">${t("total")}</span><b class="num">${AED(total)}</b></div>` : ""}
     ${mine.length ? `<section class="retailer mine"><div class="rh"><h3>${t("ownListTitle")}</h3><span class="fine">${t("ownListNote")}</span></div>
-      <ul>${mine.map((x) => `<li>${fpSwatch(lookOf(x.it))}<span class="t"><span dir="auto">${esc(x.p.name)}</span><small><span dir="auto">${esc(x.room)}</span> · ${shapeName(x.p)} · ${sizeText(x.p)}</small></span></li>`).join("")}</ul></section>` : ""}
+      <ul>${mine.map((x) => `<li>${fpSwatch(lookOf(x.it))}<span class="t"><span dir="auto">${esc(x.p.name)}</span><small><span dir="auto">${esc(x.room)}</span> · ${shapeOf(x.p) !== "box" ? `${shapeName(x.p)} · ` : ""}${sizeText(x.p)}</small></span></li>`).join("")}</ul></section>` : ""}
     <p class="fine">${t("commissionNote")}</p>`;
 }
 
@@ -797,7 +864,8 @@ function setMTab(tab) {
   document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mtab === tab));
   $(".tabbar").style.setProperty("--ti", ["rooms", "plan", "cat", "list"].indexOf(tab));
   if (tab === "list") renderShareBox();
-  if (tab === "plan") requestAnimationFrame(() => { if (U.mode === "3d") draw3D(); else renderPlan(); fitPick(); }); // measured now that it's visible
+  if (U.home) requestAnimationFrame(renderTabs); // the key strips measure their width now that they are visible
+  if (tab === "plan" || U.mode !== "3d") requestAnimationFrame(() => { if (U.mode === "3d") draw3D(); else renderPlan(); }); // measured now that it's visible; leaving Plan lifts the fade
 }
 document.querySelector(".tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-mtab]"); if (b) { setMTab(b.dataset.mtab); window.scrollTo(0, 0); } });
 
@@ -907,7 +975,7 @@ function build3D() {
     m.position.set(x, H / 2, z); g.add(m);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: tok("--wall") })); e.position.copy(m.position); g.add(e);
   }
-  const accent = tok("--oxblood");
+  const accent = tok("--bronze"), badCol = tok("--big");
   for (const it of r.items) {
     const p = prodOf(it); if (!p) continue;
     const a = rectOf(it), h = Math.max(1, p.h), bad = issues(r, it).length, on = U.sel === it.u;
@@ -923,8 +991,8 @@ function build3D() {
     const hit = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = h / 2; hit.userData.u = it.u; grp.add(hit);
     if (on || bad) {
-      // The piece's own outline on the floor (a circle, an L or a box), with a soft fill: oxblood when selected, red when it doesn't fit.
-      const pts = outline(p, it, a), c = on ? accent : 0xc0392b, y = p.cat === "rug" ? h + 0.4 : 0.8;
+      // The piece's own outline on the floor (a circle, an L or a box), with a soft fill: bronze when selected, brick when it doesn't fit.
+      const pts = outline(p, it, a), c = on ? accent : badCol, y = p.cat === "rug" ? h + 0.4 : 0.8;
       const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map((v) => new THREE.Vector3(v.x, y + 0.4, v.y))), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: on ? 0.95 : 0.8 }));
       const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((v) => new THREE.Vector2(v.x, -v.y)))), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: on ? 0.22 : 0.16, depthWrite: false }));
       fill.rotation.x = -Math.PI / 2; fill.position.y = y;
@@ -932,7 +1000,7 @@ function build3D() {
     }
     g.add(grp); T.groups[it.u] = grp; T.pick.push(hit); placeGroup(it);
   }
-  T.r.setClearColor(tok("--floor"));
+  T.r.setClearColor(tok("--ground"));
   draw3D();
 }
 onTextureLoad(() => draw3D()); // a photo finish's texture has loaded: show it
@@ -1063,9 +1131,8 @@ function markFresh(u) { U.fresh = u; clearTimeout(markFresh.t); markFresh.t = se
 /* ---------- add room ---------- */
 const dlg = $("#scanDlg");
 function openScan(m = "l") { $("#mErr").textContent = ""; mode(m); if (!dlg.open) dlg.showModal(); }
-$("#scanBtn").onclick = () => launchScanner();
-$("#emptyAdd").onclick = () => openScan("m");
-$("#emptyScan").onclick = () => launchScanner();
+$("#addRoomBtn").onclick = () => openScan("l");
+$("#emptyScan").onclick = () => openScan("l");
 $("#scanClose").onclick = () => dlg.close();
 function mode(m) { $("#modeLidar").setAttribute("aria-pressed", m === "l"); $("#modeManual").setAttribute("aria-pressed", m === "m"); $("#lidarPane").hidden = m !== "l"; $("#manualPane").hidden = m !== "m"; }
 $("#modeLidar").onclick = () => mode("l");
@@ -1123,15 +1190,15 @@ function sheetMarkup(home, { editable = false } = {}) {
   const date = fmtDate(Date.now(), true);
   const area = home.rooms.reduce((s, r) => s + r.w * r.d, 0) / 10000;
   return `<header><div><h2 dir="auto">${esc(home.name)}</h2>${home.nameAr ? `<p class="by" lang="ar" dir="rtl">${esc(home.nameAr)}</p>` : ""}<p class="by" id="sheetBrand">${pt ? esc(t("preparedBy", { name: brand })) : t("layoutPlan")}</p></div>
-    <div style="text-align:end;font-size:14px"><div>${date}</div><div class="num">${count(home.rooms.length, "room")} · ${area.toFixed(1)} ${m2}</div><div>${t("furnitureTotal")}: <strong>${AED(total)}</strong></div></div></header>
+    <div class="docmeta"><div>${date}</div><div class="num">${count(home.rooms.length, "room")} · ${area.toFixed(1)} ${m2}</div><div>${t("furnitureTotal")}: <strong>${AED(total)}</strong></div></div></header>
     ${pt && editable ? `<label class="field" style="max-width:320px;margin-bottom:6px">${t("studioName")}<input id="pName" dir="auto" maxlength="60" value="${esc(home.partner.name)}" placeholder="${esc(t("studioPh"))}"></label>` : ""}
     ${home.rooms.length ? "" : `<p class="empty">${t("noRoomsYet")}</p>`}
     ${home.rooms.map((r, ix) => {
-      const m = planMarkup(r, { k: "s" + ix }), cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
-      return `<h3><span dir="auto">${esc(r.name)}</span> <span class="mono" style="font-weight:400;font-size:14px;color:var(--muted)">${r.w} × ${cm(r.d)}</span></h3>
+      const m = planMarkup(r, { k: "s" + ix, key: true }), cost = r.items.reduce((s, i) => s + (CAT[i.sku] ? CAT[i.sku].price : 0), 0);
+      return `<h3><span dir="auto">${esc(r.name)}</span> <span class="dimsize num">${r.w} × ${cm(r.d)}</span></h3>
       <div class="roomsheet"><svg viewBox="${m.viewBox}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(r.name)} plan">${m.markup}</svg>
-      <div class="tbl"><table><thead><tr><th>${t("thPiece")}</th><th class="num">${t("thSize")}</th><th class="num">${t("thAED")}</th></tr></thead><tbody>
-      ${r.items.length ? r.items.filter((i) => prodOf(i)).map((i) => { const p = prodOf(i), iss = issues(r, i), opt = optionOf(i); return `<tr><td><span dir="auto">${esc(pName(p))}</span><div class="meta">${p.own ? t("ownPiece") : esc(retailer(p.retailer))}${shapeOf(p) !== "box" ? ` · ${shapeName(p)}` : ""}${opt ? ` · ${esc(colourName(opt.name))}` : ""}${iss.length ? ` · <span style="color:var(--big-ink)">${esc(issueText(iss[0], CAT))}</span>` : ""}</div></td><td class="num">${p.w}×${p.d}×${p.h}</td><td class="num">${p.own ? "—" : num(p.price)}</td></tr>`; }).join("") : `<tr><td colspan="3" style="color:var(--muted)">${t("noFurnitureShort")}</td></tr>`}
+      <div class="tbl"><table><thead><tr><th>${t("thPiece")}</th><th class="num">${t("thSize")} <span class="unit">(${t("unitCm")})</span></th><th class="num">${t("thAED")}</th></tr></thead><tbody>
+      ${r.items.length ? r.items.filter((i) => prodOf(i)).map((i, no) => { const p = prodOf(i), iss = issues(r, i), opt = optionOf(i); return `<tr><td><span class="keyno num">${no + 1}</span><span dir="auto">${esc(pName(p))}</span><div class="meta">${p.own ? t("ownPiece") : esc(retailer(p.retailer))}${shapeOf(p) !== "box" ? ` · ${shapeName(p)}` : ""}${opt ? ` · ${esc(colourName(opt.name))}` : ""}${iss.length ? ` · <span style="color:var(--big)">${esc(issueText(iss[0], CAT))}</span>` : ""}</div></td><td class="num">${p.w}×${p.d}×${p.h}</td><td class="num">${p.own ? "—" : num(p.price)}</td></tr>`; }).join("") : `<tr><td colspan="3" style="color:var(--ink-2)">${t("noFurnitureShort")}</td></tr>`}
       <tr><td><strong>${t("roomTotal")}</strong></td><td></td><td class="num"><strong>${num(cost)}</strong></td></tr></tbody></table></div></div>`;
     }).join("")}
     <div class="foot">${t("sheetFoot")}${pt ? t("madeWith") : ""}</div>`;

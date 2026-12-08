@@ -1,771 +1,1076 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-03T19:47:22.000Z",
+  "generatedAt": "2026-12-08T09:55:00Z",
   "title": "Design System: Arcasa",
   "extensions": {
     "colorMeta": {
+      "bronze": {
+        "role": "primary",
+        "displayName": "Cast Bronze",
+        "canonical": "#8C6A3E",
+        "oklch": "oklch(54.8% 0.074 72.4)",
+        "tonalRamp": [
+          "#140800",
+          "#332107",
+          "#553D1C",
+          "#795B33",
+          "#9C7C53",
+          "#BCA07D",
+          "#DDC5A8",
+          "#FEEBD4"
+        ],
+        "dark": "#C79B5E"
+      },
+      "bronze-hi": {
+        "role": "primary",
+        "displayName": "Bronze Pressed",
+        "canonical": "#7E5F37",
+        "oklch": "oklch(50.8% 0.069 72.3)",
+        "tonalRamp": [
+          "#140800",
+          "#32210A",
+          "#543D20",
+          "#785B37",
+          "#9A7C57",
+          "#BAA080",
+          "#DBC5AB",
+          "#FDEBD6"
+        ],
+        "dark": "#D3A96C"
+      },
+      "bronze-ink": {
+        "role": "primary",
+        "displayName": "Bronze Ink",
+        "canonical": "#74552D",
+        "oklch": "oklch(47.3% 0.069 71.8)",
+        "tonalRamp": [
+          "#140800",
+          "#32210A",
+          "#543D20",
+          "#785B37",
+          "#9B7C57",
+          "#BBA080",
+          "#DCC5AA",
+          "#FDEBD6"
+        ],
+        "dark": "#D5AE76"
+      },
+      "on-bronze": {
+        "role": "primary",
+        "displayName": "On Bronze",
+        "canonical": "#FBF7F0",
+        "oklch": "oklch(97.7% 0.010 81.8)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272522",
+          "#44423D",
+          "#64615B",
+          "#85827C",
+          "#A7A59F",
+          "#CBC9C4",
+          "#F0EEEB"
+        ]
+      },
       "ground": {
         "role": "neutral",
-        "displayName": "Dusk Sand",
-        "canonical": "oklch(81.0% 0.035 80.3)",
-        "dark": "#1F1915",
+        "displayName": "Stone Ground",
+        "canonical": "#E4DED3",
+        "oklch": "oklch(90.2% 0.016 82.8)",
         "tonalRamp": [
-          "#0F0A03",
-          "#2A2317",
-          "#483E2F",
-          "#675C49",
-          "#8B7E6A",
-          "#AEA391",
-          "#D3C9BA",
-          "#F5EDE0"
-        ]
+          "#0D0B08",
+          "#27251F",
+          "#45413B",
+          "#656158",
+          "#878278",
+          "#A9A49C",
+          "#CCC9C2",
+          "#F1EEE9"
+        ],
+        "dark": "#1E1C19"
       },
-      "raised": {
+      "sheet": {
         "role": "neutral",
-        "displayName": "Cushion",
-        "canonical": "oklch(88.2% 0.028 83.5)",
-        "dark": "#30271F",
+        "displayName": "Plan Sheet",
+        "canonical": "#ECE7DE",
+        "oklch": "oklch(92.9% 0.013 82.4)",
         "tonalRamp": [
-          "#0F0A04",
-          "#292318",
-          "#463F31",
-          "#665C4B",
-          "#897F6D",
-          "#ADA393",
-          "#D2C9BB",
-          "#F4EEE2"
-        ]
+          "#0C0B08",
+          "#272521",
+          "#45423C",
+          "#65615A",
+          "#86827A",
+          "#A8A49E",
+          "#CCC9C3",
+          "#F1EEEA"
+        ],
+        "dark": "#282521"
       },
-      "raised2": {
+      "field": {
         "role": "neutral",
-        "displayName": "Pale Cushion",
-        "canonical": "oklch(91.5% 0.023 84.6)",
-        "dark": "#3B3029",
+        "displayName": "Field",
+        "canonical": "#F1EDE6",
+        "oklch": "oklch(94.7% 0.010 81.8)",
         "tonalRamp": [
-          "#0E0B05",
-          "#28231A",
-          "#453F33",
-          "#655D4E",
-          "#887F70",
-          "#ABA496",
-          "#D0CABE",
-          "#F3EEE4"
-        ]
+          "#0C0B09",
+          "#272522",
+          "#44423D",
+          "#64615B",
+          "#85827C",
+          "#A7A59F",
+          "#CBC9C4",
+          "#F0EEEB"
+        ],
+        "dark": "#2E2A26"
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover Stone",
+        "canonical": "#DCD5C8",
+        "oklch": "oklch(87.5% 0.019 83.1)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#28251E",
+          "#464139",
+          "#666156",
+          "#888277",
+          "#AAA49B",
+          "#CDC9C0",
+          "#F1EEE8"
+        ],
+        "dark": "#2C2925"
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Wall Ink",
-        "canonical": "oklch(23.4% 0.016 53.8)",
-        "dark": "#E8DCCB",
+        "displayName": "Charcoal Ink",
+        "canonical": "#24221F",
+        "oklch": "oklch(25.3% 0.006 78.2)",
         "tonalRamp": [
-          "#0E0A08",
-          "#28231F",
-          "#453E3A",
-          "#655C56",
-          "#887E78",
-          "#ABA39D",
-          "#D0C9C4",
-          "#F3EDE9"
-        ]
+          "#0C0B0A",
+          "#262523",
+          "#43423F",
+          "#63615E",
+          "#84827E",
+          "#A7A5A2",
+          "#CAC9C6",
+          "#EFEEEC"
+        ],
+        "dark": "#ECE6DB"
       },
-      "muted": {
+      "ink-2": {
         "role": "neutral",
-        "displayName": "Worn Leather",
-        "canonical": "oklch(36.5% 0.028 58.0)",
-        "dark": "#C2B29C",
+        "displayName": "Second Ink",
+        "canonical": "#5C574F",
+        "oklch": "oklch(45.9% 0.014 79.7)",
         "tonalRamp": [
-          "#100A05",
-          "#2B221B",
-          "#493D34",
-          "#695A50",
-          "#8D7D71",
-          "#B0A197",
-          "#D5C8BF",
-          "#F7ECE4"
-        ]
+          "#0D0B08",
+          "#272520",
+          "#45413B",
+          "#656159",
+          "#87827A",
+          "#A9A49D",
+          "#CCC9C3",
+          "#F1EEE9"
+        ],
+        "dark": "#ABA396"
       },
-      "line": {
+      "rule": {
         "role": "neutral",
-        "displayName": "Seam",
-        "canonical": "oklch(72.6% 0.045 81.0)",
-        "dark": "#4B3E34",
+        "displayName": "Hairline",
+        "canonical": "#CCC4B6",
+        "oklch": "oklch(82.3% 0.021 81.8)",
         "tonalRamp": [
-          "#110A02",
-          "#2C2312",
-          "#4A3E2A",
-          "#6A5B43",
-          "#8D7E64",
-          "#B0A38B",
-          "#D5C9B5",
-          "#F7EDDC"
+          "#0D0B07",
+          "#28241E",
+          "#464138",
+          "#676055",
+          "#888175",
+          "#AAA49A",
+          "#CEC8C0",
+          "#F2EEE7"
+        ],
+        "dark": "#3B3732"
+      },
+      "field-edge": {
+        "role": "neutral",
+        "displayName": "Field Edge",
+        "canonical": "#8A8276",
+        "oklch": "oklch(61.0% 0.020 78.2)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#29241E",
+          "#474139",
+          "#676056",
+          "#898176",
+          "#ABA49A",
+          "#CEC8C0",
+          "#F2EEE7"
+        ],
+        "dark": "#7C7468"
+      },
+      "shell": {
+        "role": "neutral",
+        "displayName": "Basalt Shell",
+        "canonical": "#34302B",
+        "oklch": "oklch(31.2% 0.010 73.5)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272522",
+          "#45413D",
+          "#65605B",
+          "#86827C",
+          "#A8A4A0",
+          "#CCC8C4",
+          "#F1EEEB"
+        ],
+        "dark": "#12110F"
+      },
+      "shell-ink": {
+        "role": "neutral",
+        "displayName": "Shell Ink",
+        "canonical": "#B5ADA0",
+        "oklch": "oklch(75.1% 0.020 80.1)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#28241E",
+          "#464139",
+          "#676055",
+          "#888176",
+          "#AAA49A",
+          "#CEC8C0",
+          "#F2EEE7"
+        ],
+        "dark": "#A39B8E"
+      },
+      "shell-on": {
+        "role": "neutral",
+        "displayName": "Shell On",
+        "canonical": "#F1ECE3",
+        "oklch": "oklch(94.5% 0.013 82.4)",
+        "tonalRamp": [
+          "#0C0B08",
+          "#272521",
+          "#45423C",
+          "#65615A",
+          "#86827A",
+          "#A8A59E",
+          "#CCC9C3",
+          "#F1EEEA"
         ]
       },
-      "oxblood": {
-        "role": "secondary",
-        "displayName": "Majlis Oxblood",
-        "canonical": "oklch(38.2% 0.099 29.2)",
-        "dark": "#D08371",
+      "shell-mark": {
+        "role": "neutral",
+        "displayName": "Shell Mark",
+        "canonical": "#C79B5E",
+        "oklch": "oklch(71.7% 0.095 74.4)",
         "tonalRamp": [
-          "#1D0101",
-          "#3F1510",
-          "#632D26",
-          "#8A483F",
-          "#B16A5F",
-          "#D29288",
-          "#F3BBB1",
-          "#FEE9E5"
+          "#160700",
+          "#362000",
+          "#593B0A",
+          "#7E5920",
+          "#A27A43",
+          "#C19F71",
+          "#E1C49E",
+          "#FFEBCD"
         ]
       },
-      "on-oxblood": {
-        "role": "secondary",
-        "displayName": "Oxblood Cream",
-        "canonical": "oklch(93.1% 0.026 73.2)",
-        "dark": "#1F1915",
-        "tonalRamp": [
-          "#0F0A05",
-          "#29231B",
-          "#473E34",
-          "#665C4F",
-          "#897E71",
-          "#ADA397",
-          "#D2C9BE",
-          "#F5EDE4"
-        ]
-      },
-      "brass": {
-        "role": "primary",
-        "displayName": "Dusk Brass",
-        "canonical": "oklch(65.5% 0.104 82.4)",
-        "dark": "#C9A458",
-        "tonalRamp": [
-          "#120A00",
-          "#302101",
-          "#533B01",
-          "#785706",
-          "#9D7A33",
-          "#BFA065",
-          "#E2C796",
-          "#FEECCB"
-        ]
-      },
-      "brass-hi": {
-        "role": "primary",
-        "displayName": "Lifted Brass",
-        "canonical": "oklch(70.5% 0.106 84.0)",
-        "dark": "#D6B266",
-        "tonalRamp": [
-          "#110A00",
-          "#302101",
-          "#513C0B",
-          "#775802",
-          "#9C7B31",
-          "#BEA064",
-          "#E1C795",
-          "#FEEDCB"
-        ]
-      },
-      "on-brass": {
-        "role": "primary",
-        "displayName": "Ink on Brass",
-        "canonical": "oklch(23.4% 0.016 53.8)",
-        "dark": "#1F1915",
-        "tonalRamp": [
-          "#0E0A08",
-          "#28231F",
-          "#453E3A",
-          "#655C56",
-          "#887E78",
-          "#ABA39D",
-          "#D0C9C4",
-          "#F3EDE9"
-        ]
-      },
-      "indigo": {
-        "role": "tertiary",
-        "displayName": "Night Indigo",
-        "canonical": "oklch(35.1% 0.053 266.5)",
-        "dark": "#28314A",
-        "tonalRamp": [
-          "#060B18",
-          "#1C2436",
-          "#353F57",
-          "#515D7A",
-          "#72809F",
-          "#98A4C1",
-          "#C0CBE3",
-          "#E8EFFE"
-        ]
-      },
-      "indigo-2": {
-        "role": "tertiary",
-        "displayName": "Lifted Indigo",
-        "canonical": "oklch(41.7% 0.063 267.4)",
-        "dark": "#36426A",
-        "tonalRamp": [
-          "#050A1A",
-          "#1B2339",
-          "#343F5B",
-          "#4F5D7F",
-          "#707FA5",
-          "#96A4C6",
-          "#BECAE7",
-          "#E8EEFF"
-        ]
-      },
-      "on-indigo": {
-        "role": "tertiary",
-        "displayName": "Indigo Pale",
-        "canonical": "oklch(93.8% 0.009 279.7)",
-        "dark": "#E2E4EE",
-        "tonalRamp": [
-          "#0B0B0D",
-          "#232427",
-          "#3F3F44",
-          "#5C5D63",
-          "#7F8086",
-          "#A3A4A9",
-          "#C9CACF",
-          "#EDEEF2"
-        ]
-      },
-      "fit-bg": {
+      "fits": {
         "role": "status",
-        "displayName": "Olive",
-        "canonical": "oklch(81.2% 0.060 116.1)",
-        "dark": "#3B4728",
+        "displayName": "Sage",
+        "canonical": "#3F4E33",
+        "oklch": "oklch(40.3% 0.047 131.8)",
         "tonalRamp": [
-          "#0A0D00",
-          "#23260E",
-          "#3E4325",
-          "#5C623D",
-          "#7E855E",
-          "#A2A986",
-          "#C9CEB0",
-          "#EDF2D9"
-        ]
+          "#080D04",
+          "#202819",
+          "#3B4632",
+          "#58674D",
+          "#79886D",
+          "#9DAA92",
+          "#C2CEBA",
+          "#E9F2E2"
+        ],
+        "dark": "#AFC293"
       },
-      "fit-ink": {
+      "tight": {
         "role": "status",
-        "displayName": "Olive Ink",
-        "canonical": "oklch(33.6% 0.058 131.3)",
-        "dark": "#D6DFB3",
+        "displayName": "Amber",
+        "canonical": "#7A5212",
+        "oklch": "oklch(47.2% 0.092 73.4)",
         "tonalRamp": [
-          "#070E02",
-          "#1D2813",
-          "#37452B",
-          "#536444",
-          "#758765",
-          "#9AAB8D",
-          "#C1D0B6",
-          "#E7F3DD"
-        ]
+          "#160700",
+          "#362000",
+          "#593B0D",
+          "#7E5923",
+          "#A17A45",
+          "#C19F72",
+          "#E1C49F",
+          "#FFEBCE"
+        ],
+        "dark": "#E2B261"
       },
-      "tight-bg": {
+      "big": {
         "role": "status",
-        "displayName": "Saffron",
-        "canonical": "oklch(81.2% 0.102 85.8)",
-        "dark": "#57411A",
+        "displayName": "Brick",
+        "canonical": "#8A3322",
+        "oklch": "oklch(44.3% 0.123 33.0)",
         "tonalRamp": [
-          "#110A00",
-          "#2F2202",
-          "#513C04",
-          "#75590B",
-          "#9A7C35",
-          "#BCA167",
-          "#DFC897",
-          "#FEEDC8"
-        ]
-      },
-      "tight-ink": {
-        "role": "status",
-        "displayName": "Saffron Ink",
-        "canonical": "oklch(33.3% 0.066 73.6)",
-        "dark": "#F2D290",
-        "tonalRamp": [
-          "#130900",
-          "#312008",
-          "#513B1E",
-          "#725836",
-          "#977B56",
-          "#B9A080",
-          "#DDC7AB",
-          "#FEEBD4"
-        ]
-      },
-      "big-bg": {
-        "role": "status",
-        "displayName": "Faded Oxblood-Red",
-        "canonical": "oklch(76.3% 0.066 37.8)",
-        "dark": "#5C2C24",
-        "tonalRamp": [
-          "#180502",
-          "#361C14",
-          "#58362B",
-          "#7C5144",
-          "#A27365",
-          "#C39A8D",
-          "#E6C1B6",
-          "#FEE9E3"
-        ]
-      },
-      "big-ink": {
-        "role": "status",
-        "displayName": "Oxblood-Red Ink",
-        "canonical": "oklch(32.9% 0.099 30.7)",
-        "dark": "#F4BCAC",
-        "tonalRamp": [
-          "#1D0100",
-          "#3F150E",
-          "#632D25",
-          "#8A483D",
-          "#B16A5E",
-          "#D29286",
-          "#F4BBB0",
-          "#FEE9E5"
-        ]
+          "#1E0000",
+          "#431209",
+          "#6C2B1E",
+          "#974535",
+          "#BC6755",
+          "#DA8F7E",
+          "#F8B7A9",
+          "#FFE1D5"
+        ],
+        "dark": "#EC9783"
       },
       "floor": {
         "role": "neutral",
         "displayName": "Plan Floor",
-        "canonical": "oklch(91.5% 0.023 84.6)",
-        "dark": "#3B3029",
+        "canonical": "#ECE7DE",
+        "oklch": "oklch(92.9% 0.013 82.4)",
         "tonalRamp": [
-          "#0E0B05",
-          "#28231A",
-          "#453F33",
-          "#655D4E",
-          "#887F70",
-          "#ABA496",
-          "#D0CABE",
-          "#F3EEE4"
+          "#0C0B08",
+          "#272521",
+          "#45423C",
+          "#65615A",
+          "#86827A",
+          "#A8A49E",
+          "#CCC9C3",
+          "#F1EEEA"
         ]
-      },
-      "grid": {
-        "role": "neutral",
-        "displayName": "Plan Grid",
-        "canonical": "oklch(83.1% 0.036 82.9)",
-        "dark": "#463A31",
-        "tonalRamp": [
-          "#0F0A03",
-          "#2A2316",
-          "#473F2E",
-          "#675C49",
-          "#8A7F6A",
-          "#AEA391",
-          "#D2C9B9",
-          "#F5EEE0"
-        ],
-        "purpose": "The ruled grid of the welcome illustration only."
       },
       "dot": {
         "role": "neutral",
-        "displayName": "Plan Dot",
-        "canonical": "oklch(71.9% 0.045 81.0)",
-        "dark": "#5E4E41",
-        "print": "#c8c8c8",
+        "displayName": "Floor Dot",
+        "canonical": "#BDB4A5",
+        "oklch": "oklch(77.3% 0.023 80.7)",
         "tonalRamp": [
-          "#110A02",
-          "#2C2212",
-          "#4A3E2A",
-          "#6A5B43",
-          "#8B7B60",
-          "#AB9C85",
-          "#CFC2AE",
-          "#F7EDDC"
+          "#0E0B06",
+          "#29241D",
+          "#474137",
+          "#686054",
+          "#898174",
+          "#ABA499",
+          "#CEC8BF",
+          "#F2EEE6"
         ],
-        "purpose": "A round dot every 50 cm on every floor drawing: 2D plan, thumbnails, catalog tiles, own-piece preview, 3D floor texture."
+        "dark": "#4A453E"
       },
       "wall": {
         "role": "neutral",
-        "displayName": "Wall Ink",
-        "canonical": "oklch(23.4% 0.016 53.8)",
-        "dark": "#E8DCCB",
+        "displayName": "Wall Poché",
+        "canonical": "#24221F",
+        "oklch": "oklch(25.3% 0.006 78.2)",
         "tonalRamp": [
-          "#0E0A08",
-          "#28231F",
-          "#453E3A",
-          "#655C56",
-          "#887E78",
-          "#ABA39D",
-          "#D0C9C4",
-          "#F3EDE9"
-        ]
+          "#0C0B0A",
+          "#262523",
+          "#43423F",
+          "#63615E",
+          "#84827E",
+          "#A7A5A2",
+          "#CAC9C6",
+          "#EFEEEC"
+        ],
+        "dark": "#8A8276"
       },
       "window": {
-        "role": "tertiary",
-        "displayName": "Window Indigo",
-        "canonical": "oklch(35.1% 0.053 266.5)",
-        "dark": "#8EA0CF",
+        "role": "neutral",
+        "displayName": "Window Line",
+        "canonical": "#6F8591",
+        "oklch": "oklch(60.3% 0.031 231.8)",
         "tonalRamp": [
-          "#060B18",
-          "#1C2436",
-          "#353F57",
-          "#515D7A",
-          "#72809F",
-          "#98A4C1",
-          "#C0CBE3",
-          "#E8EFFE"
-        ]
+          "#050C11",
+          "#1B272D",
+          "#35454D",
+          "#51646F",
+          "#718691",
+          "#96A8B2",
+          "#BDCCD4",
+          "#E5F1F7"
+        ],
+        "dark": "#8FA6B2"
       },
       "door": {
         "role": "neutral",
-        "displayName": "Door Umber",
-        "canonical": "oklch(48.0% 0.033 65.2)",
-        "dark": "#A89580",
+        "displayName": "Door Swing",
+        "canonical": "#6B655C",
+        "oklch": "oklch(51.0% 0.016 78.2)",
         "tonalRamp": [
-          "#110A04",
-          "#2C2218",
-          "#4A3D31",
-          "#6A5A4C",
-          "#8E7D6D",
-          "#B1A293",
-          "#D5C8BC",
-          "#F8ECE2"
+          "#0D0B08",
+          "#282520",
+          "#46413B",
+          "#666058",
+          "#878179",
+          "#A9A49D",
+          "#CDC8C2",
+          "#F1EEE9"
+        ],
+        "dark": "#9C9488"
+      },
+      "piece": {
+        "role": "neutral",
+        "displayName": "Piece Fill",
+        "canonical": "#BCB4A6",
+        "oklch": "oklch(77.3% 0.022 81.8)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#28241E",
+          "#474138",
+          "#676055",
+          "#888175",
+          "#AAA499",
+          "#CEC8BF",
+          "#F2EEE7"
+        ]
+      },
+      "piece-on": {
+        "role": "neutral",
+        "displayName": "Piece Fill, Current",
+        "canonical": "#6E655A",
+        "oklch": "oklch(51.2% 0.020 72.9)",
+        "tonalRamp": [
+          "#0E0B07",
+          "#29241E",
+          "#474139",
+          "#686056",
+          "#8A8176",
+          "#ABA49A",
+          "#CEC8C0",
+          "#F3EEE7"
+        ]
+      },
+      "bronze-dark": {
+        "role": "primary",
+        "displayName": "Cast Bronze (dark)",
+        "canonical": "#C79B5E",
+        "oklch": "oklch(71.7% 0.095 74.4)",
+        "tonalRamp": [
+          "#160700",
+          "#362000",
+          "#593B0A",
+          "#7E5920",
+          "#A27A43",
+          "#C19F71",
+          "#E1C49E",
+          "#FFEBCD"
+        ]
+      },
+      "bronze-hi-dark": {
+        "role": "primary",
+        "displayName": "Bronze Pressed (dark)",
+        "canonical": "#D3A96C",
+        "oklch": "oklch(76.0% 0.093 75.9)",
+        "tonalRamp": [
+          "#160700",
+          "#352000",
+          "#583C0B",
+          "#7D5A21",
+          "#A07B44",
+          "#C09F71",
+          "#E0C59F",
+          "#FFEBCD"
+        ]
+      },
+      "bronze-ink-dark": {
+        "role": "primary",
+        "displayName": "Bronze Ink (dark)",
+        "canonical": "#D5AE76",
+        "oklch": "oklch(77.3% 0.086 75.9)",
+        "tonalRamp": [
+          "#150800",
+          "#342101",
+          "#563C12",
+          "#7B5A28",
+          "#9E7C4A",
+          "#BEA075",
+          "#DEC5A2",
+          "#FFEBD0"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Stone Ground (dark)",
+        "canonical": "#1E1C19",
+        "oklch": "oklch(22.8% 0.006 78.2)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262523",
+          "#43423F",
+          "#63615D",
+          "#84827E",
+          "#A7A5A1",
+          "#CAC9C6",
+          "#F0EEEC"
+        ]
+      },
+      "sheet-dark": {
+        "role": "neutral",
+        "displayName": "Plan Sheet (dark)",
+        "canonical": "#282521",
+        "oklch": "oklch(26.6% 0.009 75.2)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272522",
+          "#44423E",
+          "#64615C",
+          "#85827D",
+          "#A7A4A0",
+          "#CBC9C5",
+          "#F0EEEB"
+        ]
+      },
+      "field-dark": {
+        "role": "neutral",
+        "displayName": "Field (dark)",
+        "canonical": "#2E2A26",
+        "oklch": "oklch(28.8% 0.009 67.4)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272522",
+          "#45413E",
+          "#65605C",
+          "#86817D",
+          "#A8A4A0",
+          "#CCC8C5",
+          "#F1EEEB"
+        ]
+      },
+      "hover-dark": {
+        "role": "neutral",
+        "displayName": "Hover Stone (dark)",
+        "canonical": "#2C2925",
+        "oklch": "oklch(28.3% 0.008 75.2)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272522",
+          "#44423E",
+          "#64615C",
+          "#85827D",
+          "#A7A4A1",
+          "#CBC9C5",
+          "#F0EEEB"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Charcoal Ink (dark)",
+        "canonical": "#ECE6DB",
+        "oklch": "oklch(92.7% 0.016 82.8)",
+        "tonalRamp": [
+          "#0D0B08",
+          "#272520",
+          "#45413B",
+          "#656158",
+          "#878278",
+          "#A9A49C",
+          "#CCC9C2",
+          "#F1EEE9"
+        ]
+      },
+      "ink-2-dark": {
+        "role": "neutral",
+        "displayName": "Second Ink (dark)",
+        "canonical": "#ABA396",
+        "oklch": "oklch(71.9% 0.021 80.1)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#28241E",
+          "#474138",
+          "#676055",
+          "#888176",
+          "#AAA49A",
+          "#CEC8C0",
+          "#F2EEE7"
+        ]
+      },
+      "rule-dark": {
+        "role": "neutral",
+        "displayName": "Hairline (dark)",
+        "canonical": "#3B3732",
+        "oklch": "oklch(33.9% 0.010 73.6)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272522",
+          "#45413D",
+          "#65605B",
+          "#86827C",
+          "#A8A4A0",
+          "#CCC8C5",
+          "#F0EEEB"
+        ]
+      },
+      "field-edge-dark": {
+        "role": "neutral",
+        "displayName": "Field Edge (dark)",
+        "canonical": "#7C7468",
+        "oklch": "oklch(56.3% 0.021 78.1)",
+        "tonalRamp": [
+          "#0E0B07",
+          "#29241E",
+          "#474139",
+          "#676055",
+          "#898176",
+          "#ABA49A",
+          "#CEC8C0",
+          "#F2EEE7"
+        ]
+      },
+      "shell-dark": {
+        "role": "neutral",
+        "displayName": "Basalt Shell (dark)",
+        "canonical": "#12110F",
+        "oklch": "oklch(17.8% 0.004 84.6)",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262524",
+          "#434240",
+          "#62615F",
+          "#838280",
+          "#A6A5A3",
+          "#CAC9C7",
+          "#EFEEED"
+        ]
+      },
+      "shell-ink-dark": {
+        "role": "neutral",
+        "displayName": "Shell Ink (dark)",
+        "canonical": "#A39B8E",
+        "oklch": "oklch(69.3% 0.021 80.1)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#28241E",
+          "#474138",
+          "#676055",
+          "#888176",
+          "#AAA49A",
+          "#CEC8C0",
+          "#F2EEE7"
+        ]
+      },
+      "fits-dark": {
+        "role": "status",
+        "displayName": "Sage (dark)",
+        "canonical": "#AFC293",
+        "oklch": "oklch(78.7% 0.067 125.8)",
+        "tonalRamp": [
+          "#080D01",
+          "#202911",
+          "#3B4727",
+          "#586840",
+          "#798960",
+          "#9DAB88",
+          "#C2CFB1",
+          "#E9F3DB"
+        ]
+      },
+      "tight-dark": {
+        "role": "status",
+        "displayName": "Amber (dark)",
+        "canonical": "#E2B261",
+        "oklch": "oklch(79.1% 0.114 79.0)",
+        "tonalRamp": [
+          "#170700",
+          "#371F00",
+          "#5B3B00",
+          "#815900",
+          "#A47A2E",
+          "#C39F63",
+          "#E3C494",
+          "#FFEBC5"
+        ]
+      },
+      "big-dark": {
+        "role": "status",
+        "displayName": "Brick (dark)",
+        "canonical": "#EC9783",
+        "oklch": "oklch(75.8% 0.107 33.9)",
+        "tonalRamp": [
+          "#1C0200",
+          "#40160D",
+          "#672F23",
+          "#914A3A",
+          "#B66B5A",
+          "#D49282",
+          "#F2BAAC",
+          "#FFE3D8"
+        ]
+      },
+      "dot-dark": {
+        "role": "neutral",
+        "displayName": "Floor Dot (dark)",
+        "canonical": "#4A453E",
+        "oklch": "oklch(39.3% 0.013 76.5)",
+        "tonalRamp": [
+          "#0D0B08",
+          "#272521",
+          "#45413C",
+          "#65605A",
+          "#87817A",
+          "#A9A49E",
+          "#CCC8C3",
+          "#F1EEEA"
+        ]
+      },
+      "wall-dark": {
+        "role": "neutral",
+        "displayName": "Wall Poché (dark)",
+        "canonical": "#8A8276",
+        "oklch": "oklch(61.0% 0.020 78.2)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#29241E",
+          "#474139",
+          "#676056",
+          "#898176",
+          "#ABA49A",
+          "#CEC8C0",
+          "#F2EEE7"
+        ]
+      },
+      "window-dark": {
+        "role": "neutral",
+        "displayName": "Window Line (dark)",
+        "canonical": "#8FA6B2",
+        "oklch": "oklch(71.1% 0.031 230.5)",
+        "tonalRamp": [
+          "#050C10",
+          "#1B272D",
+          "#35454D",
+          "#51656F",
+          "#718691",
+          "#96A8B2",
+          "#BDCCD4",
+          "#E5F1F7"
+        ]
+      },
+      "door-dark": {
+        "role": "neutral",
+        "displayName": "Door Swing (dark)",
+        "canonical": "#9C9488",
+        "oklch": "oklch(67.0% 0.020 78.2)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#28241E",
+          "#474139",
+          "#676056",
+          "#888176",
+          "#AAA49B",
+          "#CEC8C0",
+          "#F2EEE7"
+        ]
+      },
+      "print-paper": {
+        "role": "neutral",
+        "displayName": "Print Paper",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
         ]
       }
     },
-    "themes": {
-      "light": "default (:root)",
-      "dark": "prefers-color-scheme: dark; each colorMeta entry carries its dark value",
-      "print": "layout sheet only: white ground, #111 ink, #c8c8c8 plan dots"
-    },
     "typographyMeta": {
-      "display": {
-        "displayName": "Wordmark",
-        "purpose": "The oxblood Arcasa wordmark on the welcome screen only."
-      },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Screen titles and the editable home name."
+        "purpose": "Home name on Rooms, pane, dialog and sheet titles. The largest of the three sizes."
       },
       "title": {
-        "displayName": "Pane Title",
-        "purpose": "Pane titles; 19-24px variants for cards, dialogs, inspector."
-      },
-      "title-sm": {
-        "displayName": "Card Title",
-        "purpose": "Home card titles."
-      },
-      "arabic-line": {
-        "displayName": "Arabic Line",
-        "purpose": "The home's Arabic name in oxblood, directly under the title, right-to-left."
+        "displayName": "Title",
+        "purpose": "Names, prices, buttons: body size distinguished by weight 500/600."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Running text and inputs (16px keeps iOS from zooming)."
+        "purpose": "Running text and notes, 60ch max."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Buttons, chips, fields, fit pills; 12-15px at 700."
+        "purpose": "Tracked caps for column heads, fit words, key-strip names, save state, small buttons; 0.02em without caps for meta lines."
       },
-      "fine": {
-        "displayName": "Fine",
-        "purpose": "Muted footnotes, meta and hints."
+      "label-ar": {
+        "displayName": "Label (Arabic)",
+        "purpose": "The small size in Arabic: 13px, no tracking, no case, body line-height 1.65."
       },
-      "figure": {
-        "displayName": "Figure",
-        "purpose": "The list total; prices elsewhere are 800 tabular at 15-17px."
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "ARCASA on the welcome screen; the bar brandmark is 16px at 0.14em."
       }
     },
     "shadows": [
       {
         "name": "float",
-        "value": "0 14px 34px -14px rgba(36,28,23,.45), 0 2px 6px -2px rgba(36,28,23,.18)",
-        "dark": "0 16px 36px -14px rgba(0,0,0,.7), 0 2px 6px -2px rgba(0,0,0,.4)",
-        "purpose": "Floating chrome only: tab bar, dialogs, toast."
+        "value": "0 18px 40px -18px rgba(36,34,31,.45), 0 2px 8px -4px rgba(36,34,31,.2)",
+        "purpose": "Dialogs and the toast only; never cards or rows."
       },
       {
-        "name": "lift",
-        "value": "0 12px 24px -16px rgba(36,28,23,.42)",
-        "dark": "0 12px 24px -16px rgba(0,0,0,.6)",
-        "purpose": "Hover only (fine pointer), on tiles that open something: room tiles, home cards, total tiles; paired with a 2px rise."
-      }
-    ],
-    "focus": [
+        "name": "float-dark",
+        "value": "0 18px 40px -18px rgba(0,0,0,.75), 0 2px 8px -4px rgba(0,0,0,.4)",
+        "purpose": "The same float in dark mode."
+      },
       {
-        "name": "focus-ring",
-        "value": "outline: 2.5px solid var(--oxblood); outline-offset: 2px",
-        "purpose": "Every focusable element."
+        "name": "scrim",
+        "value": "rgba(30,28,25,.42)",
+        "purpose": "Dialog backdrop."
+      },
+      {
+        "name": "swatch-edge",
+        "value": "inset 0 0 0 1px rgba(0,0,0,.18)",
+        "purpose": "Keeps finish and photo-match chips legible on stone."
+      },
+      {
+        "name": "swatch-edge-colour",
+        "value": "inset 0 0 0 1px rgba(0,0,0,.2)",
+        "purpose": "The edge on colour-option swatches."
+      },
+      {
+        "name": "photo-crop-scrim",
+        "value": "0 0 0 1.5px #24221F, 0 0 0 100vmax rgba(20,18,16,.5)",
+        "purpose": "Dims the photo outside the crop box in photo match."
+      },
+      {
+        "name": "scanner-panel",
+        "value": "rgba(18,17,15,.8) / rgba(18,17,15,.84)",
+        "purpose": "Basalt glass behind camera-UI controls over live video."
+      },
+      {
+        "name": "scanner-card",
+        "value": "0 24px 60px rgba(0,0,0,.5)",
+        "purpose": "The scanner's result card over live video."
       }
     ],
     "motion": [
       {
         "name": "ease",
         "value": "cubic-bezier(.16,1,.3,1)",
-        "purpose": "The one easing curve: slow, settling."
+        "purpose": "The one easing for every transition and animation."
       },
       {
-        "name": "state",
-        "value": ".2s",
-        "purpose": "Background and colour transitions on buttons, segments, tiles."
-      },
-      {
-        "name": "hover-step",
-        "value": "translateY(-1px), 150ms; (hover:hover) and (pointer:fine) only",
-        "purpose": "Buttons, icon buttons, shape buttons, the room switcher face."
+        "name": "hover",
+        "value": "150ms",
+        "purpose": "Background and border changes on buttons and rows."
       },
       {
         "name": "press",
-        "value": "translateY(1px) scale(.985), 90ms in; 120ms back",
-        "purpose": "Buttons, icon buttons, shape buttons, tiles that open something."
-      },
-      {
-        "name": "tile-lift",
-        "value": "translateY(-2px) + lift shadow, 180ms; fine pointer only",
-        "purpose": "Room tiles, home cards, total tiles."
-      },
-      {
-        "name": "thumb-zoom",
-        "value": "scale(1.03) inside the frame, .6s in / .4s out",
-        "purpose": "Home card plan thumbnails on hover."
-      },
-      {
-        "name": "tab-slide",
-        "value": "brass pill translateX by tab index, .24s; mirrored under dir=rtl",
-        "purpose": "The tab bar's active pill slides between tabs."
+        "value": "80-120ms translateY(1px)",
+        "purpose": "Button press."
       },
       {
         "name": "pane-in",
-        "value": "paneIn .32s: fade up 8px",
-        "purpose": "Switching panes and the board."
-      },
-      {
-        "name": "deal",
-        "value": "deal .24s: from opacity .35, translateY(6px) scale(.985)",
-        "purpose": "A new selection re-deals the piece tile."
-      },
-      {
-        "name": "settle",
-        "value": "settle .5s: from opacity 0, translateY(-14px) scale(.96)",
-        "purpose": "A newly placed piece settles once on the plan."
+        "value": "300ms fade + 6px rise",
+        "purpose": "Switching panes."
       },
       {
         "name": "sheet-up",
-        "value": "sheetUp .45-.5s: fade up 24px",
-        "purpose": "Dialogs and scanner cards."
+        "value": "400ms fade + 20px rise",
+        "purpose": "Dialogs opening."
       },
       {
-        "name": "weave",
-        "value": "weave 1.6s infinite, threads staggered .1s from the start edge",
-        "purpose": "Loading: the band weaves itself."
+        "name": "settle",
+        "value": "500-900ms",
+        "purpose": "Pieces settling onto the plan; launch and scan-complete pieces."
       },
       {
-        "name": "loom",
-        "value": "floor fadeIn .6s; walls draw 1.1s from .15s; door fades in at 1s; pieces settle .8s staggered .14s from 1.05s; threads threadIn .55s staggered .07s per column and .12s per thread; hold max(2.8s, 1.5s + 140ms per piece + .7s); fadeOut .45s",
-        "purpose": "The scan-complete signature moment."
+        "name": "draw",
+        "value": "1000-1100ms stroke-dashoffset",
+        "purpose": "Walls drawing themselves at launch and scan complete."
       },
       {
         "name": "reduced-motion",
-        "value": "prefers-reduced-motion: animations .01ms and one iteration, transitions off, loom shown finished, hold 700ms",
-        "purpose": "Motion is never load-bearing."
+        "value": "transitions off; animations 0.01ms",
+        "purpose": "End states land immediately and end events still fire."
       }
     ],
     "breakpoints": [
       {
-        "name": "sheet",
+        "name": "sheet-dialog",
         "value": "max-width: 640px",
         "purpose": "Dialogs become bottom sheets."
       },
       {
-        "name": "roomsheet",
+        "name": "sheet-stack",
         "value": "max-width: 700px",
-        "purpose": "Layout sheet room blocks stack."
+        "purpose": "Layout sheet stacks plan over table."
       },
       {
-        "name": "wide",
-        "value": "min-width: 1000px",
-        "purpose": "Two-column editor: side column clamp(400px,33vw,470px) with tab bar and open pane, sticky plan tile rising to the title row; tab bar docks; --gap 18px."
-      }
-    ],
-    "minimums": {
-      "touchTarget": "44px",
-      "planLabelOnScreen": "11px",
-      "inputFontSize": "16px"
-    },
-    "fonts": {
-      "family": "Almarai",
-      "weights": [
-        400,
-        700,
-        800
-      ],
-      "subsets": [
-        "arabic",
-        "latin"
-      ],
-      "hosting": "self-hosted woff2 in public/fonts, font-display: swap"
-    },
-    "layout": {
-      "gap": {
-        "phone": "14px",
-        "wide": "18px",
-        "token": "--gap"
+        "name": "photo-match-split",
+        "value": "min-width: 760px"
       },
-      "tileRadius": "28px",
-      "innerDrawingRadius": "20px (tile radius less 8px inset)",
-      "roomTileMin": "158px",
-      "homeTileMin": "320px",
-      "planDotStep": "50cm"
-    }
+      {
+        "name": "two-column",
+        "value": "min-width: 1000px",
+        "purpose": "Editor splits: pane left, sticky plan right; inline tab bar."
+      }
+    ]
   },
   "components": [
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one brass action on a surface.",
-      "html": "<button class=\"ds-btn ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/></svg>Scan a room</button>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:999px;font:700 15px Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .12s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1)} .ds-btn:active{transform:translateY(1px) scale(.985);transition-duration:90ms} .ds-btn:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-btn-primary{background:var(--brass,#B08A3E);color:var(--on-brass,#241C17)} .ds-btn-primary:hover{background:var(--brass-hi,#BF9A4C)} @media (hover:hover) and (pointer:fine){.ds-btn:hover{transform:translateY(-1px);transition-duration:150ms}} @media (prefers-reduced-motion:reduce){.ds-btn{transition:none}}"
+      "description": "The one next action per screen: bronze fill, 44px min height.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Add a room</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--rule,#CCC4B6);border-radius:10px;background:transparent;color:var(--ink,#24221F);font:500 16px/1 Alexandria,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .15s cubic-bezier(.16,1,.3,1),border-color .15s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1)} .ds-btn-primary{background:var(--bronze,#8C6A3E);border-color:var(--bronze,#8C6A3E);color:var(--on-bronze,#FBF7F0)} .ds-btn-primary:hover{background:var(--bronze-hi,#7E5F37);border-color:var(--bronze-hi,#7E5F37)} .ds-btn:active{transform:translateY(1px)} .ds-btn:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
     },
     {
-      "name": "Quiet Button",
+      "name": "Secondary Button",
       "kind": "button",
-      "refersTo": "button-quiet",
-      "description": "Secondary actions on cushion.",
-      "html": "<button class=\"ds-btn-quiet\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"9\" width=\"18\" height=\"6\" rx=\"1.5\"/><path d=\"M7 9v3M11 9v3M15 9v3\"/></svg>Enter sizes</button>",
-      "css": ".ds-btn-quiet{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--edge,#AD9C80);border-radius:999px;background:var(--raised,#E1D7C4);color:var(--ink,#241C17);font:700 15px Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .12s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1)} .ds-btn-quiet:hover{background:var(--raised2,#EAE2D2)} .ds-btn-quiet:active{transform:translateY(1px) scale(.985);transition-duration:90ms} .ds-btn-quiet:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} @media (hover:hover) and (pointer:fine){.ds-btn-quiet:hover{transform:translateY(-1px);transition-duration:150ms}} @media (prefers-reduced-motion:reduce){.ds-btn-quiet{transition:none}}"
+      "refersTo": "button-secondary",
+      "description": "Hairline-outlined quiet action; stone wash on hover.",
+      "html": "<button class=\"ds-btn2\">Copy shopping list</button>",
+      "css": ".ds-btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--rule,#CCC4B6);border-radius:10px;background:transparent;color:var(--ink,#24221F);font:500 16px/1 Alexandria,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .15s cubic-bezier(.16,1,.3,1)} .ds-btn2:hover{background:var(--hover,#DCD5C8)} .ds-btn2:active{transform:translateY(1px)} .ds-btn2:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
     },
     {
-      "name": "Danger Button",
+      "name": "Small Button",
       "kind": "button",
-      "refersTo": "button-danger",
-      "description": "Oxblood ring; fills only when armed.",
-      "html": "<button class=\"ds-btn-danger\">Delete home</button> <button class=\"ds-btn-danger ds-armed\">Tap again to delete</button>",
-      "css": ".ds-btn-danger{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:var(--oxblood,#6E2A22);box-shadow:inset 0 0 0 1.5px var(--oxblood,#6E2A22);font:700 15px Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer} .ds-btn-danger.ds-armed,.ds-btn-danger:focus-visible{background:var(--oxblood,#6E2A22);color:var(--on-oxblood,#F3E6D6);outline:0}"
-    },
-    {
-      "name": "Room Chip",
-      "kind": "chip",
-      "refersTo": "chip",
-      "description": "Cushion pill; oxblood when selected.",
-      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">Living room</button><button class=\"ds-chip\" aria-pressed=\"false\">Bedroom</button><button class=\"ds-chip\" aria-pressed=\"false\">Study</button></div>",
-      "css": ".ds-chips{display:flex;gap:8px} .ds-chip{min-height:40px;border:1px solid var(--edge,#AD9C80);border-radius:999px;padding:0 16px;background:var(--raised,#E1D7C4);color:var(--ink,#241C17);font:700 14px Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer} .ds-chip:hover{background:var(--raised2,#EAE2D2)} .ds-chip[aria-pressed=true]{background:var(--oxblood,#6E2A22);color:var(--on-oxblood,#F3E6D6)} .ds-chip:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px}"
-    },
-    {
-      "name": "Fit Pills",
-      "kind": "chip",
-      "refersTo": "fit-fits",
-      "description": "Colour plus ring form plus words: solid fits, dashed tight, struck too big.",
-      "html": "<div class=\"ds-fits\"><span class=\"ds-fit\">Everything fits</span><span class=\"ds-fit ds-tight\">Tight fit</span><span class=\"ds-fit ds-big\">Too big</span></div>",
-      "css": ".ds-fits{display:flex;gap:8px;flex-wrap:wrap} .ds-fit{display:inline-flex;align-items:center;gap:6px;font:700 13px/1.2 Almarai,'Segoe UI',system-ui,sans-serif;border-radius:999px;padding:4px 10px 4px 6px;background:var(--fit-bg,#BFC79B);color:var(--fit-ink,#2C3D1C)} .ds-fit::before{content:'';width:12px;height:12px;border-radius:50%;border:2px solid currentColor;flex:none} .ds-tight{background:var(--tight-bg,#DFBD72);color:var(--tight-ink,#4A3006)} .ds-tight::before{border-style:dashed} .ds-big{background:var(--big-bg,#D8A494);color:var(--big-ink,#5E1B12)} .ds-big::before{background:linear-gradient(135deg,transparent 43%,currentColor 43% 57%,transparent 57%)}"
+      "refersTo": "button-small",
+      "description": "Outlined, tracked caps at label size, still a 44px target.",
+      "html": "<button class=\"ds-btn-s\">Edit</button>",
+      "css": ".ds-btn-s{min-height:44px;padding:0 14px;border:1px solid var(--rule,#CCC4B6);border-radius:10px;background:transparent;color:var(--ink,#24221F);font:500 12px/1 Alexandria,'Segoe UI',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer} .ds-btn-s:hover{background:var(--hover,#DCD5C8)} .ds-btn-s:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
     },
     {
       "name": "Text Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "Pale cushion field with an oxblood focus border.",
-      "html": "<label class=\"ds-field\">Home name<input class=\"ds-input\" placeholder=\"e.g. Marina flat\"></label>",
-      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font:700 14px Almarai,'Segoe UI',system-ui,sans-serif;color:var(--ink,#241C17)} .ds-input{border:1.5px solid var(--field-edge,#725F4A);background:var(--raised2,#EAE2D2);border-radius:14px;min-height:48px;padding:0 14px;font:400 16px Almarai,'Segoe UI',system-ui,sans-serif;color:var(--ink,#241C17);caret-color:var(--oxblood,#6E2A22)} .ds-input::placeholder{color:var(--muted,#4A3B30);opacity:1} .ds-input:focus{border-color:var(--oxblood,#6E2A22);outline:0}"
+      "description": "Field fill, field-edge border, tracked-cap label above, ink focus.",
+      "html": "<label class=\"ds-field\"><span>Room name</span><input placeholder=\"Living room\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-field span{font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2,#5C574F)} .ds-field input{min-height:48px;padding:0 14px;border:1px solid var(--field-edge,#8A8276);border-radius:10px;background:var(--field,#F1EDE6);color:var(--ink,#24221F);font:400 16px Alexandria,'Segoe UI',system-ui,sans-serif;caret-color:var(--bronze,#8C6A3E)} .ds-field input::placeholder{color:var(--ink-2,#5C574F)} .ds-field input:focus{border-color:var(--ink,#24221F);outline:2px solid var(--ink,#24221F);outline-offset:-1px}"
     },
     {
-      "name": "Floating Tab Bar",
+      "name": "Segmented Control",
+      "kind": "chip",
+      "refersTo": "segmented-active",
+      "description": "Hairline frame; the chosen segment is filled ink.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">Plan</button><button aria-pressed=\"false\">3D</button></div>",
+      "css": ".ds-seg{display:inline-flex;border:1px solid var(--rule,#CCC4B6);border-radius:10px;padding:3px;gap:2px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-seg button{min-height:40px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--ink-2,#5C574F);font:500 16px/1 inherit;cursor:pointer;transition:background-color .2s,color .2s} .ds-seg button:not([aria-pressed=true]):hover{background:var(--hover,#DCD5C8);color:var(--ink,#24221F)} .ds-seg button[aria-pressed=true]{background:var(--ink,#24221F);color:var(--ground,#E4DED3)} .ds-seg button:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
+    },
+    {
+      "name": "Tab Bar",
       "kind": "nav",
-      "refersTo": "tabbar",
-      "description": "Indigo pill at the thumb; one brass pill slides to the active tab; oxblood count badge.",
-      "html": "<nav class=\"ds-tabbar\" style=\"--ti:1\"><button aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M11 4v16M11 12h9\"/></svg>Rooms</button><button aria-pressed=\"true\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m12 3 9 5-9 5-9-5z\"/><path d=\"m3 13 9 5 9-5\"/></svg>Plan</button><button aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z\"/></svg>Furniture</button><button aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8h14l-1 12H6z\"/><path d=\"M9 8a3 3 0 0 1 6 0\"/></svg>List<span class=\"ds-count\">8</span></button></nav>",
-      "css": ".ds-tabbar{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;height:68px;max-width:520px;border-radius:34px;background:var(--indigo,#2E3A57);box-shadow:0 14px 34px -14px rgba(36,28,23,.45),0 2px 6px -2px rgba(36,28,23,.18)} .ds-tabbar button{position:relative;border:0;border-radius:28px;background:transparent;color:var(--on-indigo,#E9EAF1);font:700 12px Almarai,'Segoe UI',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;transition:background-color .3s cubic-bezier(.16,1,.3,1),color .3s cubic-bezier(.16,1,.3,1)} .ds-tabbar::before{content:'';position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 24px) / 4);border-radius:28px;background:var(--brass,#B08A3E);transform:translateX(calc(var(--ti,0) * (100% + 4px)));transition:transform .24s cubic-bezier(.16,1,.3,1)} .ds-tabbar button[aria-pressed=true]{color:var(--on-brass,#241C17)} .ds-tabbar button:not([aria-pressed=true]):hover{background:var(--indigo-2,#3D4B6F)} .ds-tabbar button:focus-visible{outline:2.5px solid var(--on-indigo,#E9EAF1);outline-offset:-4px} .ds-count{position:absolute;top:6px;right:calc(50% - 26px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--oxblood,#6E2A22);color:var(--on-oxblood,#F3E6D6);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center} .ds-tabbar button{z-index:1;background:transparent}"
+      "refersTo": "tab-bar",
+      "description": "Basalt shell, four tabs, bronze underline on the active one.",
+      "html": "<nav class=\"ds-tabs\"><button aria-pressed=\"true\">Rooms</button><button>Plan</button><button>Furniture</button><button>List<span>8</span></button></nav>",
+      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(4,1fr);height:64px;padding:4px 8px;background:var(--shell,#34302B);font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-tabs button{position:relative;border:0;border-radius:10px;background:transparent;color:var(--shell-ink,#B5ADA0);font-weight:500;font-size:12px;letter-spacing:.04em;cursor:pointer;transition:color .2s} .ds-tabs button::after{content:'';position:absolute;left:50%;bottom:4px;width:18px;height:2px;margin-left:-9px;border-radius:1px;background:var(--shell-mark,#C79B5E);transform:scaleX(0);transition:transform .25s cubic-bezier(.16,1,.3,1)} .ds-tabs button[aria-pressed=true],.ds-tabs button:hover{color:var(--shell-on,#F1ECE3)} .ds-tabs button[aria-pressed=true]::after{transform:none} .ds-tabs span{margin-left:4px;display:inline-block;min-width:18px;height:18px;border-radius:9px;background:var(--shell-mark,#C79B5E);color:#1E1C19;font-weight:600;line-height:18px} .ds-tabs button:focus-visible{outline:2px solid var(--shell-on,#F1ECE3);outline-offset:-3px}"
     },
     {
-      "name": "Room Tile",
-      "kind": "card",
-      "refersTo": "card",
-      "description": "A cushion tile with the room's dotted plan on top and its figures beneath; lifts on hover.",
-      "html": "<button class=\"ds-room\"><svg viewBox=\"-14 -14 548 438\"><path d=\"M0 0h0M50 0h0M100 0h0M150 0h0M200 0h0M250 0h0M300 0h0M350 0h0M400 0h0M450 0h0M500 0h0M0 50h0M50 50h0M100 50h0M150 50h0M200 50h0M250 50h0M300 50h0M350 50h0M400 50h0M450 50h0M500 50h0M0 100h0M50 100h0M100 100h0M150 100h0M200 100h0M250 100h0M300 100h0M350 100h0M400 100h0M450 100h0M500 100h0M0 150h0M50 150h0M100 150h0M150 150h0M200 150h0M250 150h0M300 150h0M350 150h0M400 150h0M450 150h0M500 150h0M0 200h0M50 200h0M100 200h0M150 200h0M200 200h0M250 200h0M300 200h0M350 200h0M400 200h0M450 200h0M500 200h0M0 250h0M50 250h0M100 250h0M150 250h0M200 250h0M250 250h0M300 250h0M350 250h0M400 250h0M450 250h0M500 250h0M0 300h0M50 300h0M100 300h0M150 300h0M200 300h0M250 300h0M300 300h0M350 300h0M400 300h0M450 300h0M500 300h0M0 350h0M50 350h0M100 350h0M150 350h0M200 350h0M250 350h0M300 350h0M350 350h0M400 350h0M450 350h0M500 350h0M0 400h0M50 400h0M100 400h0M150 400h0M200 400h0M250 400h0M300 400h0M350 400h0M400 400h0M450 400h0M500 400h0\" fill=\"none\" stroke=\"var(--dot,#B3A285)\" stroke-linecap=\"round\" stroke-width=\"8\"/><rect x=\"60\" y=\"300\" width=\"220\" height=\"90\" rx=\"14\" fill=\"#8A93A3\"/><circle cx=\"440\" cy=\"80\" r=\"45\" fill=\"#B98A5A\"/><path d=\"M200 40h200v150h-70v-70H200z\" fill=\"#6E7480\" stroke-linejoin=\"round\"/><rect width=\"520\" height=\"410\" rx=\"14\" fill=\"none\" stroke=\"var(--wall,#241C17)\" stroke-width=\"14\"/></svg><span class=\"ds-info\"><span class=\"ds-top\"><b>Living room</b><span class=\"ds-price\">AED 5,290</span></span><small>520 × 410 cm · 4 pieces</small></span></button>",
-      "css": ".ds-room{display:flex;flex-direction:column;gap:10px;width:220px;background:var(--raised,#E1D7C4);color:var(--ink,#241C17);border:1px solid var(--edge,#AD9C80);border-radius:28px;padding:8px 8px 14px;text-align:start;font-family:Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .2s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1),box-shadow .12s cubic-bezier(.16,1,.3,1)} .ds-room:active{transform:translateY(1px) scale(.985);transition-duration:90ms} @media (hover:hover) and (pointer:fine){.ds-room:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px rgba(36,28,23,.42);transition-duration:180ms}} .ds-room:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-room svg{display:block;width:100%;height:auto;aspect-ratio:4/3;background:var(--floor,#EAE2D2);border-radius:20px;padding:16px;box-sizing:border-box} .ds-info{display:flex;flex-direction:column;gap:4px;padding-inline:8px} .ds-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px} .ds-info b{font-size:17px;font-weight:800} .ds-info small{font-size:13px;color:var(--muted,#4A3B30)} .ds-price{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}"
-    },
-    {
-      "name": "Piece Tile",
+      "name": "Area Schedule",
       "kind": "custom",
-      "refersTo": "tile",
-      "description": "The board's compact selected-piece tile: one-line name, shape and floor size, price, fit pill with its reason, one row of 44px icon buttons with Remove as the ringed danger icon; re-deals with a 240ms settle.",
-      "html": "<section class=\"ds-piece\"><div class=\"ds-ph\"><span class=\"ds-sw\"></span><span class=\"ds-pt\"><b>Corniche corner sofa</b><small>L-shape · 260 × 170 cm</small></span><strong>AED 3,950</strong></div><div class=\"ds-reason\"><span class=\"ds-fitp\">Fits</span>Clear of the walls and the door swing</div><div class=\"ds-acts\"><button class=\"ds-ib\" aria-label=\"Rotate\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 12a8 8 0 1 1-2.3-5.7L20 8\"/><path d=\"M20 3v5h-5\"/></svg></button><button class=\"ds-ib\" aria-label=\"Flip\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v18\"/><path d=\"M8 7l-4 5 4 5zM16 7l4 5-4 5z\"/></svg></button><button class=\"ds-ib\" aria-label=\"Match photo\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"m21 16-5-5-8 8\"/></svg></button><button class=\"ds-ib ds-danger\" aria-label=\"Remove\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"/></svg></button></div></section>",
-      "css": ".ds-piece{display:flex;flex-direction:column;gap:8px;max-width:420px;background:var(--raised,#E1D7C4);color:var(--ink,#241C17);border:1px solid var(--edge,#AD9C80);border-radius:28px;padding:12px 14px;font-family:Almarai,'Segoe UI',system-ui,sans-serif;animation:ds-deal .24s cubic-bezier(.16,1,.3,1) both} @keyframes ds-deal{from{opacity:.35;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}} .ds-ph{display:flex;align-items:center;gap:12px} .ds-sw{width:56px;height:42px;border-radius:12px;background:var(--floor,#EAE2D2);flex:none} .ds-pt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px} .ds-pt b{font-size:17px;font-weight:800;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ds-pt small{font-size:13px;color:var(--muted,#4A3B30)} .ds-ph strong{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums} .ds-reason{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700} .ds-fitp{display:inline-flex;align-items:center;gap:6px;font-size:13px;border-radius:999px;padding:4px 10px 4px 6px;background:var(--fit-bg,#BFC79B);color:var(--fit-ink,#2C3D1C)} .ds-fitp::before{content:'';width:12px;height:12px;border-radius:50%;border:2px solid currentColor} .ds-acts{display:flex;gap:8px} .ds-ib{width:44px;height:44px;border-radius:22px;border:0;background:var(--raised2,#EAE2D2);color:var(--ink,#241C17);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .12s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1)} .ds-ib:hover{background:var(--ground,#CDBFA8)} .ds-ib:active{transform:translateY(1px) scale(.985);transition-duration:90ms} @media (hover:hover) and (pointer:fine){.ds-ib:hover{transform:translateY(-1px);transition-duration:150ms}} .ds-ib:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-danger{background:transparent;color:var(--oxblood,#6E2A22);box-shadow:inset 0 0 0 1.5px var(--oxblood,#6E2A22)} .ds-danger:hover,.ds-danger:focus-visible{background:var(--oxblood,#6E2A22);color:var(--on-oxblood,#F3E6D6)} @media (prefers-reduced-motion:reduce){.ds-piece{animation:none}.ds-ib{transition:none}}"
+      "refersTo": "",
+      "description": "Signature: one fixed fact line per room under a charcoal head rule; hairline rows; bronze dot on the current room.",
+      "html": "<div class=\"ds-sched\"><div class=\"h\"><span>Room</span><span>AED</span></div><button class=\"r cur\"><span class=\"n\">Living room</span><span class=\"a\">5,290</span><span class=\"s\">520 × 410 cm · 17.4 m² free</span><span class=\"st\">✓ Fits</span></button><button class=\"r\"><span class=\"n\">Study</span><span class=\"a\">1,240</span><span class=\"s\">260 × 240 cm · 5.1 m² free</span><span class=\"st tight\">Tight</span></button></div>",
+      "css": ".ds-sched{display:flex;flex-direction:column;font-family:Alexandria,'Segoe UI',system-ui,sans-serif;color:var(--ink,#24221F);font-variant-numeric:tabular-nums} .ds-sched .h{display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--ink,#24221F);color:var(--ink-2,#5C574F);font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase} .ds-sched .r{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:baseline;padding:14px 0;border:0;border-bottom:1px solid var(--rule,#CCC4B6);background:transparent;text-align:start;font:inherit;color:inherit;cursor:pointer;transition:background-color .15s} .ds-sched .r:hover{background:var(--hover,#DCD5C8)} .ds-sched .r:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px} .ds-sched .n,.ds-sched .a{font-weight:500} .ds-sched .a{text-align:end} .ds-sched .cur .n{color:var(--bronze-ink,#74552D)} .ds-sched .cur .n::before{content:'';display:inline-block;width:6px;height:6px;border-radius:3px;background:var(--bronze,#8C6A3E);margin-right:10px;vertical-align:middle} .ds-sched .s{font-size:12px;color:var(--ink-2,#5C574F);letter-spacing:.02em} .ds-sched .st{justify-self:end;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--fits,#3F4E33)} .ds-sched .st.tight{color:var(--tight,#7A5212)}"
     },
     {
-      "name": "Total Tile",
-      "kind": "card",
-      "refersTo": "total-tile",
-      "description": "The indigo total on the board and in the Rooms stats (and, at 36px, the shopping-list total card); opens the list.",
-      "html": "<button class=\"ds-total\"><span>Whole home · 10 pieces</span><strong>AED 13,940</strong></button>",
-      "css": ".ds-total{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:200px;min-height:92px;border:0;text-align:start;background:var(--indigo,#2E3A57);color:var(--on-indigo,#E9EAF1);border-radius:28px;padding:16px;font-family:Almarai,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .2s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1),box-shadow .12s cubic-bezier(.16,1,.3,1)} .ds-total:hover{background:var(--indigo-2,#3D4B6F)} .ds-total:active{transform:translateY(1px) scale(.985);transition-duration:90ms} @media (hover:hover) and (pointer:fine){.ds-total:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px rgba(36,28,23,.42);transition-duration:180ms}} .ds-total:focus-visible{outline:2.5px solid var(--oxblood,#6E2A22);outline-offset:2px} .ds-total span{font-size:13px;font-weight:700;opacity:.88} .ds-total strong{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}"
-    },
-    {
-      "name": "Woven Band",
+      "name": "Key Strip",
       "kind": "custom",
-      "refersTo": "weave",
-      "description": "The one ornament: oxblood, brass, indigo, brass in 3:1:2:1; the loading state weaves itself.",
-      "html": "<div class=\"ds-weave\"><i></i><i></i><i></i><i></i></div><div class=\"ds-weave ds-loading\"><i></i><i></i><i></i><i></i></div>",
-      "css": ".ds-weave{display:flex;height:6px;border-radius:3px;overflow:hidden;margin:12px 0} .ds-weave i{flex:3;background:var(--oxblood,#6E2A22)} .ds-weave i:nth-child(2),.ds-weave i:nth-child(4){flex:1;background:var(--brass,#B08A3E)} .ds-weave i:nth-child(3){flex:2;background:var(--indigo,#2E3A57)} .ds-loading{width:120px} .ds-loading i{transform-origin:left center;animation:ds-weave 1.6s cubic-bezier(.16,1,.3,1) infinite} .ds-loading i:nth-child(2){animation-delay:.1s} .ds-loading i:nth-child(3){animation-delay:.2s} .ds-loading i:nth-child(4){animation-delay:.3s} @keyframes ds-weave{0%{transform:scaleX(0)}45%,70%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:.35}} @media (prefers-reduced-motion:reduce){.ds-loading i{animation:none}}"
+      "refersTo": "",
+      "description": "Signature: every room drawn to one scale, bottom-aligned; the current room in bronze; 44px targets.",
+      "html": "<div class=\"ds-keys\"><button aria-pressed=\"true\"><svg width=\"104\" height=\"82\" viewBox=\"0 0 520 410\"><rect width=\"520\" height=\"410\" fill=\"#ECE7DE\"/><rect x=\"150\" y=\"300\" width=\"214\" height=\"88\" fill=\"#6E655A\"/><rect x=\"7\" y=\"7\" width=\"506\" height=\"396\" fill=\"none\" stroke=\"#8C6A3E\" stroke-width=\"14\"/></svg><span>Living</span></button><button aria-pressed=\"false\"><svg width=\"76\" height=\"68\" viewBox=\"0 0 380 340\"><rect width=\"380\" height=\"340\" fill=\"#ECE7DE\"/><rect x=\"40\" y=\"40\" width=\"160\" height=\"200\" fill=\"#BCB4A6\"/><rect x=\"7\" y=\"7\" width=\"366\" height=\"326\" fill=\"none\" stroke=\"#24221F\" stroke-width=\"14\"/></svg><span>Bedroom</span></button><button aria-pressed=\"false\"><svg width=\"52\" height=\"48\" viewBox=\"0 0 260 240\"><rect width=\"260\" height=\"240\" fill=\"#ECE7DE\"/><rect x=\"7\" y=\"7\" width=\"246\" height=\"226\" fill=\"none\" stroke=\"#24221F\" stroke-width=\"14\"/></svg><span>Study</span></button></div>",
+      "css": ".ds-keys{display:flex;align-items:flex-end;gap:12px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-keys button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:44px;min-height:44px;border:0;background:none;padding:0;color:var(--ink-2,#5C574F);border-radius:6px;cursor:pointer} .ds-keys span{font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase} .ds-keys button[aria-pressed=true] span{color:var(--bronze-ink,#74552D);font-weight:600} .ds-keys button:hover:not([aria-pressed=true]) span{color:var(--ink,#24221F)} .ds-keys button:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
+    },
+    {
+      "name": "Fit Status",
+      "kind": "chip",
+      "refersTo": "",
+      "description": "Glyph + colour + words, never colour alone.",
+      "html": "<div class=\"ds-fits\"><span class=\"f\"><svg viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.6\"/><path d=\"M5 8.3l2.1 2.1L11.2 6\"/></svg>Fits</span><span class=\"f tight\"><svg viewBox=\"0 0 16 16\"><path d=\"M8 1.8l6.6 11.6H1.4z\"/><path d=\"M8 6.4v3M8 11.6v.1\"/></svg>Tight</span><span class=\"f big\"><svg viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.6\"/><path d=\"M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8\"/></svg>Too big</span></div>",
+      "css": ".ds-fits{display:flex;gap:18px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-fits .f{display:inline-flex;align-items:center;gap:6px;color:var(--fits,#3F4E33);font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase} .ds-fits .tight{color:var(--tight,#7A5212)} .ds-fits .big{color:var(--big,#8A3322)} .ds-fits svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Ink on ground, floats above the tab bar with the one float shadow.",
+      "html": "<div class=\"ds-toast\">Sofa placed. 17.4 m² free.</div>",
+      "css": ".ds-toast{display:inline-block;background:var(--ink,#24221F);color:var(--ground,#E4DED3);padding:12px 18px;border-radius:10px;font:500 16px Alexandria,'Segoe UI',system-ui,sans-serif;box-shadow:0 18px 40px -18px rgba(36,34,31,.45),0 2px 8px -4px rgba(36,34,31,.2)}"
     }
   ],
   "narrative": {
-    "northStar": "Majlis at Dusk",
-    "overview": "Arcasa is the majlis where a family sits down at evening to decide what goes where. The room is dim and warm: a sand ground that never glares, cushion surfaces one step lighter, near-black ink. Three house colours do three separate jobs. Oxblood is identity and selection, brass is the one thing you should press, and indigo is the calm chrome that holds the app together. Everything else stays in sand.\n\nThe density is generous and phone-first: big soft cards, pill controls at a 44 px minimum, a floating indigo tab bar at the thumb. The room editor is one bento board: the plan is the largest tile, and the selected piece, the home total and your own piece each own a tile beside or beneath it. Colour is flat. There are no gradients and no glass; depth comes from tonal steps of sand, with one soft shadow reserved for things that float and a lighter lift for tiles under a hovering pointer. The single ornament is a woven band of oxblood, brass and indigo threads. It rules titles, it weaves itself while things load, and after a scan it becomes a small loom with real over/under plain weave while the room's walls draw in and the furniture settles.\n\nDark mode follows the phone and stays just as dim and warm (ground #1F1915): the same roles, re-tuned values, never a cold black or a bright white. The rejected look is the category default: a white retailer canvas with product photos and a blue button, and the owner's earlier teal drafting-table look.",
+    "northStar": "The Unit Plan",
+    "overview": "Arcasa lays a home out the way a Dubai developer's brochure lays out a unit: one clean plan and one area schedule, with nothing else on the page. Each room is a line in a schedule with its size, its free floor, its fit and its cost. Each room is also a plan drawn in charcoal poché on a pale floor. You switch rooms from a strip of plans drawn to one shared scale. The look is calm, dense and exact. Rows are separated by hairline rules, figures sit in one tabular column, and labels are set in small tracked capitals.\n\nThe light is warm and low-glare. In the day the ground is stone, with a slightly lighter sheet tone for floors, fields and dialogs. At night the same stone dims to warm basalt and follows the phone's setting. Bronze is the one accent. It marks the primary action and whatever is current: the current room, the selected piece, the open tab. Basalt is kept for the tab bar, the shell's one solid colour field. The system does not use cushioned tiles, chips, shadows on cards, or a white retailer canvas.\n\nArabic and English share one typeface, Alexandria, self-hosted as variable woff2 (weights 400 to 600) with Arabic, Latin and Latin-ext subsets. RTL is mirrored with logical properties throughout.",
     "keyCharacteristics": [
-      "Dim sand ground (#CDBFA8 light, #1F1915 dark); warm near-black ink; no pure white anywhere.",
-      "Three roles, three colours: brass acts, oxblood identifies and selects, indigo holds the chrome.",
-      "Cushion-soft shapes (14, 20 and 28 px radii, pills for every control).",
-      "One bento board: cushion tiles 14 px apart on phones and 18 px on desktop, around the plan tile.",
-      "Every floor carries a dot every 50 cm, in 2D, 3D, thumbnails and catalog tiles.",
-      "One ornament, the woven band; one signature moment, the scan-complete loom.",
-      "Almarai for Arabic and Latin alike; bilingual home titles with the Arabic line in oxblood.",
-      "Fit status is always colour plus ring form plus words.",
-      "Slow, eased, settling motion that collapses under reduced motion."
+      "Stone ground, charcoal ink, hairline rules, and no box around any row.",
+      "One accent, bronze, used for the primary action and the current state.",
+      "Three type sizes. Rank comes from weight and tracked caps, not from size.",
+      "The key strip: every room drawn to one scale, which also works as the room switcher.",
+      "A fixed fact line for every room and every piece, always in the same place.",
+      "Fit status always shown with a glyph, a colour and words.",
+      "Warm basalt dark mode in which walls turn mid stone."
     ],
     "rules": [
       {
-        "name": "The One Brass Rule",
-        "body": "Brass is the primary action and nothing else. If a surface has two brass things, one of them is wrong (the tab bar's active pill is the standing exception, as it marks where you are within the chrome).",
+        "name": "The One Accent Rule",
+        "body": "Bronze is the only accent. It marks the primary action and the current room, piece or tab, and nothing decorative. If something is bronze, it is either the next thing to do or the thing you are on.",
         "section": "colors"
       },
       {
-        "name": "The Three Jobs Rule",
-        "body": "Oxblood identifies and selects; brass acts; indigo holds. Never swap them: no oxblood primary buttons, no brass selection, no indigo content cards beyond the total.",
+        "name": "The No Stark White Rule",
+        "body": "No surface on screen is pure white. Grounds are warm stone (lightest: field), and text on bronze is warm off-white. White paper (print-paper) appears only in print, where the sheet is real paper.",
         "section": "colors"
       },
       {
-        "name": "The Dusk Rule",
-        "body": "No pure white and no bright surfaces. The lightest light-mode surface is Pale Cushion (#EAE2D2); dark mode never goes below #1F1915 or above the warm ink #E8DCCB.",
+        "name": "The Mid-Stone Walls Rule",
+        "body": "In dark mode, walls are drawn in mid stone (wall-dark), not in light ink. A bright outline on basalt glares, while a mid-stone wall still reads as a wall.",
         "section": "colors"
       },
       {
-        "name": "The 11 px Floor Rule",
-        "body": "Text drawn on a plan or footprint is never smaller than 11 px on screen. A label that can't reach 11 px within its piece is shortened or left to the inspector, never shrunk.",
+        "name": "The Three Sizes Rule",
+        "body": "On screen there are three sizes: 26px, 16px and 12px (13px in Arabic). Rank comes from weight (400, 500, 600) and tracked caps, never from a fourth size.",
         "section": "typography"
       },
       {
-        "name": "The Equal Scripts Rule",
-        "body": "Arabic is set in the same family, weight logic and colour roles as English, never as a smaller caption or an afterthought.",
+        "name": "The Tracked Caps Rule",
+        "body": "Tracked uppercase is only for labels and small buttons. In Arabic, all letter-spacing is zeroed (`html[lang=\"ar\"] *`), the small size rises to 13px, and body line-height opens to 1.65. Arabic has no case, and tracking pulls its letters apart.",
         "section": "typography"
       },
       {
-        "name": "The Flat Cushion Rule",
-        "body": "Surfaces are flat colour at rest: no gradients, no glass, no blur. If it doesn't float, it doesn't cast a shadow (the hover Lift on tiles that open something is the one exception, and it leaves with the pointer).",
+        "name": "The Lowercase cm Rule",
+        "body": "Dimensions are written as width × depth with a lowercase \"cm\" (\"520 × 410 cm\", Arabic \"سم\"), with tabular numerals. Areas are written in m² to one decimal.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Area Rule",
+        "body": "Each screen has one working area. The home name and facts step down when the work is elsewhere. Nothing competes with the plan or the schedule.",
+        "section": "layout"
+      },
+      {
+        "name": "The Key Strip Rule",
+        "body": "Every room in the home is drawn to one shared scale, bottom-aligned, in a row that scrolls sideways. The current room has bronze walls and a bronze-ink label. Each room is a button with at least a 44px target, even when its drawing is smaller. The strip switches rooms on Rooms and on Plan (where it is compact, without labels).",
+        "section": "layout"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Rows are separated by 1px rules and never boxed. A charcoal rule opens a list or table, and hairlines separate its rows. No card shadows.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** keep brass for the single primary action on a surface, with ink text on it.",
-      "**Do** use oxblood for identity and selection: wordmark, Arabic line, selected chips and pieces, focus, destructive rings.",
-      "**Do** keep the ground dim sand (#CDBFA8 light, #1F1915 dark) and build hierarchy with one-step-lighter cushions.",
-      "**Do** show fit as colour plus ring form (solid, dashed, struck) plus words.",
-      "**Do** keep every touch target at 44 px or more and every on-plan label at 11 px or more on screen.",
-      "**Do** use logical properties so the interface mirrors for Arabic; keep the floor plan unmirrored.",
-      "**Do** set Arabic in Almarai at full weight, with the home's Arabic name in oxblood directly under its title.",
-      "**Do** make motion slow, eased (cubic-bezier(.16,1,.3,1)) and settling, and collapse it under prefers-reduced-motion.",
-      "**Do** draw every floor as plan floor with a dot every 50 cm, the same in 2D, 3D, thumbnails and catalog tiles.",
-      "**Do** lay the editor out as one board of 28 px cushion tiles, one gap apart (14 px phones, 18 px desktop), with the plan as the largest tile.",
-      "**Do** draw and fit-check every piece in its true shape (box, round, L)."
+      "**Do** give every room the same fact line in the same place: name and AED, then \"W × D cm · N m² free\", then fit status. Give every piece the name, then \"W × D cm\", fit, then price.",
+      "**Do** make free floor (m² free, one decimal) each room's live figure, and recompute it as pieces move. Rugs take no floor.",
+      "**Do** show fit with its glyph, its colour and its words, every time.",
+      "**Do** use one label size per plan, never under 11px on screen. When a name can't fit, fall back to its first two words, then the piece's size (\"Ø90\", \"72×76\"), then no label (the inspector names it).",
+      "**Do** fade every other piece to a faint outline (fill 0.1, stroke 0.4) when a piece is selected on the Plan tab, and show the selected size in a bronze pill placed where it covers the least.",
+      "**Do** number pieces on the printed layout sheet instead of naming them on the plan, with the same numbers leading the table rows.",
+      "**Do** keep every touch target at least 44px, including key-strip rooms, swatches and icon actions.",
+      "**Do** use bronze for exactly one primary action per screen and for whatever is current.",
+      "**Do** separate rows with 1px hairlines and open lists and tables with a charcoal rule.",
+      "**Do** use logical properties so RTL mirrors itself, and set Arabic with no tracking and 13px small text."
     ],
     "donts": [
-      "**Don't** use a white canvas, a blue primary button or retailer-style photo grids; that is the category default this world refuses.",
-      "**Don't** add a second ornament; the woven band is the only one.",
-      "**Don't** use gradients, glass or blur on surfaces.",
-      "**Don't** put white text on brass, or use oxblood or indigo as a primary-action fill.",
-      "**Don't** let a fit status rely on colour alone.",
-      "**Don't** shrink plan text below 11 px to make it fit; shorten it or leave it to the inspector.",
-      "**Don't** cast shadows from cards or rows at rest; only floating chrome and overlays get the float shadow.",
-      "**Don't** put the selected piece's size pill over the piece itself."
+      "**Don't** add a fourth type size. Rank by weight and tracked caps.",
+      "**Don't** track or uppercase Arabic text.",
+      "**Don't** write \"CM\" or \"Cm\". Dimensions are lowercase \"cm\".",
+      "**Don't** put shadows on cards, rows or tiles, or box a row that a hairline can separate.",
+      "**Don't** use pure white on screen or a cool grey ground. Grounds stay warm stone or basalt.",
+      "**Don't** use bronze for decoration, secondary actions or illustration accents.",
+      "**Don't** draw dark-mode walls in bright ink. Use mid stone.",
+      "**Don't** let colour alone carry fit, error or state."
     ]
   }
 }
