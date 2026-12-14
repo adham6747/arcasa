@@ -271,8 +271,21 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
 .fp-dots{fill:none;stroke:var(--dot);stroke-linecap:round}
 #three{display:block;position:relative;width:100%;height:min(54dvh,500px);overflow:hidden;touch-action:none;background:var(--ground)}
 #three canvas{display:block}
-.note3d{position:absolute;inset-inline-start:12px;inset-block-end:12px;max-width:calc(100% - 24px);font-size:var(--fs-s);line-height:1.4;background:var(--sheet);color:var(--ink-2);border-radius:var(--r);padding:8px 12px;transition:opacity .3s var(--ease),visibility .3s}
+.note3d{position:absolute;inset-inline-start:12px;inset-block-start:12px;max-width:calc(100% - 90px);font-size:var(--fs-s);line-height:1.4;background:var(--sheet);color:var(--ink-2);border-radius:var(--r);padding:8px 12px;transition:opacity .3s var(--ease),visibility .3s}
 .note3d.gone{opacity:0;visibility:hidden}
+/* The 3D view's controls, on the side away from the note: zoom and the view from above at the top; a pad at the bottom
+   that moves the view (arrows), turns it (corners) and resets it (middle). The pad keeps its arrows where they point in Arabic too. */
+.ctl3d{position:absolute;inset-inline-end:10px;background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r);padding:2px;gap:2px}
+.zoom3d{inset-block-start:10px;display:flex;flex-direction:column}
+.pad3d{inset-block-end:10px;display:grid;grid-template-columns:repeat(3,44px);grid-auto-rows:44px;direction:ltr}
+[dir="rtl"] .pad3d{inset-inline-end:auto;left:10px}
+.ctl3d .iconbtn[aria-pressed="true"]{background:var(--ink);color:var(--ground)}
+.ctl3d .iconbtn[aria-disabled="true"]{opacity:.35;cursor:default}
+.ctl3d .iconbtn[aria-disabled="true"]:hover{background:transparent}
+.ctl3d .ic.up{transform:rotate(180deg)}
+.ctl3d .ic.left{transform:rotate(90deg)}
+.ctl3d .ic.right{transform:rotate(-90deg)}
+.ctl3d .ic.ccw{transform:scaleX(-1)}
 .emptyroom{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;padding:40px 0;min-height:280px;border-block:1px solid var(--rule)}
 .emptyroom h2{font-size:var(--fs-l)}
 .emptyroom p{color:var(--ink-2);max-width:36ch}
