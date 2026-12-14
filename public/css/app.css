@@ -611,6 +611,10 @@ body.scanning{overflow:hidden}
 .kv dd{margin:0;text-align:end;font-weight:500;font-variant-numeric:tabular-nums}
 .toggle{display:flex;align-items:center;gap:10px;font-weight:500;min-height:44px}
 .toggle input{accent-color:var(--ink);width:20px;height:20px}
+/* The iPhone scanner's review and rescan cards (nativescan.js): an ordinary page to scroll, select and type in. */
+.scanreview{touch-action:auto;-webkit-user-select:auto;user-select:auto}
+.scanjson{width:100%;font-size:var(--fs-s);resize:vertical}
+.inspector .rescan{align-self:flex-start;min-height:44px}
 
 @media (prefers-reduced-motion:reduce){
   /* Animations still run (for a moment) so their end events fire. Transitions are switched off outright: a short

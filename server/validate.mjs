@@ -1,5 +1,5 @@
 import { CAT, OWN, OWN_SHAPES, OWN_LIMITS } from "../public/js/catalog.js";
-import { ROOM_TYPES } from "../public/js/geometry.js";
+import { ROOM_TYPES, ROOM_LIMITS } from "../public/js/geometry.js";
 import { MAX_TEX, MAX_PHOTO } from "../public/js/finish.js";
 
 export class HttpError extends Error {
@@ -30,6 +30,8 @@ const int = (v, min, max, label) => {
   return r;
 };
 const WALLS = ["N", "S", "E", "W"];
+/** How a room was measured: Apple RoomPlan, tapping the corners, or the website's sandbox scanner. */
+const SOURCES = ["roomplan", "corners", "sandbox"];
 
 /* A photo finish: a colour, and optionally a small JPEG texture sample made in the app (finish.js). */
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -64,10 +66,20 @@ function opening(o, r, label) {
   if (!o || typeof o !== "object") bad(`${label} is not valid.`);
   if (!WALLS.includes(o.wall)) bad(`${label} needs a wall of N, S, E or W.`);
   const len = o.wall === "N" || o.wall === "S" ? r.w : r.d;
-  const w = int(o.w, 40, 400, `${label} width`);
+  const w = int(o.w, ...ROOM_LIMITS.opening, `${label} width`);
   const off = int(o.off, 0, len, `${label} position`);
   if (off + w > len) bad(`${label} does not fit on its wall (${len} cm long).`);
   return { wall: o.wall, off, w };
+}
+
+/* A scanned room's real floor outline (roomplan.js), in cm. Corners are kept inside the room's rectangle. */
+function outline(o, r, label) {
+  const max = ROOM_LIMITS.outline;
+  if (!Array.isArray(o) || o.length < 3 || o.length > max) bad(`${label} outline needs 3 to ${max} corners.`);
+  return o.map((p) => {
+    if (!Array.isArray(p) || p.length !== 2 || !p.every((v) => typeof v === "number" && Number.isFinite(v))) bad(`${label} outline is not valid.`);
+    return [Math.round(Math.min(r.w, Math.max(0, p[0]))), Math.round(Math.min(r.d, Math.max(0, p[1])))];
+  });
 }
 
 export function validateHome(input) {
@@ -82,8 +94,8 @@ export function validateHome(input) {
     const room = {
       id: str(r.id, 40, `${label} id`, "r" + i),
       name: str(r.name, 40, `${label} name`),
-      w: int(r.w, 100, 2000, `${label} width`),
-      d: int(r.d, 100, 2000, `${label} depth`),
+      w: int(r.w, ...ROOM_LIMITS.w, `${label} width`),
+      d: int(r.d, ...ROOM_LIMITS.d, `${label} depth`),
     };
     if (seen.has(room.id)) bad(`${label} has a duplicate id.`);
     seen.add(room.id);
@@ -92,10 +104,17 @@ export function validateHome(input) {
       if (!Object.hasOwn(ROOM_TYPES, r.type)) bad("A room type is not valid.");
       room.type = r.type;
     }
+    // A scanned room also keeps its ceiling height, its real floor outline and how it was measured. All optional.
+    if (r.h !== undefined && r.h !== null) room.h = int(r.h, ...ROOM_LIMITS.h, `${label} ceiling height`);
+    if (r.outline !== undefined && r.outline !== null) room.outline = outline(r.outline, room, label);
+    if (r.source !== undefined && r.source !== null) {
+      if (!SOURCES.includes(r.source)) bad(`${label} has an unknown scan source.`);
+      room.source = r.source;
+    }
     const doors = r.doors ?? [], windows = r.windows ?? [], items = r.items ?? [];
-    if (!Array.isArray(doors) || doors.length > 6) bad(`${label} can have up to 6 doors.`);
-    if (!Array.isArray(windows) || windows.length > 8) bad(`${label} can have up to 8 windows.`);
-    if (!Array.isArray(items) || items.length > 150) bad(`${label} can hold up to 150 pieces.`);
+    if (!Array.isArray(doors) || doors.length > ROOM_LIMITS.doors) bad(`${label} can have up to ${ROOM_LIMITS.doors} doors.`);
+    if (!Array.isArray(windows) || windows.length > ROOM_LIMITS.windows) bad(`${label} can have up to ${ROOM_LIMITS.windows} windows.`);
+    if (!Array.isArray(items) || items.length > ROOM_LIMITS.items) bad(`${label} can hold up to ${ROOM_LIMITS.items} pieces.`);
     room.doors = doors.map((o, j) => opening(o, room, `${label} door ${j + 1}`));
     room.windows = windows.map((o, j) => opening(o, room, `${label} window ${j + 1}`));
     room.items = items.map((it, j) => {
@@ -109,6 +128,8 @@ export function validateHome(input) {
       if (it.sku === OWN) piece.own = own(it.own, l);
       // An L piece can be flipped so its return is on the other side.
       if (it.flip === true) piece.flip = true;
+      // Found by a scan (so a rescan replaces it), not added by hand.
+      if (it.scanned === true) piece.scanned = true;
       const f = finish(it.finish);
       if (f) piece.finish = f;
       return piece;

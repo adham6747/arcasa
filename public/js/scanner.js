@@ -484,7 +484,7 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     card.querySelector("[data-add]").onclick = () => {
       const keep = card.querySelector("[data-keep]");
       const name = card.querySelector("[data-name]").value.trim().slice(0, 40) || sb.name;
-      const result = { name, w, d, doors, windows, items: keep && keep.checked ? items.map(({ sku, x, y, rot }) => ({ sku, x, y, rot })) : [] };
+      const result = { name, w, d, h: sb.h, doors, windows, source: "sandbox", items: keep && keep.checked ? items.map(({ sku, x, y, rot }) => ({ sku, x, y, rot })) : [] };
       close();
       onDone(result);
     };

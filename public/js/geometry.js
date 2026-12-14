@@ -12,6 +12,10 @@ export function uid(prefix = "x") {
   return prefix + Math.random().toString(16).slice(2) + Date.now().toString(16);
 }
 
+/** What a room is held to by the app and the API (server/validate.mjs), in centimetres: size, ceiling height,
+    door and window widths, how many of each, and the corners of a scanned outline. */
+export const ROOM_LIMITS = { w: [100, 2000], d: [100, 2000], h: [150, 600], opening: [40, 400], doors: 6, windows: 8, items: 150, outline: 64 };
+
 /* ---------- room types ----------
    What a room is for. Later features lean on it: balcony furniture, auto-furnish, recommended clearances. */
 export const ROOM_TYPES = {

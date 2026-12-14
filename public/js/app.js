@@ -4,6 +4,8 @@ import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
+import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn, toggleDebug } from "./nativescan.js";
+import { copyPiece, applyRescan } from "./roomplan.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
 import { MAX_PHOTO } from "./finish.js";
@@ -388,6 +390,19 @@ $("#newHomeForm").addEventListener("submit", (e) => {
 });
 $("#sampleBtn").onclick = () => createAndOpen(sampleHome(lang));
 $("#acctBtn").onclick = () => { $("#soundOn").checked = soundOn(); $("#acctDlg").showModal(); };
+// Hidden: seven quick taps on the Account title turn Scan details on or off (see nativescan.js). The title says
+// which for a moment, since a toast would sit under the open dialog.
+{
+  let taps = 0, reset = 0;
+  $("#acctTitle").addEventListener("click", (e) => {
+    clearTimeout(reset); reset = setTimeout(() => (taps = 0), 1500);
+    if (++taps < 7) return;
+    taps = 0;
+    const h = e.currentTarget, was = h.textContent;
+    h.textContent = t(toggleDebug() ? "nsDebugOn" : "nsDebugOff");
+    setTimeout(() => (h.textContent = was), 2000);
+  });
+}
 $("#soundOn").addEventListener("change", (e) => setSound(e.target.checked));
 $("#acctClose").onclick = () => $("#acctDlg").close();
 $("#signOut").onclick = () => { $("#acctDlg").close(); session.set(null); LS.del("arcasa.guest"); LS.del("arcasa.lastHome"); showAuth(); };
@@ -823,7 +838,9 @@ function renderInspector() {
   el.classList.add("collapsed");
   $("#extraTiles").innerHTML = "";
   el.innerHTML = `<div class="roomfacts"><span class="s num">${esc(t("freeFloor", { area: `${freeArea(r).toFixed(1)} ${m2}` }))} · ${count(n, "piece")}</span><span class="a num">${AED(roomCost(r))}</span></div>
-    <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>`;
+    <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>
+    ${U.canScan ? `<button class="linkbtn rescan" id="rescanBtn" type="button">${t("rescan")}</button>` : ""}`;
+  if (U.canScan) $("#rescanBtn").onclick = () => nativeScan(r);
 }
 
 /* ---------- basket ---------- */
@@ -1138,28 +1155,57 @@ function mode(m) { $("#modeLidar").setAttribute("aria-pressed", m === "l"); $("#
 $("#modeLidar").onclick = () => mode("l");
 $("#modeManual").onclick = () => mode("m");
 $("#scanCam").onclick = () => { dlg.close(); launchScanner(); };
+// The iPhone app on a phone with LiDAR scans the real room with Apple RoomPlan, and any room can be rescanned.
+canRoomPlan().then((ok) => {
+  if (!ok) return;
+  U.canScan = true;
+  const p = $('#lidarPane [data-i18n="lidarP2"]');
+  if (p) { p.dataset.i18n = "lidarNative"; p.textContent = t("lidarNative"); }
+  if (U.home) renderInspector();
+});
 function addRoom(r) {
   const id = uid("r");
-  const items = (r.items || []).map((it) => ({ u: uid("i"), sku: it.sku, x: it.x, y: it.y, rot: it.rot || 0 }));
+  // A scan's own pieces keep their size, and stay marked as scanned so a rescan can replace them.
+  const items = (r.items || []).map((it) => copyPiece(it, uid("i")));
   // A scanned room has only a name, so its type is read from that; the user can change it in the inspector.
   U.home.rooms.push({ id, ...r, type: roomType(r), items });
   U.active = id; U.sel = null; commit();
 }
-function launchScanner() {
+async function launchScanner() {
   if (!U.home) return;
-  openScanner({
-    toast,
-    onManual: () => openScan("m"),
-    onDone: async (r) => {
-      const n = U.home.rooms.filter((x) => x.name === r.name || x.name.startsWith(r.name + " ")).length;
-      const named = { ...r, name: n ? `${r.name} ${n + 1}` : r.name };
-      await showBuilding(named);
-      addRoom(named);
-      setMTab("plan");
-      setView("3d");
-      toast(t("roomAdded3d", { room: room().name }));
-    },
-  });
+  if (await canRoomPlan()) return nativeScan();
+  openScanner({ toast, onManual: () => openScan("m"), onDone: placeScannedRoom });
+}
+async function placeScannedRoom(r) {
+  const n = U.home.rooms.filter((x) => x.name === r.name || x.name.startsWith(r.name + " ")).length;
+  const named = { ...r, name: n ? `${r.name} ${n + 1}` : r.name };
+  await showBuilding(named);
+  addRoom(named);
+  setMTab("plan");
+  setView("3d");
+  toast(t("roomAdded3d", { room: room().name }));
+}
+/** A RoomPlan scan: a new room, or a rescan of `old`. Native errors show as they are, so they can be reported. */
+async function nativeScan(old = null) {
+  let res;
+  try { res = await runRoomPlan(); }
+  catch (e) { sfx.warn(); toast(t("nsFailed", { msg: e.message })); return; }
+  if (!res) return; // cancelled
+  if (!res.room) { sfx.warn(); toast(t("nsNoWalls")); return; }
+  const opts = { ...res, debug: debugOn(), toast };
+  if (old) reviewRescan({ ...opts, old, onUpdate: () => updateScannedRoom(old.id, res.room) });
+  else reviewScan({ ...opts, onAdd: placeScannedRoom, onAgain: () => nativeScan() });
+}
+/** Puts a rescan into its room. Planned pieces never move: anything that no longer fits gets the usual warning. */
+function updateScannedRoom(id, scan) {
+  const i = U.home ? U.home.rooms.findIndex((x) => x.id === id) : -1;
+  if (i < 0) return;
+  const r = applyRescan(U.home.rooms[i], scan, () => uid("i"));
+  U.home.rooms[i] = r; U.active = id; U.sel = null;
+  setMTab("plan");
+  commit();
+  const n = r.items.filter((it) => issues(r, it).length).length;
+  if (n) { sfx.warn(); toast(t("rsUpdatedWarn", { room: r.name, n })); } else { sfx.place(); toast(t("rsUpdated", { room: r.name })); }
 }
 $("#manualPane").addEventListener("submit", (e) => {
   e.preventDefault();
