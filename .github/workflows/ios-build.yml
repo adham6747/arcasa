@@ -1,0 +1,80 @@
+# Builds the iPhone app on one of GitHub's Macs, so no Mac is needed at home.
+# The result is an unsigned Arcasa.ipa, attached to the run under "Artifacts".
+# Install it on an iPhone from Windows with Sideloadly and a free Apple ID (see IOS.md).
+# Free and unlimited while the repository is public.
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "ios/**"
+      - "capacitor.config.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch: # the "Run workflow" button on GitHub, or: gh workflow run ios-build.yml
+
+# A newer push cancels a build that is still running, so the queue never piles up.
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Copy the web app into the iOS project
+        run: npx cap sync ios
+
+      - name: Build the app (unsigned; Sideloadly signs it on your PC)
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release-iphoneos/App.app
+
+      - name: Package Arcasa.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Arcasa.ipa Payload
+          ls -lh Arcasa.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Arcasa-ipa-${{ github.run_number }}
+          path: Arcasa.ipa
+          retention-days: 14
+
+      # On failure, keep the full Xcode log so Claude can read the real error.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log-${{ github.run_number }}
+          path: build.log
+          retention-days: 7

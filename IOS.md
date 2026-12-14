@@ -29,6 +29,23 @@ npm run ios:sync
 
 This copies `public/` into the iOS project. Then rebuild in Xcode.
 
+## Without a Mac: build on GitHub, install from Windows
+
+Every push to `main` that changes the app builds it on one of GitHub's Macs (`.github/workflows/ios-build.yml`). It's free while the repository is public. A build takes about 10 to 15 minutes.
+
+**Get the app onto your iPhone (Windows):**
+
+1. Install **iTunes from apple.com** (not the Microsoft Store version) and **Sideloadly** from sideloadly.io.
+2. On GitHub, open the repository → **Actions** → the latest green **iOS build** run → download **Arcasa-ipa-…** under Artifacts and unzip it to get `Arcasa.ipa`. Or in Command Prompt: `gh run download --name Arcasa-ipa-NUMBER`.
+3. Plug the iPhone in with a cable, open Sideloadly, drag in `Arcasa.ipa`, type your Apple ID and click **Start**.
+4. The first time, on the iPhone: **Settings → General → VPN & Device Management →** your Apple ID → **Trust**. Also turn on **Settings → Privacy & Security → Developer Mode** if iOS asks.
+
+**Free Apple ID limits:** the app stops opening after 7 days (install it again with Sideloadly), at most 3 sideloaded apps, and 10 new app IDs a week, so keep the bundle ID `com.arcasa.app`.
+
+**When a build fails:** the run keeps `build-log-…` under Artifacts. Ask Claude Code: "the iOS build failed, read the log with gh and fix it".
+
+**Run a build by hand:** GitHub → Actions → iOS build → **Run workflow**, or `gh workflow run ios-build.yml`.
+
 ## On a Mac (or a rented cloud Mac)
 
 1. Install Xcode from the Mac App Store.
