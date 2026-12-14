@@ -342,6 +342,14 @@ function diningChair(g, x, z, ry, o) {
   box(s, fr, w - 6, 3, 2, 0, 52, -fd);
 }
 
+/** One dining chair at the piece's width and depth, lowered to fit when the piece is shorter than the chair. */
+function diningChairModel(p) {
+  const g = new THREE.Group();
+  diningChair(g, 0, 0, 0, { w: p.w, d: p.d, frame: mat(WOOD.oak, 0.6), seat: skin(p, 1, 0.9), back: skin(p, 1, 0.9) });
+  if (p.h < 85) g.scale.y = p.h / 85;
+  return g;
+}
+
 /* ---------- tables ---------- */
 function roundCoffee(p) {
   const g = new THREE.Group(), W = p.w, H = p.h, R = W / 2, wood = surface(p, woodTex, 1, 0.55), legM = skin(p, 0.9, 0.6);
@@ -849,6 +857,10 @@ const MODELS = {
   "tv-unit-fluted": lowTv, "tv-unit-steel-shelf": steelTv,
   "rug-jute": (p) => rug(p, juteTex), "rug-kilim": (p) => rug(p, kilimTex),
   "own-box": ownBox, "own-round": ownRound, "own-l": ownL,
+  // The plainest of each kind, for furniture a room scan found (catalog.js ownModel): built from the same parts.
+  "sofa-plain": (p) => sofa(p, { leg: "wood", seats: Math.max(1, Math.min(4, Math.round((p.w - 36) / 62))) }),
+  "chair-dining": diningChairModel,
+  "table-dining": (p) => diningSet(p, { seats: 0 }),
 };
 // Which side an L model is built with its return on; a piece placed the other way round is mirrored.
 const L_SIDE = { "sofa-corner": "right", "majlis-outdoor-corner": "left", "own-l": "right" };

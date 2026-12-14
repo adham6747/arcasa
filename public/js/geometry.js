@@ -107,6 +107,125 @@ export function footprintOf(p, pos) {
 export const footOf = (it) => { const p = prodOf(it); return p ? footprintOf(p, it) : null; };
 const rectFoot = (r) => ({ kind: "box", box: r, rects: [r] });
 
+/* ---------- the room's shape ----------
+   A room is a rectangle w x d unless a scan gave it its real floor outline: corners in cm inside that rectangle,
+   clockwise from the top-left (roomplan.js). Its walls run from each corner to the next. A door or window sits on
+   one of them by `edge` (the wall from corner `edge` to the next) and `off` along it; in a rectangular room it can
+   also sit by `wall` (N, E, S or W) and `off` from that wall's top or left end. */
+const rectPts = (w, d, x = 0, y = 0) => [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
+/** Twice the signed area of a polygon: positive when it runs clockwise on the plan (y points down). */
+const area2 = (P) => P.reduce((s, [x, y], i) => { const [X, Y] = P[(i + 1) % P.length]; return s + x * Y - X * y; }, 0);
+const boxOf = (P) => {
+  const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, d: Math.max(...ys) - y };
+};
+/** True when the room has a real outline that isn't just its rectangle (an L, a bay, a corner cut off...). */
+export function isShaped(r) {
+  const o = r && r.outline;
+  if (!Array.isArray(o) || o.length < 3 || !o.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))) return false;
+  return !(o.length === 4 && rectPts(r.w, r.d).every(([x, y]) => o.some((p) => p[0] === x && p[1] === y)));
+}
+/** The room's floor as corners: its real outline, or its rectangle. */
+export const roomPoly = (r) => (isShaped(r) ? r.outline : rectPts(r.w, r.d));
+export const polyArea = (P) => Math.abs(area2(P)) / 2;
+/** A room's floor area in cm². */
+export const floorArea = (r) => polyArea(roomPoly(r));
+/** The room's walls in order, each with its ends, length, direction (ux, uy) and the normal into the room (nx, ny). */
+export function wallsOf(r) {
+  const P = roomPoly(r), s = area2(P) >= 0 ? 1 : -1;
+  return P.map(([x1, y1], i) => {
+    const [x2, y2] = P[(i + 1) % P.length], len = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+    return { x1, y1, x2, y2, len, ux, uy, nx: -uy * s, ny: ux * s };
+  });
+}
+/** Where a door or window is: its two ends, the direction from one to the other along its wall, and the normal into the room. */
+export function openingSeg(r, o) {
+  let x, y, ux, uy, nx, ny;
+  if (Number.isInteger(o.edge)) {
+    const wl = wallsOf(r)[o.edge];
+    if (!wl) return null;
+    ({ ux, uy, nx, ny } = wl);
+    x = wl.x1 + ux * o.off; y = wl.y1 + uy * o.off;
+  } else {
+    // A rectangle's walls, clockwise like an outline's: N runs right, E down, S left, W up.
+    const at = { N: [o.off, 0, 1, 0], E: [r.w, o.off, 0, 1], S: [o.off + o.w, r.d, -1, 0], W: [0, o.off + o.w, 0, -1] }[o.wall];
+    if (!at) return null;
+    [x, y, ux, uy] = at; nx = -uy; ny = ux;
+  }
+  return { x1: x, y1: y, x2: x + ux * o.w, y2: y + uy * o.w, ux, uy, nx, ny, w: o.w };
+}
+/** True when the point is inside the polygon. */
+export function pointInPoly(x, y, P) {
+  let inside = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, yi] = P[i], [xj, yj] = P[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+/** The distance from a point to the segment a-b. */
+export function segDist(x, y, [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+}
+// True when segment a-b passes through the inside of box s (Liang-Barsky clipping).
+function segHitsRect([x1, y1], [x2, y2], s) {
+  if (s.w <= 0 || s.d <= 0) return false;
+  const dx = x2 - x1, dy = y2 - y1;
+  let t0 = 0, t1 = 1;
+  for (const [p, q] of [[-dx, x1 - s.x], [dx, s.x + s.w - x1], [-dy, y1 - s.y], [dy, s.y + s.d - y1]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return t0 < t1;
+}
+// Two convex shapes share floor when no axis separates them by more than they touch (half a centimetre).
+function convexHit(A, B) {
+  for (const P of [A, B]) {
+    for (let i = 0; i < P.length; i++) {
+      const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length], ax = y1 - y2, ay = x2 - x1, len = Math.hypot(ax, ay);
+      if (!len) continue;
+      const a = A.map(([x, y]) => (x * ax + y * ay) / len), b = B.map(([x, y]) => (x * ax + y * ay) / len);
+      if (Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b)) <= 0.5) return false;
+    }
+  }
+  return true;
+}
+// A circle or oval against a convex shape, in the oval's own units (where it is a circle of radius 1).
+function ellPoly(e, P) {
+  const Q = P.map(([x, y]) => [(x - e.cx) / e.rx, (y - e.cy) / e.ry]), lim = 1 - 0.5 / Math.max(e.rx, e.ry);
+  return pointInPoly(0, 0, Q) || Q.some((p, i) => segDist(0, 0, p, Q[(i + 1) % Q.length]) < lim);
+}
+/** True when a footprint stands on the room's floor: inside its rectangle and, in a shaped room, inside its walls. Touching a wall is fine. */
+export function inRoom(r, f) {
+  const a = f.box;
+  if (a.x < 0 || a.y < 0 || a.x + a.w > r.w || a.y + a.d > r.d) return false;
+  if (!isShaped(r)) return true;
+  const P = r.outline, walls = P.map((p, i) => [p, P[(i + 1) % P.length]]);
+  if (f.ell) {
+    const e = f.ell, lim = 1 - 0.5 / Math.max(e.rx, e.ry), u = ([x, y]) => [(x - e.cx) / e.rx, (y - e.cy) / e.ry];
+    return pointInPoly(e.cx, e.cy, P) && !walls.some(([p, q]) => segDist(0, 0, u(p), u(q)) < lim);
+  }
+  // Each part's middle on the floor, and no wall through it.
+  return f.rects.every((q) => {
+    const s = { x: q.x + 0.5, y: q.y + 0.5, w: q.w - 1, d: q.d - 1 };
+    return pointInPoly(q.x + q.w / 2, q.y + q.d / 2, P) && !walls.some(([p, n]) => segHitsRect(p, n, s));
+  });
+}
+/** A polygon moved out by t on every side, with mitred corners (capped, so a sharp corner can't spike). */
+export function offsetPoly(P, t) {
+  const s = area2(P) >= 0 ? 1 : -1, n = P.length;
+  const out = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [((b[1] - a[1]) / l) * s, (-(b[0] - a[0]) / l) * s]; };
+  return P.map((c, i) => {
+    const o1 = out(P[(i + n - 1) % n], c), o2 = out(c, P[(i + 1) % n]);
+    let mx = o1[0] + o2[0], my = o1[1] + o2[1];
+    const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+    const k = Math.min(3, 1 / Math.max(1e-6, mx * o1[0] + my * o1[1]));
+    return [c[0] + mx * t * k, c[1] + my * t * k];
+  });
+}
+
 // A circle or oval against a box: squash the y axis so the oval becomes a circle, then take the nearest point of the box.
 function ellRect(e, r) {
   const k = e.rx / e.ry;
@@ -124,21 +243,31 @@ function ellEll(a, b) {
   }
   return false;
 }
-/** True when two footprints share floor. */
+/** True when two footprints share floor. A footprint can also be a convex `poly` (a door swing on an angled wall). */
 export function overlaps(A, B) {
   if (!hit(A.box, B.box)) return false;
+  if (A.poly || B.poly) {
+    const [P, F] = A.poly ? [A, B] : [B, A];
+    if (F.poly) return convexHit(P.poly, F.poly);
+    if (F.ell) return ellPoly(F.ell, P.poly);
+    return F.rects.some((q) => convexHit(P.poly, rectPts(q.w, q.d, q.x, q.y)));
+  }
   if (A.ell && B.ell) return ellEll(A.ell, B.ell);
   if (A.ell) return B.rects.some((r) => ellRect(A.ell, r));
   if (B.ell) return A.rects.some((r) => ellRect(B.ell, r));
   return A.rects.some((ra) => B.rects.some((rb) => hit(ra, rb)));
 }
 
-export function doorZone(r, dr) {
-  if (dr.wall === "S") return { x: dr.off, y: r.d - dr.w, w: dr.w, d: dr.w };
-  if (dr.wall === "N") return { x: dr.off, y: 0, w: dr.w, d: dr.w };
-  if (dr.wall === "W") return { x: 0, y: dr.off, w: dr.w, d: dr.w };
-  return { x: r.w - dr.w, y: dr.off, w: dr.w, d: dr.w };
+/** The floor a door swings over: the square inside the room off its opening. On an angled wall it's a turned square. */
+export function doorFoot(r, dr) {
+  const s = openingSeg(r, dr);
+  if (!s) return null;
+  const pts = [[s.x1, s.y1], [s.x2, s.y2], [s.x2 + s.nx * s.w, s.y2 + s.ny * s.w], [s.x1 + s.nx * s.w, s.y1 + s.ny * s.w]];
+  const box = boxOf(pts);
+  return s.ux === 0 || s.uy === 0 ? rectFoot(box) : { kind: "poly", box, poly: pts };
 }
+/** The box round a door's swing. */
+export function doorZone(r, dr) { const f = doorFoot(r, dr); return f ? f.box : null; }
 
 const isRug = (p) => !!p && p.cat === "rug";
 
@@ -148,34 +277,37 @@ export function issues(r, it) {
   // the user's language; `msg` stays English for the API.
   if (!p) return [{ lvl: "bad", code: "gone", msg: "This item is no longer in the catalog" }];
   const f = footprintOf(p, it), a = f.box, out = [];
-  if (a.x < 0 || a.y < 0 || a.x + a.w > r.w || a.y + a.d > r.d) out.push({ lvl: "bad", code: "wall", msg: "Sticks out past a wall" });
+  if (!inRoom(r, f)) out.push({ lvl: "bad", code: "wall", msg: "Sticks out past a wall" });
   if (!isRug(p)) {
     for (const o of r.items) {
       if (o.u === it.u) continue;
       const q = prodOf(o);
       if (q && !isRug(q) && overlaps(f, footprintOf(q, o))) out.push({ lvl: "bad", code: "overlap", with: o.sku, ...(q.own && { withName: q.name }), msg: "Overlaps " + q.name });
     }
-    if (r.doors.some((dr) => overlaps(f, rectFoot(doorZone(r, dr))))) out.push({ lvl: "warn", code: "door", msg: "Blocks the door swing" });
+    if (r.doors.some((dr) => { const z = doorFoot(r, dr); return z && overlaps(f, z); })) out.push({ lvl: "warn", code: "door", msg: "Blocks the door swing" });
   }
   return out;
 }
 
 export function freeSpot(r, p) {
-  if (p.cat === "rug") {
+  const rug = p.cat === "rug", shaped = isShaped(r);
+  if (rug) {
+    // A rug goes in the middle of the room, where it fits.
     for (const rot of [0, 90]) {
       const w = rot ? p.d : p.w, d = rot ? p.w : p.d;
-      if (w <= r.w && d <= r.d) return { x: Math.round((r.w - w) / 2 / 5) * 5, y: Math.round((r.d - d) / 2 / 5) * 5, rot };
+      const spot = { x: Math.round((r.w - w) / 2 / 5) * 5, y: Math.round((r.d - d) / 2 / 5) * 5, rot };
+      if (w <= r.w && d <= r.d && inRoom(r, footprintOf(p, spot))) return spot;
     }
-    return null;
+    if (!shaped) return null; // a shaped room's middle may be outside it: look for room below, where nothing blocks a rug
   }
-  const blockers = r.items.map((o) => { const q = prodOf(o); return q && !isRug(q) ? footprintOf(q, o) : null; }).filter(Boolean)
-    .concat(r.doors.map((dr) => rectFoot(doorZone(r, dr))));
+  const blockers = rug ? [] : r.items.map((o) => { const q = prodOf(o); return q && !isRug(q) ? footprintOf(q, o) : null; }).filter(Boolean)
+    .concat(r.doors.map((dr) => doorFoot(r, dr)).filter(Boolean));
   for (const rot of [0, 90]) {
     const w = rot ? p.d : p.w, d = rot ? p.w : p.d;
     for (let y = 5; y <= r.d - d - 5; y += 10) {
       for (let x = 5; x <= r.w - w - 5; x += 10) {
         const f = footprintOf(p, { x, y, rot });
-        if (!blockers.some((b) => overlaps(f, b))) return { x, y, rot };
+        if ((!shaped || inRoom(r, f)) && !blockers.some((b) => overlaps(f, b))) return { x, y, rot };
       }
     }
   }
@@ -183,9 +315,11 @@ export function freeSpot(r, p) {
 }
 
 export function catFit(r, p) {
-  const inRoom = (p.w <= r.w && p.d <= r.d) || (p.d <= r.w && p.w <= r.d);
-  if (!inRoom) return "big";
-  return freeSpot(r, p) ? "fits" : "tight";
+  const within = (p.w <= r.w && p.d <= r.d) || (p.d <= r.w && p.w <= r.d);
+  if (!within) return "big";
+  if (freeSpot(r, p)) return "fits";
+  // A shaped room can be wide enough on paper and still have no stretch of floor that takes it, even empty.
+  return isShaped(r) && !freeSpot({ ...r, items: [], doors: [] }, p) ? "big" : "tight";
 }
 
 // Cheaper pieces of the same kind and shape within 25 cm width and 20 cm depth.
@@ -198,7 +332,7 @@ export function similar(p) {
 export function homeSummary(h) {
   let items = 0, total = 0, problems = 0, area = 0;
   for (const r of h.rooms || []) {
-    area += (r.w * r.d) / 10000;
+    area += floorArea(r) / 10000;
     for (const it of r.items) {
       items += 1;
       const p = prodOf(it);

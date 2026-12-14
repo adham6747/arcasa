@@ -1,4 +1,4 @@
-import { CAT, OWN, OWN_SHAPES, OWN_LIMITS } from "../public/js/catalog.js";
+import { CAT, OWN, OWN_SHAPES, OWN_LIMITS, OWN_KINDS } from "../public/js/catalog.js";
 import { ROOM_TYPES, ROOM_LIMITS } from "../public/js/geometry.js";
 import { MAX_TEX, MAX_PHOTO } from "../public/js/finish.js";
 
@@ -55,6 +55,11 @@ function own(o, label) {
   if (typeof o.color !== "string" || !HEX.test(o.color)) bad(`${label} needs a colour.`);
   const [w, d, h] = ["w", "d", "h"].map((k) => int(o[k], OWN_LIMITS[k][0], OWN_LIMITS[k][1], `${label} ${{ w: "width", d: "depth", h: "height" }[k]}`));
   const out = { name: str(o.name, 40, `${label} name`), shape: o.shape, w, d, h, color: o.color.toLowerCase() };
+  // What a scan found it to be, so it's drawn with the library model of that kind.
+  if (o.kind !== undefined && o.kind !== null) {
+    if (!OWN_KINDS.includes(o.kind)) bad(`${label} is of an unknown kind.`);
+    out.kind = o.kind;
+  }
   if (o.shape === "L") {
     out.seat = int(o.seat, OWN_LIMITS.seat[0], OWN_LIMITS.seat[1], `${label} seat depth`);
     if (out.seat > Math.min(w, d) - 10) bad(`${label}: the seat depth must be at least 10 cm less than the width and the depth.`);
@@ -64,6 +69,16 @@ function own(o, label) {
 
 function opening(o, r, label) {
   if (!o || typeof o !== "object") bad(`${label} is not valid.`);
+  if (o.edge !== undefined && o.edge !== null) {
+    // In a scanned room with its real outline: on the wall from outline corner `edge` to the next one.
+    const P = r.outline || [], n = P.length;
+    if (!Number.isInteger(o.edge) || o.edge < 0 || o.edge >= n) bad(`${label} is on a wall the room doesn't have.`);
+    const [x1, y1] = P[o.edge], [x2, y2] = P[(o.edge + 1) % n], len = Math.floor(Math.hypot(x2 - x1, y2 - y1));
+    const w = int(o.w, ...ROOM_LIMITS.opening, `${label} width`);
+    const off = int(o.off, 0, len, `${label} position`);
+    if (off + w > len) bad(`${label} does not fit on its wall (${len} cm long).`);
+    return { edge: o.edge, off, w };
+  }
   if (!WALLS.includes(o.wall)) bad(`${label} needs a wall of N, S, E or W.`);
   const len = o.wall === "N" || o.wall === "S" ? r.w : r.d;
   const w = int(o.w, ...ROOM_LIMITS.opening, `${label} width`);

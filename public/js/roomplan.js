@@ -11,10 +11,11 @@
 //     objects:  [{ category, cx, cz, yaw, w, d, h, confidence }],
 //     floors:   [[[x, z], ...], ...] }                         floor outlines (iOS 17+), else []
 // A single `floor: [[x, z], ...]` is read too.
-import { OWN, OWN_LIMITS } from "./catalog.js";
-import { ROOM_LIMITS } from "./geometry.js";
+import { OWN, OWN_LIMITS, OWN_KINDS } from "./catalog.js";
+import { ROOM_LIMITS, isShaped, wallsOf, pointInPoly, segDist } from "./geometry.js";
 
 /** What RoomPlan recognises: an English name (the app shows it through i18n) and a colour from the own-piece swatches. */
+// Sofas, chairs, tables, beds and storage are drawn in 3D with the library's model of their kind (catalog.js OWN_KINDS).
 export const RP_PIECES = {
   sofa: ["Sofa", "#a3ab94"], chair: ["Chair", "#a3ab94"], bed: ["Bed", "#c9b89c"], table: ["Table", "#b98a55"],
   storage: ["Storage", "#5e3d24"], television: ["TV", "#3d4b5f"], fireplace: ["Fireplace", "#b48a72"], stairs: ["Stairs", "#b98a55"],
@@ -46,8 +47,7 @@ const SNAP = 3; // cm: outline corners closer than this along x or y line up
 
 /** Twice the signed area of a polygon; positive when it runs clockwise on the plan (y points down). */
 const area2 = (pts) => pts.reduce((s, [x, y], i) => { const [X, Y] = pts[(i + 1) % pts.length]; return s + x * Y - X * y; }, 0);
-/** A room's floor area in cm²: its outline when it has one, else its rectangle. */
-export const floorArea = (r) => (Array.isArray(r.outline) && r.outline.length >= 3 ? Math.abs(area2(r.outline)) / 2 : r.w * r.d);
+export { floorArea } from "./geometry.js";
 const rect = (w, d) => [[0, 0], [w, 0], [w, d], [0, d]];
 
 /**
@@ -77,18 +77,36 @@ export function convertRoomPlan(raw, { pieceName = (c) => (RP_PIECES[c] || OTHER
   const xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
   const x0 = Math.min(...xs), y0 = Math.min(...ys);
   const W = Math.round(clamp(Math.max(...xs) - x0, ...ROOM_LIMITS.w)), D = Math.round(clamp(Math.max(...ys) - y0, ...ROOM_LIMITS.d));
-  // 3. The top-left corner becomes (0,0).
+  // 3. The top-left corner becomes (0,0), and the outline is kept as the room's real shape.
   const plan = (x, z) => { const [px, py] = turn(x, z); return [px - x0, py - y0]; };
+  const shape = { w: W, d: D, outline: tidyOutline(outline.map(([x, y]) => [x - x0, y - y0]), W, D) };
+  const shaped = isShaped(shape), sides = wallsOf(shape);
 
-  // 4. Doors, windows and doorways go on the nearest wall that runs their way, measured from that wall's top-left end.
+  // 4. Doors, windows and doorways go on the nearest wall that runs their way. In a rectangular room that's N, E,
+  //    S or W, measured from its top or left end; in a shaped room it's one of the outline's walls (`edge`),
+  //    measured from its first corner.
   const opening = (o) => {
-    const [x, y] = plan(o.cx, o.cz), flat = across(o.yaw);
-    const wall = flat ? (y <= D / 2 ? "N" : "S") : (x <= W / 2 ? "W" : "E");
-    const len = flat ? W : D, w = Math.round(clamp(o.w, ROOM_LIMITS.opening[0], Math.min(ROOM_LIMITS.opening[1], len)));
-    return { wall, off: Math.round(clamp((flat ? x : y) - w / 2, 0, len - w)), w };
+    const [x, y] = plan(o.cx, o.cz);
+    if (!shaped) {
+      const flat = across(o.yaw), wall = flat ? (y <= D / 2 ? "N" : "S") : (x <= W / 2 ? "W" : "E");
+      const len = flat ? W : D, w = Math.round(clamp(o.w, ROOM_LIMITS.opening[0], Math.min(ROOM_LIMITS.opening[1], len)));
+      return { wall, off: Math.round(clamp((flat ? x : y) - w / 2, 0, len - w)), w };
+    }
+    const ux = Math.cos(o.yaw - a), uy = Math.sin(o.yaw - a);
+    const nearest = (ok) => sides.reduce((best, wl, i) => {
+      if (!ok(wl)) return best;
+      const g = segDist(x, y, [wl.x1, wl.y1], [wl.x2, wl.y2]);
+      return !best || g < best.g ? { i, g } : best;
+    }, null);
+    // Within about 20° of the opening's own direction, else whichever wall is nearest.
+    const hit = nearest((wl) => Math.abs(ux * wl.uy - uy * wl.ux) < 0.35 && wl.len >= ROOM_LIMITS.opening[0]) || nearest((wl) => wl.len >= ROOM_LIMITS.opening[0]);
+    if (!hit) return null;
+    const wl = sides[hit.i], len = Math.floor(wl.len), w = Math.round(clamp(o.w, ROOM_LIMITS.opening[0], Math.min(ROOM_LIMITS.opening[1], len)));
+    const along = (x - wl.x1) * wl.ux + (y - wl.y1) * wl.uy;
+    return { edge: hit.i, off: Math.round(clamp(along - w / 2, 0, len - w)), w };
   };
-  const tidyOpenings = (list, max) => list.sort((p, q) => q.w - p.w).slice(0, max)
-    .sort((p, q) => WALL_ORDER.indexOf(p.wall) - WALL_ORDER.indexOf(q.wall) || p.off - q.off);
+  const order = (o) => (o.edge ?? WALL_ORDER.indexOf(o.wall));
+  const tidyOpenings = (list, max) => list.filter(Boolean).sort((p, q) => q.w - p.w).slice(0, max).sort((p, q) => order(p) - order(q) || p.off - q.off);
   const doors = tidyOpenings([...rows(raw.doors), ...rows(raw.openings)].filter(placed).map(opening), ROOM_LIMITS.doors);
   const windows = tidyOpenings(rows(raw.windows).filter(placed).map(opening), ROOM_LIMITS.windows);
 
@@ -97,7 +115,9 @@ export function convertRoomPlan(raw, { pieceName = (c) => (RP_PIECES[c] || OTHER
   for (const o of rows(raw.objects)) {
     if (!placed(o) || !fin(o.d) || o.d <= 0 || o.confidence === "low") continue;
     const [x, y] = plan(o.cx, o.cz);
-    if (x < 0 || y < 0 || x > W || y > D) continue; // seen through a doorway: it stands in another room
+    // Seen through a doorway, it stands in another room. (A scan's edge can be a few centimetres out: that's still in.)
+    const onFloor = shaped ? pointInPoly(x, y, shape.outline) || sides.some((wl) => segDist(x, y, [wl.x1, wl.y1], [wl.x2, wl.y2]) < 10) : x >= 0 && y >= 0 && x <= W && y <= D;
+    if (!onFloor) continue;
     const cat = typeof o.category === "string" && Object.hasOwn(RP_PIECES, o.category) ? o.category : "other";
     const [en, color] = RP_PIECES[cat] || OTHER;
     const size = (v, k, dflt) => Math.round(clamp(fin(v) ? v : dflt, ...OWN_LIMITS[k]));
@@ -112,7 +132,8 @@ export function convertRoomPlan(raw, { pieceName = (c) => (RP_PIECES[c] || OTHER
     // A piece the scan put a little through a wall is nudged back inside it.
     const px = bw <= W ? clamp(x - bw / 2, 0, W - bw) : x - bw / 2, py = bd <= D ? clamp(y - bd / 2, 0, D - bd) : y - bd / 2;
     const name = String(pieceName(cat) || en).trim().slice(0, 40) || en;
-    items.push({ sku: OWN, own: { name, shape: "box", w, d, h, color }, x: Math.round(px), y: Math.round(py), rot: q * 90, scanned: true });
+    const own = { name, shape: "box", w, d, h, color, ...(OWN_KINDS.includes(cat) && { kind: cat }) };
+    items.push({ sku: OWN, own, x: Math.round(px), y: Math.round(py), rot: q * 90, scanned: true });
     cats.push(cat);
     if (items.length >= ROOM_LIMITS.items) break;
   }
@@ -123,7 +144,7 @@ export function convertRoomPlan(raw, { pieceName = (c) => (RP_PIECES[c] || OTHER
   if (hs.length) room.h = Math.round(clamp(Math.max(...hs), ...ROOM_LIMITS.h));
   room.doors = doors;
   room.windows = windows;
-  room.outline = tidyOutline(outline.map(([x, y]) => [x - x0, y - y0]), W, D);
+  room.outline = shape.outline;
   room.source = "roomplan";
   room.items = items;
   return room;

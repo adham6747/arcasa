@@ -1,5 +1,5 @@
 import { CAT, STYLES, CATS, CATALOG, colorOption, OWN, OWN_LIMITS, ownProduct } from "./catalog.js";
-import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, hit } from "./geometry.js";
+import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, hit, isShaped, wallsOf, openingSeg, offsetPoly, floorArea } from "./geometry.js";
 import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
@@ -194,6 +194,39 @@ function shapeEl(p, pos, attrs = "", radius) {
 }
 /** Dots every 50 cm across a w x d floor, drawn as one path (a dot is a zero-length round-capped line). */
 const dotGrid = (w, d, x0 = 0, y0 = 0, step = 50) => { let p = ""; for (let y = y0; y <= y0 + d + 0.1; y += step) for (let x = x0; x <= x0 + w + 0.1; x += step) p += `M${r1(x)} ${r1(y)}h0`; return p; };
+/* A scanned room's real shape (geometry.js isShaped): its outline as a path, and a door drawn on any wall. */
+const polyPath = (P) => "M" + P.map(([x, y]) => `${r1(x)} ${r1(y)}`).join("L") + "Z";
+/** A door's leaf and swing, as on a rectangle's plan: hinged at the opening's first end, swinging into the room. */
+function doorArc(sg) {
+  const w = sg.w, sweep = sg.ux * sg.ny - sg.uy * sg.nx > 0 ? 0 : 1;
+  return `M${r1(sg.x1)} ${r1(sg.y1)}L${r1(sg.x1 + sg.nx * w)} ${r1(sg.y1 + sg.ny * w)}A${w} ${w} 0 0 ${sweep} ${r1(sg.x2)} ${r1(sg.y2)}`;
+}
+/** A strip across a wall at an opening, from a cm outside the room's edge to b cm inside it. */
+const openingBand = (sg, a, b) => polyPath([[sg.x1 + sg.nx * a, sg.y1 + sg.ny * a], [sg.x2 + sg.nx * a, sg.y2 + sg.ny * a], [sg.x2 + sg.nx * b, sg.y2 + sg.ny * b], [sg.x1 + sg.nx * b, sg.y1 + sg.ny * b]]);
+/** A shaped room's walls, windows, doors and the length of each wall, drawn the way planMarkup draws a rectangle's. */
+function shapedWalls(r, fs, minU) {
+  const P = r.outline, wt = 12, F = Math.max(fs * 0.9, minU * 1.1);
+  let s = `<path d="${polyPath(offsetPoly(P, wt))}${polyPath(P)}" fill="var(--wall)" fill-rule="evenodd"/>`;
+  for (const wn of r.windows) {
+    const sg = openingSeg(r, wn); if (!sg) continue;
+    s += `<path d="${openingBand(sg, -wt / 2 - 1, wt / 2 + 1)}" fill="var(--floor)" stroke="var(--window)" stroke-width="2"/><line x1="${r1(sg.x1)}" y1="${r1(sg.y1)}" x2="${r1(sg.x2)}" y2="${r1(sg.y2)}" stroke="var(--window)" stroke-width="2"/>`;
+  }
+  for (const dr of r.doors) {
+    const sg = openingSeg(r, dr); if (!sg) continue;
+    s += `<path d="${openingBand(sg, -wt / 2 - 1, wt / 2 + 1)}" fill="var(--floor)"/><path d="${doorArc(sg)}" fill="none" stroke="var(--door)" stroke-width="2" stroke-dasharray="6 5"/>`;
+  }
+  // Each wall's length outside it, reading along the wall: never upside down, and up the page on an upright wall, as plans
+  // are read. Walls too short for it go unlabelled.
+  for (const wl of wallsOf(r)) {
+    const txt = cm(Math.round(wl.len));
+    if (txt.length * F * 0.62 > wl.len * 0.9) continue;
+    const off = wt + F * 0.9, x = (wl.x1 + wl.x2) / 2 - wl.nx * off, y = (wl.y1 + wl.y2) / 2 - wl.ny * off;
+    let deg = (Math.atan2(wl.uy, wl.ux) * 180) / Math.PI;
+    if (deg >= 89.5) deg -= 180; else if (deg < -90.5) deg += 180;
+    s += `<text transform="translate(${r1(x)} ${r1(y)}) rotate(${r1(deg)})" text-anchor="middle" dominant-baseline="middle" font-family="Alexandria, sans-serif" font-weight="500" font-size="${r1(F)}" fill="var(--ink-2)">${txt}</text>`;
+  }
+  return s;
+}
 /** Colour swatches for a piece that comes in several; `on` is the hex shown as chosen. */
 const swatches = (p, on, attr) => `<div class="swatches" role="group" aria-label="${esc(t("coloursFor", { name: pName(p) }))}">${p.colors.map((c) => `<button class="swatch" type="button" ${attr}="${p.id}|${c.hex}" aria-pressed="${c.hex === on}" aria-label="${esc(colourName(c.name))}" title="${esc(colourName(c.name))}"><i style="background:${c.hex}"></i></button>`).join("")}</div>`;
 /** Photo textures held by a home, not counting the piece `except`. */
@@ -218,7 +251,11 @@ function homeThumb(home) {
   if (!home || !home.rooms || !home.rooms.length) return `<svg viewBox="0 0 24 24" class="ic" style="width:40px;height:40px;color:var(--ink-2)" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7v9h-17z"/></svg>`;
   let x = 0; const gap = 60, t = 12, H = Math.max(...home.rooms.map((r) => r.d));
   const parts = home.rooms.map((r) => {
-    const s = `<g transform="translate(${x} ${H - r.d})"><rect width="${r.w}" height="${r.d}" fill="var(--floor)"/>${r.items.map((i) => { const p = prodOf(i); return p && p.cat !== "rug" ? shapeEl(p, i, `fill="var(--piece)"`, 8) : ""; }).join("")}<rect x="${t / 2}" y="${t / 2}" width="${r.w - t}" height="${r.d - t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/></g>`;
+    const pieces = r.items.map((i) => { const p = prodOf(i); return p && p.cat !== "rug" ? shapeEl(p, i, `fill="var(--piece)"`, 8) : ""; }).join("");
+    // A shaped room's wall is its outline drawn twice as thick and clipped to the floor, so it sits inside like a rectangle's.
+    const cid = `ht-${home.id}-${r.id}`, P = isShaped(r) && polyPath(r.outline);
+    const s = P ? `<g transform="translate(${x} ${H - r.d})"><clipPath id="${cid}"><path d="${P}"/></clipPath><path d="${P}" fill="var(--floor)"/>${pieces}<path d="${P}" fill="none" stroke="var(--wall)" stroke-width="${t * 2}" clip-path="url(#${cid})"/></g>`
+      : `<g transform="translate(${x} ${H - r.d})"><rect width="${r.w}" height="${r.d}" fill="var(--floor)"/>${pieces}<rect x="${t / 2}" y="${t / 2}" width="${r.w - t}" height="${r.d - t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/></g>`;
     x += r.w + gap; return s;
   });
   return `<svg viewBox="0 0 ${x - gap} ${H}" preserveAspectRatio="${isAr ? "xMaxYMax" : "xMinYMax"} meet" aria-hidden="true">${parts.join("")}</svg>`;
@@ -235,7 +272,9 @@ function keyStrip(el, H) {
     const w = r.w * sc, d = r.d * sc, k = 1 / sc, wall = Math.max(1.5, Math.min(3.5, w / 36)) * k;
     const items = r.items.map((i) => { const p = prodOf(i); return p && p.cat !== "rug" ? shapeEl(p, i, 'class="kp"', 6) : ""; }).join("");
     return `<button class="kroom" type="button" data-room="${r.id}" aria-pressed="${!!cur && cur.id === r.id}" aria-label="${esc(t("roomAt", { room: r.name, size: `${r.w} × ${cm(r.d)}` }))}" title="${esc(r.name)}" style="width:${Math.max(44, Math.round(w))}px">
-      <svg width="${r1(w)}" height="${r1(d)}" viewBox="0 0 ${r.w} ${r.d}" aria-hidden="true"><rect class="kf" width="${r.w}" height="${r.d}"/>${items}<rect class="kw" x="${r1(wall / 2)}" y="${r1(wall / 2)}" width="${r1(r.w - wall)}" height="${r1(r.d - wall)}" stroke-width="${r1(wall)}"/></svg>
+      <svg width="${r1(w)}" height="${r1(d)}" viewBox="0 0 ${r.w} ${r.d}" aria-hidden="true">${isShaped(r)
+        ? `<clipPath id="kc${H}-${r.id}"><path d="${polyPath(r.outline)}"/></clipPath><path class="kf" d="${polyPath(r.outline)}"/>${items}<path class="kw" d="${polyPath(r.outline)}" stroke-width="${r1(wall * 2)}" clip-path="url(#kc${H}-${r.id})"/>`
+        : `<rect class="kf" width="${r.w}" height="${r.d}"/>${items}<rect class="kw" x="${r1(wall / 2)}" y="${r1(wall / 2)}" width="${r1(r.w - wall)}" height="${r1(r.d - wall)}" stroke-width="${r1(wall)}"/>`}</svg>
       <span class="kl" dir="auto" aria-hidden="true">${esc(r.name)}</span></button>`;
   }).join("");
 }
@@ -247,7 +286,7 @@ function freeArea(r) {
     const f = footprintOf(p, i);
     return n + (f.ell ? Math.PI * f.ell.rx * f.ell.ry : f.rects.reduce((m, q) => m + q.w * q.d, 0));
   }, 0);
-  return Math.max(0, r.w * r.d - used) / 10000;
+  return Math.max(0, floorArea(r) - used) / 10000;
 }
 
 /* Scan complete: walls draw, furniture settles in, a bronze rule runs. Resolves when it's done. */
@@ -256,7 +295,9 @@ function showBuilding(r) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wt = Math.max(r.w, r.d) / 34, pad = wt * 2; // wall thickness in plan units
   const items = (r.items || []).filter((i) => prodOf(i));
+  const shaped = isShaped(r);
   const doors = (r.doors || []).map((dr) => {
+    if (shaped) { const sg = openingSeg(r, dr); return sg ? doorArc(sg) : ""; }
     const o = dr.off, w = dr.w;
     if (dr.wall === "S") return `M${o} ${r.d}L${o} ${r.d - w}A${w} ${w} 0 0 1 ${o + w} ${r.d}`;
     if (dr.wall === "N") return `M${o} 0L${o} ${w}A${w} ${w} 0 0 0 ${o + w} 0`;
@@ -264,10 +305,11 @@ function showBuilding(r) {
     return `M${r.w} ${o}L${r.w - w} ${o}A${w} ${w} 0 0 0 ${r.w} ${o + w}`;
   });
   svgEl.setAttribute("viewBox", `${-pad} ${-pad} ${r.w + 2 * pad} ${r.d + 2 * pad}`);
-  svgEl.innerHTML = `<rect class="bp-floor" width="${r.w}" height="${r.d}"/>
+  const len = shaped ? wallsOf(r).reduce((n, wl) => n + wl.len, 0) : 2 * (r.w + r.d);
+  svgEl.innerHTML = `${shaped ? `<path class="bp-floor" d="${polyPath(r.outline)}"/>` : `<rect class="bp-floor" width="${r.w}" height="${r.d}"/>`}
     ${doors.map((d) => `<path class="bp-open" d="${d}" stroke-width="${wt / 3}" stroke-dasharray="${wt} ${wt * .8}"/>`).join("")}
     ${items.map((i, n) => { const p = prodOf(i); return shapeEl(p, { ...i, rot: i.rot || 0 }, `class="bp-piece" style="animation-delay:${(1.05 + n * 0.14).toFixed(2)}s" fill="${p.color}" fill-opacity="${p.cat === "rug" ? 0.35 : 0.5}" stroke="var(--wall)" stroke-opacity=".5" stroke-width="${r1(wt / 6)}"`); }).join("")}
-    <rect class="bp-wall" width="${r.w}" height="${r.d}" stroke-width="${wt}" style="--len:${2 * (r.w + r.d) + 20}"/>`;
+    ${shaped ? `<path class="bp-wall" d="${polyPath(r.outline)}"` : `<rect class="bp-wall" width="${r.w}" height="${r.d}"`} stroke-width="${wt}" style="--len:${Math.ceil(len) + 20}"/>`;
   $("#buildText").innerHTML = `${esc(t("settingUpRoom", { room: isAr ? r.name : r.name.toLowerCase() }))}<small>${r.w} × ${cm(r.d)}${items.length ? ` · ${esc(t("placing", { pieces: count(items.length, "piece") }))}` : ""}</small>`;
   box.classList.remove("leaving"); box.hidden = false;
   // Hold until the walls are drawn and the furniture has settled, longer when there is more of it; the bronze rule runs that long.
@@ -532,7 +574,9 @@ function planMarkup(r, opts = {}) {
   // Screen pixels per plan unit, when the drawing width is known: text under 11 px on screen is shortened or left to the inspector.
   const ppu = opts.screenW ? Math.min(opts.screenW / (r.w + pad * 1.6), opts.screenH ? opts.screenH / (r.d + pad * 1.6) : Infinity) : null, minU = ppu ? 11 / ppu : 0;
   // The floor: a dot every 50 cm, where the old grid lines crossed.
-  let s = `<path class="fp-dots" d="${dotGrid(r.w, r.d)}" stroke-width="${r1(Math.max(4, fs * 0.28))}"/>`;
+  // In a shaped room the dots stop at its walls: the corners it doesn't have stay bare.
+  const shaped = isShaped(r);
+  let s = `${shaped ? `<clipPath id="fpc${k}"><path d="${polyPath(r.outline)}"/></clipPath>` : ""}<path class="fp-dots" d="${dotGrid(r.w, r.d)}" stroke-width="${r1(Math.max(4, fs * 0.28))}"${shaped ? ` clip-path="url(#fpc${k})"` : ""}/>`;
   const ordered = r.items.filter((i) => prodOf(i)).sort((a, b) => (prodOf(a).cat === "rug" ? 0 : 1) - (prodOf(b).cat === "rug" ? 0 : 1));
   // Labels: the name, or its first two words. When neither fits, or two different pieces would read the same
   // ("طاولة قهوة" twice), the piece shows its size instead ("Ø90", "72×76"), which is never ambiguous.
@@ -589,6 +633,8 @@ function planMarkup(r, opts = {}) {
     s += `</g>`;
   }
   const t = 12;
+  if (shaped) s += shapedWalls(r, fs, minU);
+  else {
   s += `<rect x="${-t / 2}" y="${-t / 2}" width="${r.w + t}" height="${r.d + t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/>`;
   for (const wn of r.windows) {
     if (wn.wall === "N" || wn.wall === "S") {
@@ -612,6 +658,7 @@ function planMarkup(r, opts = {}) {
   s += `<g stroke="var(--ink-2)" stroke-width="1.5"><line x1="0" x2="${r.w}" y1="${dy}" y2="${dy}"/><line x1="0" x2="0" y1="${dy - 8}" y2="${dy + 8}"/><line x1="${r.w}" x2="${r.w}" y1="${dy - 8}" y2="${dy + 8}"/><line y1="0" y2="${r.d}" x1="${dx}" x2="${dx}"/><line y1="0" y2="0" x1="${dx - 8}" x2="${dx + 8}"/><line y1="${r.d}" y2="${r.d}" x1="${dx - 8}" x2="${dx + 8}"/></g>`;
   s += `<text x="${r.w / 2}" y="${dy - fs * 0.6}" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="500" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink-2)">${cm(r.w)}</text>`;
   s += `<text transform="translate(${dx - fs * 0.6} ${r.d / 2}) rotate(-90)" text-anchor="middle" font-family="Alexandria, sans-serif" font-weight="500" font-size="${Math.max(fs * 1.05, minU * 1.1)}" fill="var(--ink-2)">${cm(r.d)}</text>`;
+  }
   if (opts.edit && U.sel) {
     const it = r.items.find((i) => i.u === U.sel);
     if (it) {
@@ -857,7 +904,7 @@ function basketData(home) {
 /* The home in one line under its name: floor area, rooms, pieces, and (away from Rooms) the total. */
 function renderBoard() {
   const h = U.home, { total, n, mine } = basketData(h);
-  const area = h.rooms.reduce((sum, r) => sum + r.w * r.d, 0) / 10000;
+  const area = h.rooms.reduce((sum, r) => sum + floorArea(r), 0) / 10000;
   $("#homeFacts").innerHTML = h.rooms.length ? `<b>${area.toFixed(1)} ${m2}</b> · ${count(h.rooms.length, "room")} · ${count(n + mine.length, "piece")}<span class="ftot"> · ${AED(total)}</span>` : esc(t("noRoomsYet"));
 }
 function renderBasket() {
@@ -979,14 +1026,27 @@ function build3D() {
   T.groups = {}; T.pick = [];
   // The floor carries the plan's dots, one every 50 cm from the room's top-left corner.
   const tex = dotTexture().clone(); tex.needsUpdate = true;
-  tex.repeat.set(r.w / 50, r.d / 50); tex.offset.set(0.5, 0.5 - ((r.d / 50) % 1));
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(r.w / 2, 0, r.d / 2); floor.receiveShadow = true; g.add(floor);
+  // A shaped room's floor is its own outline (plan x, y on the ground's x, z); its texture is laid in centimetres.
+  const shaped = isShaped(r), v2 = (P) => P.map(([x, y]) => new THREE.Vector2(x, -y));
+  if (shaped) { tex.repeat.set(1 / 50, 1 / 50); tex.offset.set(0.5, 0.5); }
+  else { tex.repeat.set(r.w / 50, r.d / 50); tex.offset.set(0.5, 0.5 - ((r.d / 50) % 1)); }
+  const floor = new THREE.Mesh(shaped ? new THREE.ShapeGeometry(new THREE.Shape(v2(r.outline))) : new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  floor.rotation.x = -Math.PI / 2; if (!shaped) floor.position.set(r.w / 2, 0, r.d / 2); floor.receiveShadow = true; g.add(floor);
   const S = Math.max(r.w, r.d), sc = T.sun.shadow.camera;
   T.sun.position.set(r.w / 2 - S * 0.45, S * 1.3, r.d / 2 + S * 0.6); T.sun.target.position.set(r.w / 2, 0, r.d / 2);
   sc.left = sc.bottom = -S * 0.85; sc.right = sc.top = S * 0.85; sc.near = 1; sc.far = S * 4; sc.updateProjectionMatrix();
-  const H = 260, t = 10;
-  for (const [x, z, w, d] of [[r.w / 2, -t / 2, r.w + 2 * t, t], [r.w / 2, r.d + t / 2, r.w + 2 * t, t], [-t / 2, r.d / 2, t, r.d], [r.w + t / 2, r.d / 2, t, r.d]]) {
+  // Walls rise to the scanned ceiling when the room has one.
+  const H = r.h || 260, t = 10;
+  if (shaped) {
+    // The band between the outline and its outside edge, raised to the ceiling: every corner meets cleanly at any angle.
+    const ring = new THREE.Shape(v2(offsetPoly(r.outline, t)));
+    ring.holes.push(new THREE.Path(v2(r.outline)));
+    const geo = new THREE.ExtrudeGeometry(ring, { depth: H, bevelEnabled: false });
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: tok("--floor"), transparent: true, opacity: 0.22, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; g.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: tok("--wall") })); e.rotation.x = -Math.PI / 2; g.add(e);
+  }
+  else for (const [x, z, w, d] of [[r.w / 2, -t / 2, r.w + 2 * t, t], [r.w / 2, r.d + t / 2, r.w + 2 * t, t], [-t / 2, r.d / 2, t, r.d], [r.w + t / 2, r.d / 2, t, r.d]]) {
     const geo = new THREE.BoxGeometry(w, H, d);
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: tok("--floor"), transparent: true, opacity: 0.22, depthWrite: false }));
     m.position.set(x, H / 2, z); g.add(m);
@@ -1127,7 +1187,8 @@ $("#ownForm").addEventListener("submit", (e) => {
   if (err || !r) return;
   const p = ownProduct(o);
   if (ownState.edit) {
-    const it = ownState.edit; it.own = o;
+    // A scanned piece stays the kind of furniture the scan found, so it keeps its model.
+    const it = ownState.edit; it.own = it.own && it.own.kind ? { ...o, kind: it.own.kind } : o;
     ownDlg.close(); sfx.place(); commit(); toast(t("ownSaved", { name: o.name }));
     return;
   }
@@ -1234,7 +1295,7 @@ $("#manualPane").addEventListener("submit", (e) => {
 function sheetMarkup(home, { editable = false } = {}) {
   const { total } = basketData(home), pt = home.partner && home.partner.on, brand = pt ? home.partner.name || t("yourStudio") : "";
   const date = fmtDate(Date.now(), true);
-  const area = home.rooms.reduce((s, r) => s + r.w * r.d, 0) / 10000;
+  const area = home.rooms.reduce((s, r) => s + floorArea(r), 0) / 10000;
   return `<header><div><h2 dir="auto">${esc(home.name)}</h2>${home.nameAr ? `<p class="by" lang="ar" dir="rtl">${esc(home.nameAr)}</p>` : ""}<p class="by" id="sheetBrand">${pt ? esc(t("preparedBy", { name: brand })) : t("layoutPlan")}</p></div>
     <div class="docmeta"><div>${date}</div><div class="num">${count(home.rooms.length, "room")} · ${area.toFixed(1)} ${m2}</div><div>${t("furnitureTotal")}: <strong>${AED(total)}</strong></div></div></header>
     ${pt && editable ? `<label class="field" style="max-width:320px;margin-bottom:6px">${t("studioName")}<input id="pName" dir="auto" maxlength="60" value="${esc(home.partner.name)}" placeholder="${esc(t("studioPh"))}"></label>` : ""}
@@ -1283,9 +1344,11 @@ function planJSON(home) {
   return JSON.stringify({
     home: home.name, units: "cm", generated: new Date().toISOString().slice(0, 10),
     rooms: home.rooms.map((r) => ({
-      name: r.name, width_cm: r.w, depth_cm: r.d,
-      doors: r.doors.map((d) => ({ wall: d.wall, offset_cm: d.off, width_cm: d.w })),
-      windows: r.windows.map((d) => ({ wall: d.wall, offset_cm: d.off, width_cm: d.w })),
+      name: r.name, width_cm: r.w, depth_cm: r.d, ...(r.h && { ceiling_cm: r.h }),
+      // A shaped room's real outline; its doors and windows then name a wall by number, from that corner to the next.
+      ...(isShaped(r) && { outline_cm: r.outline }),
+      doors: r.doors.map((d) => ({ ...(Number.isInteger(d.edge) ? { wall_number: d.edge } : { wall: d.wall }), offset_cm: d.off, width_cm: d.w })),
+      windows: r.windows.map((d) => ({ ...(Number.isInteger(d.edge) ? { wall_number: d.edge } : { wall: d.wall }), offset_cm: d.off, width_cm: d.w })),
       furniture: r.items.filter((i) => prodOf(i)).map((i) => { const p = prodOf(i), a = rectOf(i); const opt = optionOf(i); return { sku: p.id, name: p.name, shape: shapeOf(p), ...(shapeOf(p) === "L" && { corner_side: sideOf(p, i) }), ...(opt && { colour: opt.name }), ...(p.own ? { already_owned: true } : { retailer: p.retailer, price_aed: p.price }), x_cm: a.x, y_cm: a.y, width_cm: a.w, depth_cm: a.d, height_cm: p.h, rotation: i.rot }; }),
     })),
   }, null, 2);

@@ -11,7 +11,7 @@ import { sampleHome } from "../public/js/sample.js";
    A room is described on its plan (x right, y down, (0,0) its top-left corner), then turned by `turn` degrees and
    moved to (ox, oz), as RoomPlan's world coordinates would have it. */
 const rad = (deg) => (deg * Math.PI) / 180;
-function scanOf(w, d, { turn = 0, ox = 0, oz = 0, doors = [], windows = [], openings = [], objects = [], floor = null, walls = null, h = 265 } = {}) {
+function scanOf(w, d, { turn = 0, ox = 0, oz = 0, doors = [], windows = [], openings = [], objects = [], floor = null, walls = null, h = 265, doorsAt = [], windowsAt = [] } = {}) {
   const c = Math.cos(rad(turn)), s = Math.sin(rad(turn));
   const at = (x, y) => { const lx = x - w / 2, ly = y - d / 2; return { cx: ox + lx * c - ly * s, cz: oz + lx * s + ly * c }; };
   const surf = (x, y, yaw, len) => ({ ...at(x, y), yaw: yaw + rad(turn), w: len, h });
@@ -29,7 +29,9 @@ function scanOf(w, d, { turn = 0, ox = 0, oz = 0, doors = [], windows = [], open
   return {
     walls: walls ? walls.map(([x, y, yaw, len]) => surf(x, y, yaw, len))
       : [surf(w / 2, 0, 0, w), surf(w, d / 2, -Math.PI / 2, d), surf(w / 2, d, Math.PI, w), surf(0, d / 2, Math.PI / 2, d)],
-    doors: doors.map(on), windows: windows.map(on), openings: openings.map(on),
+    // doorsAt and windowsAt place them anywhere on the plan: [x, y, yaw, width] of their middle.
+    doors: [...doors.map(on), ...doorsAt.map(([x, y, yaw, len]) => surf(x, y, yaw, len))],
+    windows: [...windows.map(on), ...windowsAt.map(([x, y, yaw, len]) => surf(x, y, yaw, len))], openings: openings.map(on),
     objects: objects.map(piece),
     floors: floor ? [floor.map(([x, y]) => { const p = at(x, y); return [p.cx, p.cz]; })] : [],
   };
@@ -78,7 +80,7 @@ test("doors go on the right wall, measured from its top-left end; doorways count
 test("furniture becomes the user's own pieces, turned the way it stands and facing into the room", () => {
   const sofa = { category: "sofa", x: 10, y: 120, w: 210, d: 90, h: 82, rot: 90 }; // back to the west wall, facing east
   const r = convertRoomPlan(scanOf(520, 410, { objects: [sofa] }));
-  assert.deepEqual(r.items, [{ sku: OWN, own: { name: "Sofa", shape: "box", w: 210, d: 90, h: 82, color: "#a3ab94" }, x: 10, y: 120, rot: 90, scanned: true }]);
+  assert.deepEqual(r.items, [{ sku: OWN, own: { name: "Sofa", shape: "box", w: 210, d: 90, h: 82, color: "#a3ab94", kind: "sofa" }, x: 10, y: 120, rot: 90, scanned: true }]);
   // RoomPlan doesn't say which side is the front: given the opposite direction, the sofa still faces into the room.
   const back = convertRoomPlan(scanOf(520, 410, { objects: [{ ...sofa, yaw: Math.PI / 2 }] }));
   assert.equal(back.items[0].rot, 90);
@@ -147,6 +149,22 @@ test("an L-shaped room keeps its outline and uses the box around it", () => {
   // A floor outline with near-misses and a corner on a straight wall tidies up.
   const rough = convertRoomPlan(scanOf(600, 500, { floor: [[1, 0], [300, 1], [600, 0], [599, 299], [349, 301], [351, 500], [0, 499]], walls }));
   assert.deepEqual(rough.outline, L);
+});
+
+test("in a shaped room, doors and windows go on their real wall, and furniture outside the walls is left out", () => {
+  const L = [[0, 0], [600, 0], [600, 300], [350, 300], [350, 500], [0, 500]];
+  const walls = [[300, 0, 0, 600], [600, 150, -Math.PI / 2, 300], [475, 300, Math.PI, 250], [350, 400, -Math.PI / 2, 200], [175, 500, Math.PI, 350], [0, 250, Math.PI / 2, 500]];
+  const r = convertRoomPlan(scanOf(600, 500, {
+    turn: 25, floor: L, walls,
+    doorsAt: [[350, 395, Math.PI / 2, 90], [0, 250, -Math.PI / 2, 90]], // in the notch's side wall; in the west wall
+    windowsAt: [[475, 300, 0, 150], [200, 0, Math.PI, 120]], // in the notch's top; in the north wall
+    objects: [{ category: "table", x: 420, y: 370, w: 60, d: 60 }, { category: "sofa", x: 10, y: 120, w: 210, d: 90, rot: 90 }],
+  }));
+  assert.deepEqual(r.outline, L);
+  assert.deepEqual(r.doors, [{ edge: 3, off: 50, w: 90 }, { edge: 5, off: 205, w: 90 }]);
+  assert.deepEqual(r.windows, [{ edge: 0, off: 140, w: 120 }, { edge: 2, off: 50, w: 150 }]);
+  assert.deepEqual(r.items.map((i) => i.own.name), ["Sofa"]); // the table stood in the corner the room doesn't have
+  assert.doesNotThrow(() => validateHome({ name: "Flat", rooms: [{ id: "r1", ...r, items: r.items.map((it, i) => copyPiece(it, "i" + i)) }] }));
 });
 
 test("junk scans give no room, and junk inside a good scan is skipped", () => {

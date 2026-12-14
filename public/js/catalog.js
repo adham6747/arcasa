@@ -118,12 +118,29 @@ export const CAT = Object.fromEntries(CATALOG.map((p) => [p.id, p]));
 export const OWN = "own";
 export const OWN_SHAPES = ["box", "round", "L"];
 export const OWN_LIMITS = { w: [10, 600], d: [10, 600], h: [1, 300], seat: [20, 300] };
+/** What a piece found by a room scan is (own.kind), so the 3D view can draw it with the library's model of that kind. */
+export const OWN_KINDS = ["sofa", "chair", "table", "bed", "storage"];
+const atLeast = (o, w, d, h) => o.w >= w && o.d >= d && o.h >= h;
+// For each kind, the library model (models.js) that suits a piece of this shape and size, or none.
+const KIND_MODELS = {
+  sofa: (o) => (o.shape === "L" ? atLeast(o, 150, 150, 50) && "sofa-corner" : o.shape === "box" && atLeast(o, 90, 60, 50) && "sofa-plain"),
+  chair: (o) => o.shape === "box" && (atLeast(o, 58, 50, 45) ? "chair-accent" : atLeast(o, 35, 35, 50) && "chair-dining"),
+  table: (o) => o.h >= 15 && (o.shape === "round" ? (o.w === o.d ? "coffee-table-round-wood" : "coffee-table-oval")
+    : o.shape === "box" && (o.h > 55 ? "table-dining" : "coffee-table-steel-frame")),
+  bed: (o) => o.shape === "box" && o.w >= 80 && o.d >= 150 && (o.h >= 70 ? "bed-channel-headboard" : o.h >= 25 && "bed-low-platform"),
+  storage: (o) => o.shape === "box" && o.h >= 30 && (o.h > 120 ? (o.w > 120 ? "wardrobe-3-door" : "wardrobe-2-door") : o.w <= 60 && o.h <= 80 ? "nightstand-oak-drawer" : "sideboard-wood"),
+};
+/** The model an own piece is drawn with: its kind's library model at its own size when one suits it, else a soft block in its shape. */
+export function ownModel(o) {
+  const shape = OWN_SHAPES.includes(o.shape) ? o.shape : "box";
+  return (OWN_KINDS.includes(o.kind) && KIND_MODELS[o.kind]({ ...o, shape })) || "own-" + shape.toLowerCase();
+}
 /** The product-like description of an own piece, shaped like a catalog row so every check and drawing can use it. */
 export function ownProduct(o) {
   const shape = OWN_SHAPES.includes(o.shape) ? o.shape : "box";
   return {
     id: OWN, own: true, name: o.name, cat: "own", style: "", w: o.w, d: o.d, h: o.h, price: 0, retailer: "", color: o.color,
-    shape, model: "own-" + shape.toLowerCase(),
+    shape, model: ownModel(o), ...(OWN_KINDS.includes(o.kind) && { kind: o.kind }),
     ...(shape === "L" && { seat: o.seat, arm: o.seat, side: "right" }),
   };
 }
