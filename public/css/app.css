@@ -16,6 +16,7 @@
   --fits:#3F4E33; --tight:#7A5212; --big:#8A3322; --big-soft:rgba(138,51,34,.08);
   --floor:#ECE7DE; --dot:#BDB4A5; --wall:#24221F; --window:#6F8591; --door:#6B655C;
   --piece:#BCB4A6; --piece-on:#6E655A;
+  --scrim:rgba(30,28,25,.42);
   --float:0 18px 40px -18px rgba(36,34,31,.45),0 2px 8px -4px rgba(36,34,31,.2);
   --font:Alexandria,"Segoe UI",system-ui,sans-serif;
   --fs-l:26px; --fs-m:16px; --fs-s:12px;
@@ -30,10 +31,11 @@
   --ground:#1E1C19; --sheet:#282521; --field:#2E2A26; --hover:#2C2925;
   --ink:#ECE6DB; --ink-2:#ABA396; --rule:#3B3732; --field-edge:#7C7468;
   --bronze:#C79B5E; --bronze-hi:#D3A96C; --on-bronze:#1E1C19; --bronze-ink:#D5AE76;
-  --shell:#12110F; --shell-ink:#A39B8E; --shell-on:#F1ECE3; --shell-mark:#D3A96C;
+  --shell:#12110F; --shell-ink:#A39B8E; --shell-on:#F1ECE3; --shell-mark:#D3A96C; --on-mark:#1E1C19;
   --fits:#AFC293; --tight:#E2B261; --big:#EC9783; --big-soft:rgba(236,151,131,.1);
   --floor:#282521; --dot:#4A453E; --wall:#8A8276; --window:#8FA6B2; --door:#9C9488;
   --piece:#4A453E; --piece-on:#ABA396;
+  --scrim:rgba(10,9,8,.6);
   --float:0 18px 40px -18px rgba(0,0,0,.75),0 2px 8px -4px rgba(0,0,0,.4);
   color-scheme:dark}}
 html[lang="ar"]{--fs-s:13px}
@@ -306,7 +308,7 @@ kbd{font:500 var(--fs-s) var(--font);border:1px solid var(--rule);border-radius:
 .roomfacts .s{color:var(--ink-2)}
 .roomfacts .a{font-weight:500;white-space:nowrap}
 .finish-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:var(--fs-s);color:var(--ink-2)}
-.finish-note i{width:16px;height:16px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.finish-note i{width:16px;height:16px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px rgba(36,34,31,.18)}
 .board .extra:empty{display:none}
 .alts{display:flex;flex-direction:column;gap:4px;padding:14px 0;border-top:1px solid var(--rule)}
 .alts h3{font-size:var(--fs-s);font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin-bottom:4px}
@@ -367,7 +369,7 @@ kbd{font:500 var(--fs-s) var(--font);border:1px solid var(--rule);border-radius:
 .prod .add:disabled{background:transparent;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--rule)}
 .swatches{display:flex;flex-wrap:wrap;gap:0;margin-inline-start:-8px}
 .swatch{width:44px;height:44px;border:0;border-radius:22px;background:transparent;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-.swatch i{width:20px;height:20px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);transition:transform .2s var(--ease)}
+.swatch i{width:20px;height:20px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(36,34,31,.2);transition:transform .2s var(--ease)}
 .swatch:hover i{transform:scale(1.12)}
 .swatch[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--ground),0 0 0 3.5px var(--ink)}
 .prod .swatches{margin-block:-4px}
@@ -409,7 +411,7 @@ body:has(#editorView:not([hidden])){--tab-h:64px}
 /* ---------- sheets and dialogs ---------- */
 dialog{border:0;padding:0;background:var(--sheet);color:var(--ink);border-radius:var(--r-l);width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 40px);box-shadow:var(--float)}
 dialog[open]{animation:sheetUp .4s var(--ease) both}
-dialog::backdrop{background:rgba(30,28,25,.42)}
+dialog::backdrop{background:var(--scrim)}
 @media (max-width:640px){dialog.sheetdlg{margin:auto auto 0;width:100%;max-width:100%;border-radius:var(--r-l) var(--r-l) 0 0;max-height:92dvh;padding-bottom:env(safe-area-inset-bottom,0px)}}
 .dhead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 14px 4px 22px;margin-inline:0}
 [dir="rtl"] .dhead{padding:18px 22px 4px 14px}
@@ -444,7 +446,7 @@ dialog.fxdlg{width:min(880px,calc(100vw - 24px))}
 .fx-3d.none{display:flex;align-items:center;padding:14px;font-size:var(--fs-s);line-height:1.4;color:var(--ink-2)}
 .fx-sws{display:flex;flex-direction:column;gap:12px}
 .fx-sw{display:flex;align-items:center;gap:10px}
-.fx-sw i,.fx-sw canvas{width:44px;height:44px;border-radius:8px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.fx-sw i,.fx-sw canvas{width:44px;height:44px;border-radius:8px;flex:none;box-shadow:inset 0 0 0 1px rgba(36,34,31,.18)}
 .fx-sw.off{opacity:.4}
 @media (min-width:760px){.fx-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}}
 /* your own piece: a live drawing on the plan's floor */
@@ -579,14 +581,14 @@ body.scanning{overflow:hidden}
 .scanner{position:fixed;inset:0;z-index:50;background:#12110F;color:#F1ECE3;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:var(--font)}
 .scanner video,.scanner .sc-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .scanner video{object-fit:cover}
-.sc-top{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;
+.sc-top{position:absolute;inset-block-start:0;inset-inline:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;
   padding:calc(10px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) 18px max(14px,env(safe-area-inset-left,0px))}
 .sc-btn{background:rgba(18,17,15,.8);color:#F1ECE3;border:0;border-radius:var(--r);min-height:44px;padding:0 18px;font-weight:500}
 .sc-pct{font-size:var(--fs-s);font-weight:500;letter-spacing:.08em;background:rgba(18,17,15,.8);border-radius:var(--r);padding:8px 12px}
 .sc-pct:empty{display:none}
 .sc-reticle{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border:1.5px solid rgba(241,236,227,.9);border-radius:50%;z-index:2;pointer-events:none}
 .sc-reticle::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#D3A96C}
-.sc-bottom{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2;display:flex;flex-direction:column;align-items:center;gap:12px;
+.sc-bottom{position:absolute;inset-inline:12px;inset-block-end:calc(12px + env(safe-area-inset-bottom,0px));z-index:2;display:flex;flex-direction:column;align-items:center;gap:12px;
   padding:18px 16px;border-radius:var(--r-l);background:rgba(18,17,15,.84);max-width:480px;margin-inline:auto}
 .sc-hint{margin:0;font-weight:500;text-align:center;text-wrap:balance;min-height:1.5em}
 .sc-found{font-size:var(--fs-s);color:#C9C1B4}
