@@ -935,74 +935,6 @@ document.querySelector(".tabbar").addEventListener("click", (e) => { const b = e
 
 /* ---------- 3D: orbit, and drag furniture across the floor ---------- */
 const T = { ok: false, groups: {}, pick: [] };
-/* The camera circles a point on the floor, the room's middle until the view is moved (px, pz in cm): turned by theta,
-   tilted phi from straight down, at zoom times the distance that frames the whole room. The buttons glide it; fingers
-   and the mouse move it directly. */
-const CAM0 = { theta: 0.65, phi: 0.95, zoom: 1, px: 0, pz: 0 }, CAM_KEYS = Object.keys(CAM0);
-const ZOOM = [0.25, 1.6], PHI = [0.02, 1.45], TOP = 0.1, TURN = Math.PI / 4;
-const camNow = () => Object.fromEntries(CAM_KEYS.map((k) => [k, T[k]]));
-function clampCam(v) {
-  const r = room(), out = { ...v };
-  out.zoom = Math.max(ZOOM[0], Math.min(ZOOM[1], out.zoom));
-  out.phi = Math.max(PHI[0], Math.min(PHI[1], out.phi));
-  // The view can move as far as the room's edges, no further.
-  if (r) { out.px = Math.max(-r.w / 2, Math.min(r.w / 2, out.px)); out.pz = Math.max(-r.d / 2, Math.min(r.d / 2, out.pz)); }
-  return out;
-}
-function stopGlide() { if (T.glide) cancelAnimationFrame(T.glide); T.glide = 0; T.to = null; }
-/** Puts the camera straight there (a gesture). */
-function camSet(v) { stopGlide(); Object.assign(T, clampCam({ ...camNow(), ...v })); draw3D(); }
-/** Glides the camera there (a button); repeated presses add up. With reduced motion it goes straight there. */
-function camTo(v) {
-  const to = clampCam({ ...(T.to || camNow()), ...v });
-  seen3d();
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { stopGlide(); Object.assign(T, to); draw3D(); syncCam(); return; }
-  T.to = to; syncCam();
-  if (!T.glide) { T.last = performance.now(); T.glide = requestAnimationFrame(glide); }
-}
-function glide(now) {
-  const k = 1 - Math.exp(-(now - T.last) / 70);
-  T.last = now;
-  let done = true;
-  for (const key of CAM_KEYS) {
-    const d = T.to[key] - T[key];
-    if (Math.abs(d) > (key === "px" || key === "pz" ? 0.3 : 0.0005)) { T[key] += d * k; done = false; } else T[key] = T.to[key];
-  }
-  draw3D();
-  if (done) { T.glide = 0; T.to = null; syncCam(); } else T.glide = requestAnimationFrame(glide);
-}
-/** Where the view's middle goes when it moves `right` and `up` cm as seen on screen. */
-const along = (v, right, up) => ({ px: v.px + right * Math.cos(v.theta) - up * Math.sin(v.theta), pz: v.pz - right * Math.sin(v.theta) - up * Math.cos(v.theta) });
-/** The view when the floor is dragged dx, dy screen pixels: the floor follows the finger. A tilted floor stretches away from you. */
-function dragged(dx, dy) {
-  const s = T.R && T.vh ? (2 * T.R * Math.tan((T.cam.fov * Math.PI) / 360)) / T.vh : 1;
-  return along(camNow(), -dx * s, (dy * s) / Math.max(0.35, Math.cos(T.phi)));
-}
-// What each control does, from where the camera is going; move steps shrink as you zoom in.
-const nearTurn = (theta, to) => to + Math.round((theta - to) / (2 * Math.PI)) * 2 * Math.PI;
-const CAM_ACTS = {
-  in: (v) => ({ zoom: v.zoom * 0.8 }), out: (v) => ({ zoom: v.zoom / 0.8 }),
-  turnL: (v) => ({ theta: v.theta - TURN }), turnR: (v) => ({ theta: v.theta + TURN }),
-  left: (v, s) => along(v, -s, 0), right: (v, s) => along(v, s, 0), up: (v, s) => along(v, 0, s), down: (v, s) => along(v, 0, -s),
-  // From above, turned the way the 2D plan is; pressed again, back to the usual tilt.
-  top: (v) => (v.phi < TOP ? { phi: CAM0.phi } : { phi: PHI[0], theta: nearTurn(v.theta, 0) }),
-  reset: (v) => ({ ...CAM0, theta: nearTurn(v.theta, CAM0.theta) }),
-};
-$("#three").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-cam]"), r = room();
-  if (!b || !T.ok || !r || b.getAttribute("aria-disabled") === "true") return;
-  const v = T.to || camNow();
-  camTo(CAM_ACTS[b.dataset.cam](v, Math.max(r.w, r.d) * 0.15 * v.zoom));
-});
-/** The controls show where the camera is going: the view from above pressed, zoom dimmed at its limits. */
-function syncCam() {
-  const v = T.to || camNow(), q = (k) => $(`#three [data-cam="${k}"]`);
-  q("top").setAttribute("aria-pressed", v.phi < TOP);
-  q("in").setAttribute("aria-disabled", v.zoom <= ZOOM[0] + 1e-6);
-  q("out").setAttribute("aria-disabled", v.zoom >= ZOOM[1] - 1e-6);
-}
-// The how-to note shows until the first time someone turns, moves or drags in 3D.
-function seen3d() { if (!LS.get("arcasa.seen3d", false)) LS.set("arcasa.seen3d", true); $("#three .note3d").classList.add("gone"); }
 function init3D() {
   if (T.ok) return true;
   const box = $("#three");
@@ -1020,22 +952,20 @@ function init3D() {
   T.scene.add(dl, dl.target); T.sun = dl;
   const fill = new THREE.DirectionalLight(0xfff4e6, 0.22); fill.position.set(700, 500, -600); T.scene.add(fill);
   T.group = new THREE.Group(); T.scene.add(T.group);
-  Object.assign(T, CAM0);
+  T.theta = 0.65; T.phi = 0.95; T.zoom = 1;
+  // The how-to note shows until the first time someone turns or drags in 3D.
   if (LS.get("arcasa.seen3d", false)) box.querySelector(".note3d").classList.add("gone");
   T.ray = new THREE.Raycaster();
   T.floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const c = T.r.domElement, pts = new Map();
-  // pan: a mouse drag with the right or middle button, or with Shift held, moves the view instead of turning it.
-  let pinch = 0, mid = null, pan = false, drag = null, start = null, moved = false;
+  let pinch = 0, drag = null, start = null, moved = false;
   const ndc = (e) => { const b = c.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); };
   const floorAt = (e) => { T.ray.setFromCamera(ndc(e), T.cam); const p = new THREE.Vector3(); return T.ray.ray.intersectPlane(T.floor, p) ? p : null; };
   c.addEventListener("pointerdown", (e) => {
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); c.setPointerCapture(e.pointerId);
-    seen3d(); stopGlide();
-    if (pts.size > 1) { drag = null; pan = false; return; }
+    if (!LS.get("arcasa.seen3d", false)) { LS.set("arcasa.seen3d", true); box.querySelector(".note3d").classList.add("gone"); }
+    if (pts.size > 1) { drag = null; return; }
     start = { x: e.clientX, y: e.clientY }; moved = false;
-    pan = e.pointerType === "mouse" && (e.button === 1 || e.button === 2 || e.shiftKey);
-    if (pan) return;
     T.ray.setFromCamera(ndc(e), T.cam);
     const hit = T.ray.intersectObjects(T.pick, false)[0];
     const r = room(), fp = floorAt(e);
@@ -1061,29 +991,26 @@ function init3D() {
       return;
     }
     if (pts.size === 2) {
-      // Two fingers: spread to zoom, and move together to move the view.
-      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const v = mid ? dragged(m.x - mid.x, m.y - mid.y) : {};
-      if (pinch) v.zoom = T.zoom * (pinch / d);
-      pinch = d; mid = m;
-      camSet(v);
-    } else if (pan) camSet(dragged(e.clientX - prev.x, e.clientY - prev.y));
-    else camSet({ theta: T.theta - (e.clientX - prev.x) * 0.008, phi: T.phi - (e.clientY - prev.y) * 0.006 });
+      const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch) T.zoom = Math.max(0.35, Math.min(1.6, T.zoom * (pinch / d)));
+      pinch = d;
+    } else {
+      T.theta -= (e.clientX - prev.x) * 0.008;
+      T.phi = Math.max(0.2, Math.min(1.45, T.phi - (e.clientY - prev.y) * 0.006));
+    }
+    draw3D();
   });
-  c.addEventListener("contextmenu", (e) => e.preventDefault());
   const up = (e) => {
-    pts.delete(e.pointerId); if (pts.size < 2) { pinch = 0; mid = null; }
+    pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
     if (pts.size) return;
-    syncCam();
-    if (pan) { pan = false; start = null; return; }
     if (drag) { const { it, lifted } = drag; drag = null; if (lifted) sfx.drop(doesntFit(it)); if (moved) commit(); else renderEditor(); }
     else if (!moved && U.sel) { U.sel = null; renderEditor(); }
     start = null;
   };
   c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
-  c.addEventListener("wheel", (e) => { e.preventDefault(); camSet({ zoom: (T.to || T).zoom * (e.deltaY > 0 ? 1.1 : 0.9) }); syncCam(); }, { passive: false });
+  c.addEventListener("wheel", (e) => { e.preventDefault(); T.zoom = Math.max(0.35, Math.min(1.6, T.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); draw3D(); }, { passive: false });
   new ResizeObserver(() => { if (U.mode === "3d") draw3D(); }).observe(box);
-  T.ok = true; syncCam();
+  T.ok = true;
   return true;
 }
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#888";
@@ -1180,12 +1107,9 @@ function draw3D() {
   T.r.setSize(w, h); T.cam.aspect = w / h;
   // Frame the whole room, walls included, with room to spare on every side: the distance at which the room's
   // bounding sphere fits the narrower of the two fields of view, so a tall phone frame never clips the walls.
-  // A new room starts with the view on its middle.
-  if (T.roomId !== r.id) { T.roomId = r.id; stopGlide(); T.px = T.pz = 0; }
-  const WALL = r.h || 260, rad = 0.5 * Math.hypot(r.w, r.d, WALL);
+  const WALL = 260, rad = 0.5 * Math.hypot(r.w, r.d, WALL);
   const vf = (T.cam.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * T.cam.aspect);
-  const R = (rad / Math.sin(Math.min(vf, hf) / 2)) * 1.04 * T.zoom, cx = r.w / 2 + T.px, cz = r.d / 2 + T.pz, cy = WALL * 0.3;
-  T.R = R; T.vh = h;
+  const R = (rad / Math.sin(Math.min(vf, hf) / 2)) * 1.04 * T.zoom, cx = r.w / 2, cz = r.d / 2, cy = WALL * 0.3;
   T.cam.near = Math.max(5, R / 200); T.cam.far = R * 6; T.cam.updateProjectionMatrix();
   T.cam.position.set(cx + R * Math.sin(T.phi) * Math.sin(T.theta), cy + R * Math.cos(T.phi), cz + R * Math.sin(T.phi) * Math.cos(T.theta));
   T.cam.lookAt(cx, cy, cz); T.r.render(T.scene, T.cam);
