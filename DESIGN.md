@@ -6,13 +6,14 @@ colors:
   bronze-hi: "#7E5F37"
   bronze-ink: "#74552D"
   on-bronze: "#FBF7F0"
-  ground: "#E4DED3"
-  sheet: "#ECE7DE"
-  field: "#F1EDE6"
-  hover: "#DCD5C8"
+  ground: "#DDD6C9"
+  sheet: "#EEE9E1"
+  field: "#F6F3EE"
+  hover: "#D3CBBD"
   ink: "#24221F"
-  ink-2: "#5C574F"
-  rule: "#CCC4B6"
+  ink-2: "#57524A"
+  rule: "#C9C0B1"
+  cover: "#2F2B27"
   field-edge: "#8A8276"
   shell: "#34302B"
   shell-ink: "#B5ADA0"
@@ -21,7 +22,7 @@ colors:
   fits: "#3F4E33"
   tight: "#7A5212"
   big: "#8A3322"
-  floor: "#ECE7DE"
+  floor: "#EEE9E1"
   dot: "#BDB4A5"
   wall: "#24221F"
   window: "#6F8591"
@@ -31,9 +32,10 @@ colors:
   bronze-dark: "#C79B5E"
   bronze-hi-dark: "#D3A96C"
   bronze-ink-dark: "#D5AE76"
-  ground-dark: "#1E1C19"
-  sheet-dark: "#282521"
-  field-dark: "#2E2A26"
+  ground-dark: "#191714"
+  sheet-dark: "#25221E"
+  field-dark: "#2D2A25"
+  cover-dark: "#0F0E0C"
   hover-dark: "#2C2925"
   ink-dark: "#ECE6DB"
   ink-2-dark: "#ABA396"
@@ -50,6 +52,12 @@ colors:
   door-dark: "#9C9488"
   print-paper: "#FFFFFF"
 typography:
+  display:
+    fontFamily: "Alexandria, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(34px, 7.5vw + 6px, 54px)"
+    fontWeight: 500
+    lineHeight: 1.04
+    letterSpacing: "-0.025em"
   headline:
     fontFamily: "Alexandria, Segoe UI, system-ui, sans-serif"
     fontSize: "26px"
@@ -177,6 +185,28 @@ components:
 ---
 
 # Design System: Arcasa
+
+## December 2026: at full strength
+
+The Unit Plan read as flat on a phone: every surface sat within a few percent of the same stone, and the three-size
+scale left titles barely above body text. It now runs at full strength, keeping its world (stone, charcoal, bronze,
+rooms drawn to scale, the schedule) and changing four things:
+
+- **The cover.** The top of the welcome, homes and home screens is a basalt band, edge to edge (`.cover`, colour
+  `cover`). It re-inks every token it holds (light ink, mid-stone walls, lit bronze) so the same components read on it.
+  The home's cover carries the name at display size, the facts, and the key strip; away from Rooms it shrinks to a
+  compact bar. On wide screens the welcome is a split: cover and rendered room on one side, signing in on the other.
+- **Sheets.** The plan, the room schedule, each home, each product and each retailer group sits on a sheet that is
+  clearly lighter than the ground, with a soft low shadow (`--lift`). Hairlines stay inside sheets. Plan floors on a
+  sheet use `field`, so the drawing still reads as paper.
+- **A fourth size: display.** Covers and pane titles (Furniture, Shopping list) use the display size. Everything else
+  keeps 26 / 16 / 12 and ranks by weight and tracked caps. Catalog section heads became titles (26px, no caps).
+- **The product leads.** The welcome shows a real render of the sample living room from Arcasa's own 3D view
+  (`public/img/welcome-room.webp`), captioned like a brochure plate with its size and fit. Product renders are larger
+  (square tiles), and the list shows proper thumbnails.
+
+Where this section and older text below disagree (the Three Sizes Rule, "no shadows on cards", the stone values),
+this section wins.
 
 ## Overview
 

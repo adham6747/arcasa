@@ -13,7 +13,8 @@ function tone(c, k) { const o = col(c); return k > 1 ? o.lerp(col(0xffffff), Mat
 // Colours are given in sRGB and lit in linear light (look.js). Very matte, non-metal surfaces are fabric:
 // upholstery, cushions and bedding get a woven relief, which furnitureModel lays at its real size.
 function mat(color, rough = 0.8, metal = 0, extra = {}) {
-  const fabric = rough >= 0.9 && !metal && extra.bumpMap === undefined;
+  // A drawn texture (a kilim, jute, cane) keeps its own layout and look; only plain upholstery and photo finishes are woven.
+  const fabric = rough >= 0.9 && !metal && extra.bumpMap === undefined && (!extra.map || PHOTO_MAPS.has(extra.map));
   if (fabric) return cloth(color, rough, 0.35, extra);
   return new THREE.MeshStandardMaterial({ color: lin(color), roughness: rough, metalness: metal, ...extra });
 }
@@ -53,7 +54,7 @@ function surface(p, draw, k = 1, rough = 0.6, extra = {}) {
 }
 
 /* Photo textures arrive as data URLs; each becomes one shared texture, the least recently used dropped past 48. */
-const PHOTO = new Map(), loadedFns = new Set();
+const PHOTO = new Map(), PHOTO_MAPS = new WeakSet(), loadedFns = new Set();
 /** Runs fn whenever a photo texture finishes loading, so a view that already drew the piece can draw it again. */
 export function onTextureLoad(fn) { loadedFns.add(fn); }
 function photoTexture(src, whole) {
@@ -62,7 +63,7 @@ function photoTexture(src, whole) {
   if (tx) { PHOTO.delete(key); PHOTO.set(key, tx); return tx; }
   const img = new Image();
   tx = new THREE.Texture(img);
-  tx.anisotropy = 4; tx.encoding = THREE.sRGBEncoding;
+  tx.anisotropy = 4; tx.encoding = THREE.sRGBEncoding; PHOTO_MAPS.add(tx);
   if (!whole) tx.wrapS = tx.wrapT = THREE.MirroredRepeatWrapping;
   img.onload = () => { tx.needsUpdate = true; loadedFns.forEach((fn) => fn()); };
   img.src = src;
@@ -1018,6 +1019,7 @@ const BY_CAT = {
 export function furnitureModel(p, finish, side) {
   const whole = p.cat === "rug";
   const map = finish ? finish.texture || (finish.tex ? photoTexture(finish.tex, whole) : null) : null;
+  if (map) PHOTO_MAPS.add(map); // a live texture while a photo is being matched counts as a photo too
   const q = finish && finish.color ? { ...p, color: finish.color, map } : p;
   const make = MODELS[p.model] || BY_CAT[p.cat];
   jitterSeed = [...String(p.id || p.name || "x")].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 2147483647, 7) || 1;

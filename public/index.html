@@ -74,26 +74,19 @@
 
 <!-- Welcome and sign in -->
 <section id="authView" class="welcome" hidden>
-  <div class="welcome-art" aria-hidden="true">
-    <svg viewBox="-74 -72 624 512" class="welcome-plan">
-      <rect x="0" y="0" width="520" height="410" class="wp-floor"/>
-      <path class="wp-dim" d="M0 -44H520M0 -52V-36M520 -52V-36M-44 0V410M-52 0H-36M-52 410H-36"/>
-      <text class="wp-label" x="260" y="-58" text-anchor="middle" data-i18n="dimW">520 cm</text>
-      <text class="wp-label" x="-58" y="205" text-anchor="middle" transform="rotate(-90 -58 205)" data-i18n="dimD">410 cm</text>
-      <path class="wp-door" d="M0 300A88 88 0 0 1 88 388"/>
-      <rect x="150" y="300" width="214" height="88" rx="16" class="wp-pc on"/>
-      <rect x="197" y="205" width="120" height="60" rx="10" class="wp-pc"/>
-      <rect x="167" y="15" width="180" height="40" rx="6" class="wp-pc"/>
-      <rect x="420" y="190" width="72" height="76" rx="14" class="wp-pc"/>
-      <circle cx="62" cy="62" r="34" class="wp-pc"/>
-      <path class="wp-wall" d="M-7 300V-7H520M520 -7H527V417H-7V388"/>
-      <path class="wp-window" d="M330 -7H470"/>
-    </svg>
+  <div class="cover welcome-cover">
+    <div class="wc-top">
+      <h1 class="wordmark" data-i18n="brand">Arcasa</h1>
+      <button class="langbtn" type="button" data-setlang data-i18n="switchLang" data-i18n-attr="aria-label:switchLangAria" aria-label="Switch to Arabic" lang="ar">العربية</button>
+    </div>
+    <!-- A room from the sample flat, furnished and rendered by Arcasa's own 3D view. -->
+    <figure class="wc-hero">
+      <img src="/img/welcome-room.webp" width="1200" height="936" alt="" decoding="async" fetchpriority="high">
+      <figcaption><span class="num" data-i18n="heroCaption">Living room · 520 × 410 cm</span> <span class="fit" data-i18n="everythingFits">Everything fits</span></figcaption>
+    </figure>
+    <p class="lede" data-i18n="lede">Furnish your home knowing every piece fits. Scan a room, try real furniture in it, and leave with a plan and a shopping list.</p>
   </div>
   <div class="welcome-body">
-    <button class="langbtn" type="button" data-setlang data-i18n="switchLang" data-i18n-attr="aria-label:switchLangAria" aria-label="Switch to Arabic" lang="ar">العربية</button>
-    <h1 class="wordmark" data-i18n="brand">Arcasa</h1>
-    <p class="lede" data-i18n="lede">Furnish your home knowing every piece fits. Scan a room, try real furniture in it, and leave with a plan and a shopping list.</p>
     <div class="seg" id="authTabs" role="group" aria-label="Account" data-i18n-attr="aria-label:account">
       <button id="tabIn" aria-pressed="true" type="button" data-i18n="signIn">Sign in</button>
       <button id="tabUp" aria-pressed="false" type="button" data-i18n="createAccount">Create account</button>
@@ -116,12 +109,14 @@
 
 <!-- Homes -->
 <section id="homesView" class="page" hidden>
+  <div class="cover">
   <header class="bar">
     <span class="brandmark" data-i18n="brand">Arcasa</span>
     <button class="iconbtn" id="acctBtn" type="button" aria-label="Account" data-i18n-attr="aria-label:account"><svg class="ic"><use href="#i-user"/></svg></button>
   </header>
   <h1 class="title" data-i18n="yourHomes">Your homes</h1>
   <p id="guestNote" class="note" hidden><span data-i18n="guestNote1">Homes are saved on this phone only.</span> <button class="linkbtn" id="guestSignup" type="button" data-i18n="createAnAccount">Create an account</button><span data-i18n="guestNote2"> to keep them on every device and share plans.</span></p>
+  </div>
   <div class="homes">
     <div id="homesList" class="homeslist"></div>
     <form id="newHomeForm" class="newhome">
@@ -137,16 +132,18 @@
 
 <!-- A home: rooms, plan, furniture, list -->
 <section id="editorView" class="page editor" hidden>
+  <div class="cover home-cover">
   <header class="bar">
     <button class="iconbtn" id="backBtn" type="button" aria-label="Back to homes" data-i18n-attr="aria-label:backHomes"><svg class="ic flip"><use href="#i-back"/></svg></button>
     <span class="pill" id="saveState" aria-live="polite" data-i18n="saved">Saved</span>
   </header>
   <label class="home-name"><span class="sr" data-i18n="homeNameLabel">Home name</span><textarea id="homeName" dir="auto" maxlength="80" rows="1" spellcheck="false"></textarea></label>
   <p class="facts num" id="homeFacts" aria-live="polite"></p>
+  <div class="keystrip" id="roomStrip" role="group" aria-label="Rooms, drawn to one scale" data-i18n-attr="aria-label:roomsToScale"></div>
+  </div>
 
   <div class="ws" id="app" data-mtab="rooms">
     <section class="pane rooms" aria-label="Rooms" data-i18n-attr="aria-label:tabRooms">
-      <div class="keystrip" id="roomStrip" role="group" aria-label="Rooms, drawn to one scale" data-i18n-attr="aria-label:roomsToScale"></div>
       <div class="sched" id="roomList"></div>
       <div class="addroom">
         <button class="btn primary big" id="addRoomBtn" type="button"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="addRoom">Add a room</span></button>

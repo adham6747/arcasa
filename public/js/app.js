@@ -860,7 +860,7 @@ function renderTabs() {
   $("#pcSize").textContent = r ? `${r.w} × ${cm(r.d)}` : "";
   const ps = $("#planStrip"); ps.hidden = U.home.rooms.length < 2;
   if (!ps.hidden) keyStrip(ps, 40);
-  keyStrip($("#roomStrip"), 108);
+  keyStrip($("#roomStrip"), matchMedia("(min-width:1000px)").matches ? 150 : 108); // wider screens draw the rooms larger in the cover
 }
 let stripW = 0;
 window.addEventListener("resize", () => { if (U.home && window.innerWidth !== stripW) { stripW = window.innerWidth; renderTabs(); } });
