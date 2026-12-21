@@ -4,6 +4,7 @@
 // browser; the piece's size and fit never change, only how it looks in 3D and its colour on the plan.
 import { finishFromPixels, findPiece, dropBackdrop, TILE, RUG, MAX_TEX } from "./finish.js";
 import { furnitureModel } from "./models.js";
+import { prepareRenderer, addLights, environmentFor } from "./look.js";
 import { t, pName, cm } from "./i18n.js";
 
 const WORK = 1600; // a photo is worked on at most this many pixels on its long side
@@ -274,18 +275,18 @@ function preview() {
   const THREE = window.THREE, slot = dlg.querySelector("[data-preview]");
   if (!THREE) { slot.textContent = t("need3dNet"); slot.classList.add("none"); return; }
   if (!PV) {
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const r = prepareRenderer(new THREE.WebGLRenderer({ antialias: true, alpha: true }));
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 0.55));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(-0.5, 1, 0.8); scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xfff4e6, 0.24); fill.position.set(1, 0.5, -0.8); scene.add(fill);
+    // The room view's light and reflections (look.js), so the finish looks as it will in the room.
+    scene.environment = environmentFor(r);
+    const { sun, fill } = addLights(scene); sun.position.set(-0.5, 1, 0.8); fill.position.set(1, 0.5, -0.8);
     PV = { r, scene, cam: new THREE.PerspectiveCamera(30, 1, 1, 20000), model: null };
   }
   if (PV.r.domElement.parentNode !== slot) slot.append(PV.r.domElement);
   if (!S.tex) {
     S.tex = new THREE.CanvasTexture(S.out);
-    S.tex.anisotropy = 4;
+    S.tex.anisotropy = 4; S.tex.encoding = THREE.sRGBEncoding;
     if (!S.rug) S.tex.wrapS = S.tex.wrapT = THREE.MirroredRepeatWrapping;
   }
   dropModel();

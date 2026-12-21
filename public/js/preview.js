@@ -4,6 +4,7 @@
 // If the 3D library didn't load (offline on a first visit), nothing renders and the footprint drawing stays.
 import { CAT } from "./catalog.js";
 import { furnitureModel } from "./models.js";
+import { prepareRenderer, addLights, environmentFor } from "./look.js";
 
 const SIZE = { w: 480, h: 360 }; // drawn at 2x for a 240 x 180 tile
 const done = new Map(); // key -> image URL
@@ -38,20 +39,17 @@ function setup() {
   const T = window.THREE;
   const c = document.createElement("canvas");
   c.width = SIZE.w; c.height = SIZE.h;
-  R = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  R = prepareRenderer(new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }));
   R.setSize(SIZE.w, SIZE.h, false);
   R.setClearColor(0x000000, 0);
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
   scene = new T.Scene();
   cam = new T.PerspectiveCamera(24, SIZE.w / SIZE.h, 5, 20000);
-  // Same warm light as the room view, so a piece looks the same in the catalog and in the room.
-  scene.add(new T.HemisphereLight(0xffffff, 0x8a8070, 0.55));
-  sun = new T.DirectionalLight(0xffffff, 0.62); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.radius = 4;
-  scene.add(sun, sun.target);
-  const fill = new T.DirectionalLight(0xfff4e6, 0.24); fill.position.set(-700, 400, 600); scene.add(fill);
+  // Same light and reflections as the room view (look.js), so a piece looks the same in the catalog and in the room.
+  scene.environment = environmentFor(R);
+  sun = addLights(scene, { shadowSize: 1024 }).sun;
   // An invisible floor that only catches the shadow, so the piece sits on the card.
-  shadowFloor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.ShadowMaterial({ opacity: 0.16 }));
+  shadowFloor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.ShadowMaterial({ opacity: 0.2 }));
   shadowFloor.rotation.x = -Math.PI / 2; shadowFloor.receiveShadow = true; scene.add(shadowFloor);
 }
 

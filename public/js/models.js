@@ -3,13 +3,21 @@
    see matches the plan and the fit checks. Each model stays inside its width x depth x height box.
    Local frame: footprint centred on the origin, floor at y = 0, width along X, depth along Z, and
    the front (where you sit, open a door, or look) faces +Z. Relies on the global THREE (r128). */
+import { lin, weaveBump } from "./look.js";
 
 /* ---------- materials and colour ---------- */
 const col = (c) => new THREE.Color(c);
 const css = (c) => "#" + col(c).getHexString();
 /** Darken (k < 1) or lighten toward white (k > 1). */
 function tone(c, k) { const o = col(c); return k > 1 ? o.lerp(col(0xffffff), Math.min(1, k - 1)) : o.multiplyScalar(k); }
-function mat(color, rough = 0.8, metal = 0, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra }); }
+// Colours are given in sRGB and lit in linear light (look.js). Very matte, non-metal surfaces are fabric:
+// upholstery, cushions and bedding get a woven relief, which furnitureModel lays at its real size.
+function mat(color, rough = 0.8, metal = 0, extra = {}) {
+  const fabric = rough >= 0.9 && !metal && extra.bumpMap === undefined;
+  const m = new THREE.MeshStandardMaterial({ color: lin(color), roughness: rough, metalness: metal, ...(fabric && { bumpMap: weaveBump(), bumpScale: 0.7 }), ...extra });
+  if (fabric) m.userData.weave = true;
+  return m;
+}
 const textured = (map, rough = 0.7, extra = {}) => mat(0xffffff, rough, 0, { map, ...extra });
 
 /* ---------- the piece's own finish ----------
@@ -39,7 +47,7 @@ function photoTexture(src, whole) {
   if (tx) { PHOTO.delete(key); PHOTO.set(key, tx); return tx; }
   const img = new Image();
   tx = new THREE.Texture(img);
-  tx.anisotropy = 4;
+  tx.anisotropy = 4; tx.encoding = THREE.sRGBEncoding;
   if (!whole) tx.wrapS = tx.wrapT = THREE.MirroredRepeatWrapping;
   img.onload = () => { tx.needsUpdate = true; loadedFns.forEach((fn) => fn()); };
   img.src = src;
@@ -141,7 +149,7 @@ function canvasTex(key, w, h, draw, repeat) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   draw(c.getContext("2d"), w, h, rng([...key].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 2147483647, 7)));
   const t = new THREE.CanvasTexture(c);
-  t.anisotropy = 4;
+  t.anisotropy = 4; t.encoding = THREE.sRGBEncoding;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   return (TEX[key] = t);
 }
@@ -758,7 +766,7 @@ function bistroSet(p) {
 }
 /** A low teak lounge chair with slatted seat, wide arms and a reclined back, in outdoor cushions. */
 function teakLounge(p) {
-  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
+  const g = new THREE.Group(), W = p.w, D = p.d;
   const teak = surface(p, woodTex, 1, 0.65), fab = mat(OUTDOOR_FABRIC, 0.95);
   const armY = 58, sx = W / 2 - 3, inner = W - 10;
   for (const s of [-1, 1]) {
@@ -896,7 +904,8 @@ export function furnitureModel(p, finish, side) {
   let g;
   if (make) g = make(q);
   else { g = new THREE.Group(); soft(g, skin(q, 1, 0.8), q.w, Math.max(1, q.h), q.d, Math.min(4, q.h / 3), 0, 0, 0); }
-  if (map && !whole) g.traverse((o) => { if (o.isMesh && o.material.map === map) projectUVs(o.geometry, TILE_CM); });
+  // Photo textures and fabric weave are laid in centimetres, so they keep their real size on every part.
+  g.traverse((o) => { if (o.isMesh && ((map && !whole && o.material.map === map) || o.material.userData.weave)) projectUVs(o.geometry, TILE_CM); });
   // Mirror an L piece whose return belongs on the other side from the model's (three.js flips the faces to match).
   const want = side || p.side;
   if (p.shape === "L" && want && want !== (L_SIDE[p.model] || "right")) g.scale.x = -1;

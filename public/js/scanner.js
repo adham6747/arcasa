@@ -24,7 +24,6 @@ export const SANDBOXES = [
 ];
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const MESH = 0xd6b266;
 const CELL = 50;
 
 export function openScanner({ onDone, onManual, toast = () => {} }) {
