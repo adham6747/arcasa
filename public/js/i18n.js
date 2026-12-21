@@ -93,6 +93,7 @@ const S = {
   needAttention: ["{pieces} need attention", "بحاجة إلى مراجعة: {pieces}"],
   needsAttention1: ["1 piece needs attention", "بحاجة إلى مراجعة: قطعة واحدة"],
   everythingFits: ["Everything fits", "كل شيء يناسب"],
+  heroCaption: ["Living room · 520 × 410 cm", "غرفة المعيشة · 520 × 410 سم"],
   noFurnitureYet: ["No furniture yet", "لا يوجد أثاث بعد"],
   noHomesTitle: ["No homes yet", "لا توجد منازل بعد"],
   noHomesP: ["Name your home below to start, or explore the furnished sample flat to see how Arcasa works.", "سمِّ منزلك في الأسفل للبدء، أو استكشف الشقة النموذجية المفروشة لترى كيف يعمل أركاسا."],
