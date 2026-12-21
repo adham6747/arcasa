@@ -54,6 +54,8 @@
   <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="2.5"/></symbol>
   <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="2"/><path d="M7 8v3M11 8v4M15 8v3M19 8v4"/></symbol>
   <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
+  <symbol id="i-turnr" viewBox="0 0 24 24"><path d="M5 15a8 8 0 0 1 13.5-7.5M19 4v4h-4"/><path d="M12 20v-3"/></symbol>
+  <symbol id="i-turnl" viewBox="0 0 24 24"><path d="M19 15a8 8 0 0 0-13.5-7.5M5 4v4h4"/><path d="M12 20v-3"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -92,16 +94,20 @@
     <button class="langbtn" type="button" data-setlang data-i18n="switchLang" data-i18n-attr="aria-label:switchLangAria" aria-label="Switch to Arabic" lang="ar">العربية</button>
     <h1 class="wordmark" data-i18n="brand">Arcasa</h1>
     <p class="lede" data-i18n="lede">Furnish your home knowing every piece fits. Scan a room, try real furniture in it, and leave with a plan and a shopping list.</p>
-    <div class="seg" role="group" aria-label="Account" data-i18n-attr="aria-label:account">
+    <div class="seg" id="authTabs" role="group" aria-label="Account" data-i18n-attr="aria-label:account">
       <button id="tabIn" aria-pressed="true" type="button" data-i18n="signIn">Sign in</button>
       <button id="tabUp" aria-pressed="false" type="button" data-i18n="createAccount">Create account</button>
     </div>
+    <div class="authhead" id="authHead" hidden><h2 id="authTitle"></h2><p class="fine" id="authLede"></p></div>
     <form id="authForm" class="stack" novalidate>
       <label class="field" id="nameField" hidden><span data-i18n="yourName">Your name</span><input id="aName" autocomplete="name" maxlength="60"></label>
-      <label class="field"><span data-i18n="email">Email</span><input id="aEmail" type="email" autocomplete="email" inputmode="email" required></label>
-      <label class="field"><span data-i18n="password">Password</span><input id="aPass" type="password" autocomplete="current-password" required></label>
+      <label class="field" id="emailField"><span data-i18n="email">Email</span><input id="aEmail" type="email" autocomplete="email" inputmode="email" required></label>
+      <label class="field" id="passField"><span id="passLabel" data-i18n="password">Password</span><input id="aPass" type="password" autocomplete="current-password" required></label>
+      <button class="linkbtn forgotbtn" id="forgotBtn" type="button" data-i18n="forgotPass">Forgot password?</button>
       <p class="err" id="aErr" role="alert"></p>
+      <p class="fine authok" id="aOk" role="status" hidden></p>
       <button class="btn primary big" id="aSubmit" type="submit">Sign in</button>
+      <button class="btn ghost" id="authBack" type="button" data-i18n="backToSignIn" hidden>Back to sign in</button>
     </form>
     <button class="btn big" id="guestBtn" type="button" data-i18n="tryGuest">Try it without an account</button>
     <p class="fine" id="serverState"></p>
@@ -161,7 +167,7 @@
         </div>
         <div class="stage">
           <svg id="plan" tabindex="0" aria-label="Floor plan. Drag furniture to move it." data-i18n-attr="aria-label:planAria" xmlns="http://www.w3.org/2000/svg"></svg>
-          <div id="three" hidden><span class="note3d" data-i18n="note3d">Drag furniture to move it. Drag empty space to turn the room, pinch to zoom.</span></div>
+          <div id="three" hidden><span class="note3d" data-i18n="note3d">Drag furniture to move it; hold it and twist a second finger to turn it. Drag empty space to turn the room, pinch to zoom.</span></div>
           <div id="emptyRoom" class="emptyroom" hidden>
             <h2 data-i18n="addFirstRoom">Add your first room</h2>
             <p data-i18n="addFirstRoomShort">Scan it with your camera, or type in the measurements.</p>
@@ -353,7 +359,7 @@
     document.body.prepend(box);
   }, 6000);
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+<script src="/vendor/three.min.js" defer></script>
 <script type="module" src="/js/app.js"></script>
 </body>
 </html>
