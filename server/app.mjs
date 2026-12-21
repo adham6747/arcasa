@@ -4,6 +4,9 @@ import { CATALOG, CAT, STYLES, CATS } from "../public/js/catalog.js";
 import { issues, similar, homeSummary } from "../public/js/geometry.js";
 import { HttpError, validateHome, validateCredentials } from "./validate.mjs";
 import { hashPassword, verifyPassword, signToken, verifyToken, randomId, emailKey } from "./auth.mjs";
+import { createThrottle, clientIp } from "./throttle.mjs";
+import { resetEmail } from "./mail.mjs";
+import { createHash } from "node:crypto";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -34,9 +37,20 @@ export async function ensureSecret(store) {
 
 const publicUser = (u) => ({ id: u.id, email: u.email, name: u.name, created: u.created });
 const homeKey = (uid, hid) => `homes/${uid}/${hid}`;
+const resetKey = (token) => `resets/${createHash("sha256").update(token).digest("hex")}`;
 
-export function createApp({ store, getSecret }) {
+// Wrong passwords: 5 per email and 30 per network address every 15 minutes, then a pause.
+// Reset emails: 3 per email and 10 per network address every hour. A reset link works once, for an hour.
+const MIN = 60_000;
+const LIMITS = { loginEmail: [5, 15 * MIN], loginIp: [30, 15 * MIN], forgotEmail: [3, 60 * MIN], forgotIp: [10, 60 * MIN] };
+const RESET_LIFE = 60 * MIN;
+const TOO_MANY_LOGINS = "Too many wrong passwords. Wait 15 minutes, or reset your password.";
+// A token carries the password's version, so choosing a new password signs every other device out.
+const tokenFor = (user, ek, secret) => signToken({ sub: user.id, ek, pv: user.pv || 0 }, secret);
+
+export function createApp({ store, getSecret, sendEmail = null, siteUrl = null, now = () => Date.now() }) {
   let secretCache = null;
+  const throttle = createThrottle(store, now);
   const secret = async () => (secretCache ??= await getSecret());
 
   async function requireUser(req) {
@@ -45,7 +59,7 @@ export function createApp({ store, getSecret }) {
     const payload = verifyToken(token, await secret());
     if (!payload) throw new HttpError(401, "Your session has ended. Sign in again.");
     const user = await store.get(`users/${payload.ek}`, { type: "json" });
-    if (!user || user.id !== payload.sub) throw new HttpError(401, "Your session has ended. Sign in again.");
+    if (!user || user.id !== payload.sub || (user.pv || 0) !== (payload.pv || 0)) throw new HttpError(401, "Your session has ended. Sign in again.");
     return user;
   }
 
@@ -84,15 +98,66 @@ export function createApp({ store, getSecret }) {
       if (await store.get(`users/${ek}`, { type: "json" })) throw new HttpError(409, "An account with this email already exists. Sign in instead.");
       const user = { id: randomId(), email, name, created: new Date().toISOString(), ...hashPassword(password) };
       await store.setJSON(`users/${ek}`, user);
-      return json({ token: signToken({ sub: user.id, ek }, await secret()), user: publicUser(user) }, 201);
+      return json({ token: tokenFor(user, ek, await secret()), user: publicUser(user) }, 201);
     }],
 
     ["POST", /^\/auth\/login$/, async (req) => {
       const { email, password } = validateCredentials(await readJSON(req), false);
-      const ek = emailKey(email);
+      const ek = emailKey(email), ip = clientIp(req);
+      if (await throttle.blocked("login-email", ek, ...LIMITS.loginEmail) || await throttle.blocked("login-ip", ip, ...LIMITS.loginIp)) {
+        throw new HttpError(429, TOO_MANY_LOGINS);
+      }
       const user = await store.get(`users/${ek}`, { type: "json" });
-      if (!user || !verifyPassword(password, user.salt, user.hash)) throw new HttpError(401, "That email and password do not match.");
-      return json({ token: signToken({ sub: user.id, ek }, await secret()), user: publicUser(user) });
+      if (!user || !verifyPassword(password, user.salt, user.hash)) {
+        await throttle.hit("login-email", ek, LIMITS.loginEmail[1]);
+        await throttle.hit("login-ip", ip, LIMITS.loginIp[1]);
+        throw new HttpError(401, "That email and password do not match.");
+      }
+      await throttle.clear("login-email", ek);
+      return json({ token: tokenFor(user, ek, await secret()), user: publicUser(user) });
+    }],
+
+    // Sends a reset link. The answer is the same whether or not the email has an account, so it can't be used to find accounts.
+    ["POST", /^\/auth\/forgot$/, async (req, url) => {
+      const body = await readJSON(req);
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) throw new HttpError(400, "Enter a valid email address.");
+      if (!sendEmail) throw new HttpError(503, "Password reset by email isn't set up yet.");
+      const ek = emailKey(email), ip = clientIp(req);
+      if (await throttle.blocked("forgot-ip", ip, ...LIMITS.forgotIp)) throw new HttpError(429, "Too many reset requests. Try again in an hour.");
+      await throttle.hit("forgot-ip", ip, LIMITS.forgotIp[1]);
+      const user = await store.get(`users/${ek}`, { type: "json" });
+      if (user && !(await throttle.blocked("forgot-email", ek, ...LIMITS.forgotEmail))) {
+        await throttle.hit("forgot-email", ek, LIMITS.forgotEmail[1]);
+        const token = randomId(24);
+        await store.setJSON(resetKey(token), { ek, uid: user.id, pv: user.pv || 0, exp: now() + RESET_LIFE });
+        // The token goes after #, so it never reaches server logs or other sites.
+        const link = `${(siteUrl || url.origin).replace(/\/+$/, "")}/reset#${token}`;
+        try {
+          await sendEmail({ to: user.email, ...resetEmail(link, body.lang === "ar" ? "ar" : "en") });
+        } catch (e) {
+          console.error(e);
+          throw new HttpError(502, "The reset email couldn't be sent. Try again in a moment.");
+        }
+      }
+      return json({ sent: true });
+    }],
+
+    // Sets a new password from a reset link, signs out every other device, and signs this one in.
+    ["POST", /^\/auth\/reset$/, async (req) => {
+      const body = await readJSON(req);
+      const token = typeof body.token === "string" ? body.token : "";
+      const rec = /^[\w-]{20,64}$/.test(token) ? await store.get(resetKey(token), { type: "json" }) : null;
+      const user = rec && rec.exp > now() && (await store.get(`users/${rec.ek}`, { type: "json" }));
+      if (!user || user.id !== rec.uid || (user.pv || 0) !== rec.pv) {
+        throw new HttpError(410, "This reset link has expired or was already used. Ask for a new one.");
+      }
+      const { password } = validateCredentials({ email: user.email, password: body.password }, true);
+      Object.assign(user, hashPassword(password), { pv: (user.pv || 0) + 1 });
+      await store.setJSON(`users/${rec.ek}`, user);
+      await store.delete(resetKey(token));
+      await throttle.clear("login-email", rec.ek);
+      return json({ token: tokenFor(user, rec.ek, await secret()), user: publicUser(user) });
     }],
 
     ["GET", /^\/me$/, async (req) => json({ user: publicUser(await requireUser(req)) })],
@@ -101,7 +166,10 @@ export function createApp({ store, getSecret }) {
     ["DELETE", /^\/me$/, async (req) => {
       const user = await requireUser(req);
       const { password } = await readJSON(req);
+      const ek = emailKey(user.email);
+      if (await throttle.blocked("login-email", ek, ...LIMITS.loginEmail)) throw new HttpError(429, TOO_MANY_LOGINS);
       if (typeof password !== "string" || !verifyPassword(password, user.salt, user.hash)) {
+        await throttle.hit("login-email", ek, LIMITS.loginEmail[1]);
         throw new HttpError(403, "That password is not right. Enter your current password to delete your account.");
       }
       const { blobs } = await store.list({ prefix: `homes/${user.id}/` });
@@ -183,8 +251,9 @@ export function createApp({ store, getSecret }) {
       const link = await store.get(`shares/${token}`, { type: "json" });
       const home = link && (await store.get(homeKey(link.uid, link.hid), { type: "json" }));
       if (!home || home.shareToken !== token) throw new HttpError(404, "This share link is no longer active. Ask for a new one.");
-      const { shareToken, ...rest } = home;
-      return json({ home: { ...rest, readOnly: true } });
+      const shared = { ...home, readOnly: true };
+      delete shared.shareToken;
+      return json({ home: shared });
     }],
   ];
 
