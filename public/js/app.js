@@ -1,5 +1,5 @@
 import { CAT, STYLES, CATS, CATALOG, colorOption, OWN, OWN_LIMITS, ownProduct } from "./catalog.js";
-import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, hit, isShaped, wallsOf, openingSeg, offsetPoly, floorArea } from "./geometry.js";
+import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, isShaped, wallsOf, roomPoly, normRot, isQuarter, turnTo, polyArea, openingSeg, offsetPoly, floorArea } from "./geometry.js";
 import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
@@ -11,6 +11,7 @@ import { openFinish } from "./finishdlg.js";
 import { MAX_PHOTO } from "./finish.js";
 import { sfx, soundOn, setSound } from "./sounds.js";
 import { previewImg } from "./preview.js";
+import { lin, prepareRenderer, addLights, environmentFor, oakFloor, contactShadow, FRINGE } from "./look.js";
 
 const $ = (s) => document.querySelector(s);
 applyStatic();
@@ -184,13 +185,46 @@ function roundPath(pts, r) {
 const cornerOf = (p, a) => Math.min(14, (shapeOf(p) === "L" ? Math.min(p.seat, p.arm) : Math.min(a.w, a.d)) / 5);
 /** The SVG element for piece p placed at pos ({ x, y, rot, flip }), with extra attributes. */
 function shapeEl(p, pos, attrs = "", radius) {
-  const f = footprintOf(p, pos), a = f.box, rad = radius ?? cornerOf(p, a);
+  const f = footprintOf(p, pos), a = f.box, rad = radius ?? cornerOf(p, f.polys ? p : a);
   if (f.ell) return `<ellipse cx="${r1(f.ell.cx)}" cy="${r1(f.ell.cy)}" rx="${r1(f.ell.rx)}" ry="${r1(f.ell.ry)}" ${attrs}/>`;
+  // Turned off the quarter turns: an oval is drawn through its corners, a box with its corners rounded.
+  if (f.polys && f.kind === "round") return `<path d="${polyPath(f.polys[0])}" ${attrs}/>`;
+  if (f.polys && f.kind === "box") return `<path d="${roundPath(f.polys[0], rad)}" ${attrs}/>`;
   if (f.kind === "L") {
     const pts = lCorners(p, f.side).map(([x, y]) => { const [X, Y] = turnPoint(x, y, p.w, p.d, pos.rot); return [X + a.x, Y + a.y]; });
     return `<path d="${roundPath(pts, rad)}" ${attrs}/>`;
   }
   return `<rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.d}" rx="${r1(rad)}" ${attrs}/>`;
+}
+/** Where a label can sit on a piece turned off the quarter turns: a level box round the middle of its main part. */
+function angledLabelBox(p, f, rot) {
+  const Q = f.polys[0], cx = Q.reduce((n, q) => n + q[0], 0) / Q.length, cy = Q.reduce((n, q) => n + q[1], 0) / Q.length;
+  const th = (normRot(rot) * Math.PI) / 180, c = Math.abs(Math.cos(th)) || 1e-9, sn = Math.abs(Math.sin(th)) || 1e-9;
+  const w = p.w, d = shapeOf(p) === "L" ? p.seat : p.d, k = shapeOf(p) === "round" ? 0.7 : 1;
+  // The level line through the middle, and the upright one, both clipped by the turned part.
+  const across = Math.min(w / c, d / sn) * 0.8 * k, up = Math.min(d / c, w / sn) * 0.55 * k;
+  return { x: cx - across / 2, y: cy - up / 2, w: across, d: up };
+}
+/** The twist handle on the selected piece: a bronze knob off its front edge, or its back when the front is out of view. */
+function turnHandle(r, it, p, u) {
+  const a = rectOf(it), cx = a.x + a.w / 2, cy = a.y + a.d / 2, th = (normRot(it.rot) * Math.PI) / 180;
+  const fx = Math.sin(th), fy = Math.cos(th), reach = p.d / 2 + u * 3.2;
+  const inView = (x, y) => x > -u * 2 && y > -u * 2 && x < r.w + u * 2 && y < r.d + u * 2;
+  let hx = cx + fx * reach, hy = cy + fy * reach, ex = cx + fx * (p.d / 2), ey = cy + fy * (p.d / 2);
+  if (!inView(hx, hy)) { hx = cx - fx * reach; hy = cy - fy * reach; ex = cx - fx * (p.d / 2); ey = cy - fy * (p.d / 2); }
+  const R = u * 1.35, ic = u * 1.5;
+  return `<g class="turnh" data-turn="1" role="presentation"><line x1="${r1(ex)}" y1="${r1(ey)}" x2="${r1(hx)}" y2="${r1(hy)}" stroke="var(--bronze)" stroke-width="${r1(u * 0.18)}" stroke-dasharray="${r1(u * 0.4)} ${r1(u * 0.3)}"/>`
+    + `<circle cx="${r1(hx)}" cy="${r1(hy)}" r="${r1(u * 2.2)}" fill="transparent"/>`
+    + `<circle cx="${r1(hx)}" cy="${r1(hy)}" r="${r1(R)}" fill="var(--bronze)" stroke="var(--sheet)" stroke-width="${r1(u * 0.18)}"/>`
+    + `<use href="#i-rotate" x="${r1(hx - ic / 2)}" y="${r1(hy - ic / 2)}" width="${r1(ic)}" height="${r1(ic)}" fill="none" stroke="var(--on-bronze)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+/** A turn snapped to 15° steps, or to lie along one of the room's walls when it's within 4° of one. */
+function snapTurn(r, deg) {
+  const d = normRot(deg), dist = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
+  // A piece lies along a wall when its width runs the wall's way: the wall's direction, turned to a piece angle.
+  const along = isShaped(r) ? wallsOf(r).flatMap((wl) => { const k = normRot((-Math.atan2(wl.uy, wl.ux) * 180) / Math.PI); return [k, normRot(k + 180)]; }) : [];
+  const near = along.filter((k) => dist(k, d) <= 4).sort((a, b) => dist(a, d) - dist(b, d))[0];
+  return near ?? normRot(Math.round(d / 15) * 15);
 }
 /** Dots every 50 cm across a w x d floor, drawn as one path (a dot is a zero-length round-capped line). */
 const dotGrid = (w, d, x0 = 0, y0 = 0, step = 50) => { let p = ""; for (let y = y0; y <= y0 + d + 0.1; y += step) for (let x = x0; x <= x0 + w + 0.1; x += step) p += `M${r1(x)} ${r1(y)}h0`; return p; };
@@ -284,7 +318,7 @@ function freeArea(r) {
   const used = r.items.reduce((n, i) => {
     const p = prodOf(i); if (!p || p.cat === "rug") return n;
     const f = footprintOf(p, i);
-    return n + (f.ell ? Math.PI * f.ell.rx * f.ell.ry : f.rects.reduce((m, q) => m + q.w * q.d, 0));
+    return n + (f.ell ? Math.PI * f.ell.rx * f.ell.ry : f.polys ? f.polys.reduce((m, Q) => m + polyArea(Q), 0) : f.rects.reduce((m, q) => m + q.w * q.d, 0));
   }, 0);
   return Math.max(0, floorArea(r) - used) / 10000;
 }
@@ -326,19 +360,39 @@ function showBuilding(r) {
 }
 
 /* ---------- auth ---------- */
-let authMode = "in";
+// Modes: "in" (sign in), "up" (create account), "forgot" (ask for a reset link), "reset" (new password from a link).
+let authMode = "in", resetToken = null;
 function setAuthMode(m) {
   authMode = m;
+  const tabs = m === "in" || m === "up", newPass = m === "up" || m === "reset";
+  $("#authTabs").hidden = !tabs;
+  $("#authHead").hidden = tabs;
+  if (!tabs) {
+    $("#authTitle").textContent = t(m === "forgot" ? "forgotTitle" : "newPassTitle");
+    $("#authLede").textContent = t(m === "forgot" ? "forgotLede" : "newPassLede");
+  }
   $("#tabIn").setAttribute("aria-pressed", m === "in");
   $("#tabUp").setAttribute("aria-pressed", m === "up");
   $("#nameField").hidden = m !== "up";
-  $("#aSubmit").textContent = m === "up" ? t("createAccount") : t("signIn");
-  $("#aPass").autocomplete = m === "up" ? "new-password" : "current-password";
-  $("#aPass").placeholder = m === "up" ? t("passPh") : "";
+  $("#emailField").hidden = m === "reset";
+  $("#passField").hidden = m === "forgot";
+  $("#forgotBtn").hidden = m !== "in";
+  $("#authBack").hidden = tabs;
+  $("#guestBtn").hidden = !tabs;
+  $("#passLabel").textContent = t(m === "reset" ? "newPassword" : "password");
+  $("#aSubmit").textContent = t({ in: "signIn", up: "createAccount", forgot: "sendResetLink", reset: "saveNewPass" }[m]);
+  $("#aPass").autocomplete = newPass ? "new-password" : "current-password";
+  $("#aPass").placeholder = newPass ? t("passPh") : "";
   $("#aErr").textContent = "";
+  $("#aOk").hidden = true;
 }
 $("#tabIn").onclick = () => setAuthMode("in");
 $("#tabUp").onclick = () => setAuthMode("up");
+$("#forgotBtn").onclick = () => { setAuthMode("forgot"); $("#aEmail").focus(); };
+$("#authBack").onclick = () => {
+  if (resetToken) { resetToken = null; history.replaceState(null, "", "/"); }
+  setAuthMode("in");
+};
 function showAuth(mode = "in") {
   show("authView"); setAuthMode(mode);
   api("/health").then(() => ($("#serverState").textContent = ""), (e) => {
@@ -347,8 +401,27 @@ function showAuth(mode = "in") {
 }
 $("#authForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const btn = $("#aSubmit"); btn.disabled = true; $("#aErr").textContent = "";
+  const btn = $("#aSubmit"); btn.disabled = true; $("#aErr").textContent = ""; $("#aOk").hidden = true;
   try {
+    if (authMode === "forgot") {
+      const email = $("#aEmail").value.trim();
+      await api("/auth/forgot", { method: "POST", body: { email, lang: isAr ? "ar" : "en" } });
+      $("#aOk").textContent = t("resetSent", { email: "\u2068" + email + "\u2069" }); // isolated, so it reads right in Arabic
+      $("#aOk").hidden = false;
+      return;
+    }
+    if (authMode === "reset") {
+      const res = await api("/auth/reset", { method: "POST", body: { token: resetToken, password: $("#aPass").value } });
+      session.set({ token: res.token, user: res.user });
+      LS.del("arcasa.guest");
+      $("#aPass").value = "";
+      resetToken = null;
+      history.replaceState(null, "", "/");
+      await importGuestHomes();
+      openHomes();
+      toast(t("passChanged"));
+      return;
+    }
     const body = { email: $("#aEmail").value, password: $("#aPass").value, name: $("#aName").value };
     const res = await api(authMode === "up" ? "/auth/signup" : "/auth/login", { method: "POST", body });
     session.set({ token: res.token, user: res.user });
@@ -589,7 +662,7 @@ function planMarkup(r, opts = {}) {
   for (const it of ordered) {
     const p = prodOf(it), f = footprintOf(p, it), a = f.box;
     // The label sits on the piece's biggest part: the whole box, the back run of an L, or the middle of a circle.
-    const lb = f.kind === "L" ? f.rects[0] : f.ell ? { x: a.x + a.w * 0.15, y: a.y + a.d * 0.15, w: a.w * 0.7, d: a.d * 0.7 } : a;
+    const lb = f.polys ? angledLabelBox(p, f, it.rot) : f.kind === "L" ? f.rects[0] : f.ell ? { x: a.x + a.w * 0.15, y: a.y + a.d * 0.15, w: a.w * 0.7, d: a.d * 0.7 } : a;
     // The largest size a label fits at: Alexandria runs wide, about 0.66 em a letter, plus a little air at each end.
     const room = (l) => Math.min(lb.w / (l.length * 0.66 + 0.4), lb.d / 1.6);
     const name = pName(p).split(/[,،]/)[0], two = name.split(" ").slice(0, 2).join(" ");
@@ -601,7 +674,8 @@ function planMarkup(r, opts = {}) {
   for (const [u, l] of labels) {
     if (!l.ok || seen[l.lab].size > 1) {
       const p = prodOf(ordered.find((i) => i.u === u)), a = rectOf(ordered.find((i) => i.u === u));
-      l.lab = isCircle(p) ? `Ø${p.w}` : `${a.w}×${a.d}`; l.ok = l.room(l.lab) >= L;
+      const it = ordered.find((i) => i.u === u), [sw, sd] = isQuarter(it.rot) ? [a.w, a.d] : [p.w, p.d];
+      l.lab = isCircle(p) ? `Ø${p.w}` : `${sw}×${sd}`; l.ok = l.room(l.lab) >= L;
     }
   }
   // On the printed sheet each piece carries its row number from the table instead: names that small can't be read.
@@ -664,7 +738,8 @@ function planMarkup(r, opts = {}) {
     if (it) {
       // The selected piece's size, in a bronze pill where it covers the least of the other pieces: above, below, right
       // or left of it, or in the open corner of an L. Never over the piece itself; drawn last so nothing covers it.
-      const p = prodOf(it), f = footprintOf(p, it), a = f.box, F = Math.max(fs * 0.7, minU), txt = sizeFoot(p, a.w, a.d);
+      const p = prodOf(it), f = footprintOf(p, it), a = f.box, F = Math.max(fs * 0.7, minU);
+      const txt = isQuarter(it.rot) ? sizeFoot(p, a.w, a.d) : `${sizeFoot(p)} · ${normRot(it.rot)}°`;
       const pw = txt.length * F * 0.62 + F * 1.3, ph = F * 1.7, gap = F * 0.5, mid = a.y + a.d / 2 - ph / 2;
       const others = r.items.filter((o) => o.u !== it.u && prodOf(o) && prodOf(o).cat !== "rug").map(rectOf);
       const above = a.y - gap - ph / 2, below = a.y + a.d + gap + ph / 2, lx = a.x + pw / 2, rx = a.x + a.w - pw / 2;
@@ -677,10 +752,11 @@ function planMarkup(r, opts = {}) {
       const spots = centres.map(([cx, cy]) => ({ x: Math.max(-pad * 0.3, Math.min(r.w + pad * 0.5 - pw, cx - pw / 2)), y: Math.max(-pad * 0.3, Math.min(r.d + pad * 0.5 - ph, cy - ph / 2)), w: pw, d: ph }));
       const over = (b, o) => Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.d, o.y + o.d) - Math.max(b.y, o.y));
       // Covering the piece itself is worst, another piece next, the wall least of all.
-      const own = f.rects || [a], floor = { x: 0, y: 0, w: r.w, d: r.d };
+      const own = f.rects || [f.hull || a], floor = { x: 0, y: 0, w: r.w, d: r.d };
       const cost = (b) => own.reduce((n, o) => n + over(b, o) * 20, 0) + others.reduce((n, o) => n + over(b, o), 0) + (b.w * b.d - over(b, floor)) * 0.3;
       const at = spots.reduce((best, b) => (cost(b) < cost(best) ? b : best), spots[0]);
       s += `<g class="readout" aria-hidden="true"><rect x="${r1(at.x)}" y="${r1(at.y)}" width="${r1(pw)}" height="${r1(ph)}" rx="${r1(ph / 2)}" fill="var(--bronze)"/><text x="${r1(at.x + pw / 2)}" y="${r1(at.y + ph / 2)}" text-anchor="middle" dominant-baseline="central" font-family="Alexandria, sans-serif" font-weight="500" font-size="${r1(F)}" fill="var(--on-bronze)">${esc(txt)}</text></g>`;
+      s += turnHandle(r, it, p, minU || fs * 0.6);
     }
   }
   return { markup: s, viewBox: `${-pad} ${-pad} ${r.w + pad * 1.6} ${r.d + pad * 1.6}` };
@@ -699,8 +775,20 @@ let planW = 0;
 new ResizeObserver(() => { const w = Math.round(svg.getBoundingClientRect().width); if (!w) { planW = 0; return; } if (w !== planW && U.home && U.mode === "2d") { planW = w; renderPlan(); } }).observe(svg);
 let drag = null;
 function toSvg(e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+let twist = null;
 svg.addEventListener("pointerdown", (e) => {
   const r = room(); if (!r) return;
+  if (e.target.closest("[data-turn]") && U.sel) {
+    // The twist handle: the piece turns about its centre to point its front at the finger.
+    const it = r.items.find((i) => i.u === U.sel); if (!it) return;
+    const a = rectOf(it);
+    twist = { it, x0: it.x, y0: it.y, r0: normRot(it.rot), cx: a.x + a.w / 2, cy: a.y + a.d / 2, moved: false, back: false };
+    // Grabbed on the piece's back side (the front was out of view), the handle points away from the front.
+    const p = toSvg(e), th = (twist.r0 * Math.PI) / 180;
+    twist.back = (p.x - twist.cx) * Math.sin(th) + (p.y - twist.cy) * Math.cos(th) < 0;
+    sfx.pick(); svg.setPointerCapture(e.pointerId);
+    return;
+  }
   const g = e.target.closest("[data-uid]");
   if (!g) { if (U.sel) { U.sel = null; renderEditor(); } return; }
   U.sel = g.dataset.uid;
@@ -714,13 +802,27 @@ svg.addEventListener("pointerdown", (e) => {
   svg.focus({ preventScroll: true, focusVisible: false }); // keyboard nudging works after a tap, without a keyboard focus ring
 });
 svg.addEventListener("pointermove", (e) => {
+  if (twist) {
+    const p = toSvg(e), t = twist;
+    let deg = (Math.atan2(p.x - t.cx, p.y - t.cy) * 180) / Math.PI;
+    if (t.back) deg += 180;
+    const rot = snapTurn(room(), deg);
+    if (rot !== normRot(t.it.rot)) {
+      // Always turned from where it started, so a long twist never creeps across the floor.
+      Object.assign(t.it, { x: t.x0, y: t.y0, rot: t.r0 }); turnTo(t.it, rot);
+      t.moved = true; sfx.turn(doesntFit(t.it)); renderPlan(); renderInspector();
+    }
+    return;
+  }
   if (!drag) return;
   const r = room(), p = toSvg(e), a = rectOf(drag.it);
   let x = Math.round((p.x - drag.ox) / 5) * 5, y = Math.round((p.y - drag.oy) / 5) * 5;
   x = Math.max(-a.w * 0.6, Math.min(r.w - a.w * 0.4, x)); y = Math.max(-a.d * 0.6, Math.min(r.d - a.d * 0.4, y));
   if (x !== drag.it.x || y !== drag.it.y) { if (!drag.moved) sfx.lift(); drag.it.x = Math.round(x); drag.it.y = Math.round(y); drag.moved = true; renderPlan(); }
 });
-const endDrag = () => { if (!drag) return; const { moved, it } = drag; drag = null; if (moved) { sfx.drop(doesntFit(it)); commit(); } };
+const endDrag = () => {
+  if (twist) { const { moved } = twist; twist = null; if (moved) commit(); return; }
+  if (!drag) return; const { moved, it } = drag; drag = null; if (moved) { sfx.drop(doesntFit(it)); commit(); } };
 svg.addEventListener("pointerup", endDrag);
 svg.addEventListener("pointercancel", endDrag);
 svg.addEventListener("keydown", (e) => {
@@ -730,11 +832,20 @@ svg.addEventListener("keydown", (e) => {
   if (k === "Escape") { U.sel = null; renderEditor(); return; }
   if (k === "ArrowLeft") it.x -= st; else if (k === "ArrowRight") it.x += st; else if (k === "ArrowUp") it.y -= st; else if (k === "ArrowDown") it.y += st;
   else if (k === "r" || k === "R") rotate(it);
+  else if (k === "e" || k === "E") turnBy(it, 15);
+  else if (k === "q" || k === "Q") turnBy(it, -15);
   else if (k === "Delete" || k === "Backspace") { e.preventDefault(); return removeItem(it.u); }
   else return;
   e.preventDefault(); commit();
 });
-function rotate(it) { const a = rectOf(it); it.rot = ((it.rot || 0) + 90) % 360; const b = rectOf(it); it.x = Math.round((it.x + (a.w - b.w) / 2) / 5) * 5; it.y = Math.round((it.y + (a.d - b.d) / 2) / 5) * 5; sfx.turn(doesntFit(it)); }
+function rotate(it) { turnBy(it, 90); }
+/** Turns a piece by deg about its centre. From a quarter turn to a quarter turn it lands on the 5 cm grid, as dragging does. */
+function turnBy(it, deg) {
+  const quarter = isQuarter(it.rot) && isQuarter((it.rot || 0) + deg), a = rectOf(it), x0 = it.x, y0 = it.y;
+  turnTo(it, (it.rot || 0) + deg);
+  if (quarter) { const b = rectOf(it); it.x = Math.round((x0 + (a.w - b.w) / 2) / 5) * 5; it.y = Math.round((y0 + (a.d - b.d) / 2) / 5) * 5; }
+  sfx.turn(doesntFit(it));
+}
 function removeItem(u) { const r = room(); r.items = r.items.filter((i) => i.u !== u); if (U.sel === u) U.sel = null; sfx.remove(); commit(); toast(t("removedFromPlan")); }
 /** True when a piece sticks out past a wall or overlaps another piece. A blocked door swing is only a warning, so it doesn't count. */
 function doesntFit(it) { const r = room(); return !!r && issues(r, it).some((x) => x.lvl === "bad"); }
@@ -835,7 +946,7 @@ function renderInspector() {
   const key = p ? "p:" + it.u : "r:" + r.id;
   if (el.dataset.key !== key) { el.dataset.key = key; el.classList.remove("deal"); void el.offsetWidth; el.classList.add("deal"); }
   if (it && p) {
-    const a = rectOf(it), iss = issues(r, it), alts = similar(p), isL = shapeOf(p) === "L";
+    const iss = issues(r, it), alts = similar(p), isL = shapeOf(p) === "L";
     const bad = iss.some((i) => i.lvl === "bad"), open = U.altsFor === it.u && alts.length > 0;
     const fitWord = iss.length ? `<span class="fit ${bad ? "big" : "tight"}">${bad ? t("doesntFit") : t("tightShort")}</span>` : `<span class="fit">${t("fits")}</span>`;
     // Why it doesn't fit, only when it doesn't.
@@ -847,7 +958,9 @@ function renderInspector() {
     // One fact line (name; size and fit; AED) and one row of actions. Cheaper matches wait behind their own button.
     const ib = (id, ic, label, cls = "", extra = "") => `<button class="iconbtn${cls}" id="${id}" type="button" aria-label="${esc(label)}" title="${esc(label)}"${extra}>${icon(ic)}</button>`;
     const altBtn = p.own || !alts.length ? "" : `<button class="iconbtn" id="altBtn" type="button" aria-expanded="${open}" aria-controls="extraTiles" aria-label="${esc(t("cheaperN", { n: alts.slice(0, 3).length }))}" title="${esc(t("similarLess"))}">${icon("swap")}<span class="n num" aria-hidden="true">${alts.slice(0, 3).length}</span></button>`;
-    const acts = ib("rotBtn", "rotate", t("rotate")) + (isL ? ib("flipBtn", "flip", t("flipAria")) : "")
+    const deg = normRot(it.rot);
+    const turn = `<div class="turnctl" role="group" aria-label="${esc(t("turnGroup"))}">${ib("turnL", "turnl", t("turnLeft"))}<output class="num" id="turnDeg" aria-live="polite">${deg}°</output>${ib("turnR", "turnr", t("turnRight"))}</div>`;
+    const acts = turn + ib("rotBtn", "rotate", t("rotate")) + (isL ? ib("flipBtn", "flip", t("flipAria")) : "")
       + (p.own ? ib("ownEdit", "ruler2", t("ownChange")) : ib("finBtn", "photo", t("matchPhoto"))) + altBtn + ib("delBtn", "trash", t("remove"), " danger");
     el.innerHTML = `<div class="ins-head">${fpSwatch(lookOf(it))}
         <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${shapeOf(p) !== "box" ? `<span>${shapeName(p)}</span> · ` : ""}<span>${sizeFoot(p)}</span>${p.own ? ` · <span>${t("ownPiece")}</span>` : ""} ${fitWord}</p></div>
@@ -858,6 +971,8 @@ function renderInspector() {
       ${alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t"><span>${esc(pName(q))}</span><small class="num">${q.w} × ${cm(q.d)} · ${esc(retailer(q.retailer))}</small><span class="save">${t("saveAmount", { amount: AED(p.price - q.price) })}</span></span><button class="btn small primary" type="button" data-swap="${q.id}">${t("swap")}</button></div>`).join("")}</section>` : "";
     if (altBtn) $("#altBtn").onclick = () => { U.altsFor = open ? null : it.u; renderInspector(); $("#altBtn").focus(); };
     $("#rotBtn").onclick = () => { rotate(it); commit(); };
+    $("#turnL").onclick = () => { turnBy(it, -15); commit(); $("#turnL").focus(); };
+    $("#turnR").onclick = () => { turnBy(it, 15); commit(); $("#turnR").focus(); };
     $("#delBtn").onclick = () => removeItem(it.u);
     if (isL) $("#flipBtn").onclick = () => { it.flip = !it.flip; if (!it.flip) delete it.flip; sfx.turn(doesntFit(it)); commit(); };
     if (p.own) $("#ownEdit").onclick = () => openOwn(p.shape, it);
@@ -939,18 +1054,15 @@ function init3D() {
   if (T.ok) return true;
   const box = $("#three");
   if (!window.THREE) { toast(t("need3dNet")); return false; }
-  T.r = new THREE.WebGLRenderer({ antialias: true });
+  T.r = prepareRenderer(new THREE.WebGLRenderer({ antialias: true }));
   T.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   T.r.shadowMap.enabled = true; T.r.shadowMap.type = THREE.PCFSoftShadowMap;
   box.prepend(T.r.domElement);
   T.scene = new THREE.Scene();
   T.cam = new THREE.PerspectiveCamera(42, 1, 5, 20000);
-  T.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 0.5));
-  // The sun casts soft shadows so pieces sit on the floor; it is aimed at each room in build3D.
-  const dl = new THREE.DirectionalLight(0xffffff, 0.6); dl.castShadow = true;
-  dl.shadow.mapSize.set(2048, 2048); dl.shadow.bias = -0.0006; dl.shadow.radius = 3;
-  T.scene.add(dl, dl.target); T.sun = dl;
-  const fill = new THREE.DirectionalLight(0xfff4e6, 0.22); fill.position.set(700, 500, -600); T.scene.add(fill);
+  // Soft studio reflections, a sky, and a warm key light that casts soft shadows; it is aimed at each room in build3D.
+  T.scene.environment = environmentFor(T.r);
+  T.sun = addLights(T.scene).sun;
   T.group = new THREE.Group(); T.scene.add(T.group);
   T.theta = 0.65; T.phi = 0.95; T.zoom = 1;
   // The how-to note shows until the first time someone turns or drags in 3D.
@@ -958,13 +1070,18 @@ function init3D() {
   T.ray = new THREE.Raycaster();
   T.floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const c = T.r.domElement, pts = new Map();
-  let pinch = 0, drag = null, start = null, moved = false;
+  let pinch = 0, drag = null, start = null, moved = false, twist3 = null;
+  const fingerAngle = () => { const [a, b] = [...pts.values()]; return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI; };
   const ndc = (e) => { const b = c.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); };
   const floorAt = (e) => { T.ray.setFromCamera(ndc(e), T.cam); const p = new THREE.Vector3(); return T.ray.ray.intersectPlane(T.floor, p) ? p : null; };
   c.addEventListener("pointerdown", (e) => {
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); c.setPointerCapture(e.pointerId);
     if (!LS.get("arcasa.seen3d", false)) { LS.set("arcasa.seen3d", true); box.querySelector(".note3d").classList.add("gone"); }
-    if (pts.size > 1) { drag = null; return; }
+    if (pts.size > 1) {
+      // A second finger while the first holds a piece: twisting the two turns the piece, instead of zooming.
+      if (drag && pts.size === 2) { const it = drag.it; twist3 = { it, x0: it.x, y0: it.y, r0: normRot(it.rot), a0: fingerAngle(), moved: false }; }
+      drag = null; return;
+    }
     start = { x: e.clientX, y: e.clientY }; moved = false;
     T.ray.setFromCamera(ndc(e), T.cam);
     const hit = T.ray.intersectObjects(T.pick, false)[0];
@@ -990,6 +1107,15 @@ function init3D() {
       if (x !== drag.it.x || y !== drag.it.y) { if (!drag.lifted) { drag.lifted = true; sfx.lift(); } drag.it.x = x; drag.it.y = y; placeGroup(drag.it); draw3D(); }
       return;
     }
+    if (pts.size === 2 && twist3) {
+      // Fingers turning clockwise on screen turn the piece clockwise seen from above, which is a smaller angle.
+      const t = twist3, rot = snapTurn(room(), t.r0 - (fingerAngle() - t.a0));
+      if (rot !== normRot(t.it.rot)) {
+        Object.assign(t.it, { x: t.x0, y: t.y0, rot: t.r0 }); turnTo(t.it, rot); t.moved = true;
+        sfx.turn(doesntFit(t.it)); build3D(); renderInspector();
+      }
+      return;
+    }
     if (pts.size === 2) {
       const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (pinch) T.zoom = Math.max(0.35, Math.min(1.6, T.zoom * (pinch / d)));
@@ -1002,6 +1128,7 @@ function init3D() {
   });
   const up = (e) => {
     pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
+    if (twist3 && pts.size < 2) { const { moved: turned } = twist3; twist3 = null; moved = true; if (turned) commit(); }
     if (pts.size) return;
     if (drag) { const { it, lifted } = drag; drag = null; if (lifted) sfx.drop(doesntFit(it)); if (moved) commit(); else renderEditor(); }
     else if (!moved && U.sel) { U.sel = null; renderEditor(); }
@@ -1021,37 +1148,23 @@ function placeGroup(it) {
 function build3D() {
   if (!T.ok) return;
   const r = room(), g = T.group; if (!r) return;
-  g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  // Shared textures (the floor's boards, the contact shadows, the fabric weave) are kept; their materials go.
+  g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => m.dispose()); });
   while (g.children.length) g.remove(g.children[0]);
   T.groups = {}; T.pick = [];
-  // The floor carries the plan's dots, one every 50 cm from the room's top-left corner.
-  const tex = dotTexture().clone(); tex.needsUpdate = true;
+  // Oak floorboards, with the plan's dots every 50 cm from the room's top-left corner still faintly on them.
+  const tex = oakFloor().clone(); tex.needsUpdate = true;
   // A shaped room's floor is its own outline (plan x, y on the ground's x, z); its texture is laid in centimetres.
   const shaped = isShaped(r), v2 = (P) => P.map(([x, y]) => new THREE.Vector2(x, -y));
-  if (shaped) { tex.repeat.set(1 / 50, 1 / 50); tex.offset.set(0.5, 0.5); }
-  else { tex.repeat.set(r.w / 50, r.d / 50); tex.offset.set(0.5, 0.5 - ((r.d / 50) % 1)); }
-  const floor = new THREE.Mesh(shaped ? new THREE.ShapeGeometry(new THREE.Shape(v2(r.outline))) : new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  if (shaped) { tex.repeat.set(1 / 100, 1 / 100); tex.offset.set(0.25, 0.25); }
+  else { tex.repeat.set(r.w / 100, r.d / 100); tex.offset.set(0.25, 0.25 - r.d / 100); }
+  const floor = new THREE.Mesh(shaped ? new THREE.ShapeGeometry(new THREE.Shape(v2(r.outline))) : new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.58, envMapIntensity: 0.8 }));
   floor.rotation.x = -Math.PI / 2; if (!shaped) floor.position.set(r.w / 2, 0, r.d / 2); floor.receiveShadow = true; g.add(floor);
   const S = Math.max(r.w, r.d), sc = T.sun.shadow.camera;
   T.sun.position.set(r.w / 2 - S * 0.45, S * 1.3, r.d / 2 + S * 0.6); T.sun.target.position.set(r.w / 2, 0, r.d / 2);
   sc.left = sc.bottom = -S * 0.85; sc.right = sc.top = S * 0.85; sc.near = 1; sc.far = S * 4; sc.updateProjectionMatrix();
   // Walls rise to the scanned ceiling when the room has one.
-  const H = r.h || 260, t = 10;
-  if (shaped) {
-    // The band between the outline and its outside edge, raised to the ceiling: every corner meets cleanly at any angle.
-    const ring = new THREE.Shape(v2(offsetPoly(r.outline, t)));
-    ring.holes.push(new THREE.Path(v2(r.outline)));
-    const geo = new THREE.ExtrudeGeometry(ring, { depth: H, bevelEnabled: false });
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: tok("--floor"), transparent: true, opacity: 0.22, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; g.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: tok("--wall") })); e.rotation.x = -Math.PI / 2; g.add(e);
-  }
-  else for (const [x, z, w, d] of [[r.w / 2, -t / 2, r.w + 2 * t, t], [r.w / 2, r.d + t / 2, r.w + 2 * t, t], [-t / 2, r.d / 2, t, r.d], [r.w + t / 2, r.d / 2, t, r.d]]) {
-    const geo = new THREE.BoxGeometry(w, H, d);
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: tok("--floor"), transparent: true, opacity: 0.22, depthWrite: false }));
-    m.position.set(x, H / 2, z); g.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: tok("--wall") })); e.position.copy(m.position); g.add(e);
-  }
+  buildWalls(r, g, r.h || 260);
   const accent = tok("--bronze"), badCol = tok("--big");
   for (const it of r.items) {
     const p = prodOf(it); if (!p) continue;
@@ -1064,14 +1177,16 @@ function build3D() {
     if (bad) model.traverse((o) => { if (o.material && o.material.emissive) o.material.emissive.setHex(0x2a0505); });
     grp.add(model);
     // An invisible box over the footprint is what you grab, so thin legs and gaps are easy to pick.
-    const geo = new THREE.BoxGeometry(a.w, h, a.d);
+    const geo = new THREE.BoxGeometry(p.w, h, p.d);
     const hit = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false }));
-    hit.position.y = h / 2; hit.userData.u = it.u; grp.add(hit);
+    hit.position.y = h / 2; hit.rotation.y = model.rotation.y; hit.userData.u = it.u; grp.add(hit);
+    // A soft shadow where it meets the floor (the light's shadow alone leaves pieces looking like they float).
+    if (p.cat !== "rug") { const cs = contactShadows(p, it, h); cs.rotation.y = model.rotation.y; grp.add(cs); }
     if (on || bad) {
       // The piece's own outline on the floor (a circle, an L or a box), with a soft fill: bronze when selected, brick when it doesn't fit.
       const pts = outline(p, it, a), c = on ? accent : badCol, y = p.cat === "rug" ? h + 0.4 : 0.8;
-      const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map((v) => new THREE.Vector3(v.x, y + 0.4, v.y))), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: on ? 0.95 : 0.8 }));
-      const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((v) => new THREE.Vector2(v.x, -v.y)))), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: on ? 0.22 : 0.16, depthWrite: false }));
+      const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map((v) => new THREE.Vector3(v.x, y + 0.4, v.y))), new THREE.LineBasicMaterial({ color: lin(c), transparent: true, opacity: on ? 0.95 : 0.8, toneMapped: false }));
+      const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((v) => new THREE.Vector2(v.x, -v.y)))), new THREE.MeshBasicMaterial({ color: lin(c), transparent: true, opacity: on ? 0.22 : 0.16, depthWrite: false, toneMapped: false }));
       fill.rotation.x = -Math.PI / 2; fill.position.y = y;
       grp.add(fill, line);
     }
@@ -1086,20 +1201,83 @@ function outline(p, it, a) {
   const f = footprintOf(p, it), cx = a.x + a.w / 2, cy = a.y + a.d / 2;
   if (f.ell) return Array.from({ length: 64 }, (_, i) => { const t = (i / 64) * Math.PI * 2; return { x: f.ell.rx * Math.cos(t), y: f.ell.ry * Math.sin(t) }; });
   if (f.kind === "L") return lCorners(p, f.side).map(([x, y]) => { const [X, Y] = turnPoint(x, y, p.w, p.d, it.rot); return { x: X + a.x - cx, y: Y + a.y - cy }; });
+  if (f.polys) return f.polys[0].map(([x, y]) => ({ x: x - cx, y: y - cy }));
   return [{ x: -a.w / 2, y: -a.d / 2 }, { x: a.w / 2, y: -a.d / 2 }, { x: a.w / 2, y: a.d / 2 }, { x: -a.w / 2, y: a.d / 2 }];
 }
-/** One 50 cm tile of the floor: the floor colour with a dot at its centre. Redrawn when the theme's colours change. */
-function dotTexture() {
-  const key = tok("--floor") + tok("--dot");
-  if (T.dots && T.dots.key === key) return T.dots.tex;
-  const c = document.createElement("canvas"); c.width = c.height = 64;
-  const x = c.getContext("2d");
-  x.fillStyle = tok("--floor"); x.fillRect(0, 0, 64, 64);
-  x.fillStyle = tok("--dot"); x.beginPath(); x.arc(32, 32, 3.4, 0, Math.PI * 2); x.fill();
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = T.r.capabilities.getMaxAnisotropy();
-  T.dots = { key, tex };
-  return tex;
+/* The room's walls: solid slabs outside its outline, mitred at every corner, with doorways and windows cut
+   through them. Each wall has a full-height version and a low stub; the walls between the camera and the room
+   drop to their stubs (draw3D), so you always look in. Their cut tops are drawn in the wall ink, like a plan's section. */
+const WALL_T = 10, DOOR_H = 210, SILL = 90, STUB = 14;
+function buildWalls(r, g, H) {
+  T.walls = [];
+  const P = roomPoly(r), O = offsetPoly(P, WALL_T), walls = wallsOf(r), winTop = Math.min(H - 15, 215);
+  const side = new THREE.MeshStandardMaterial({ color: lin(0xf1ece4), roughness: 0.92, envMapIntensity: 0.5 });
+  const cap = new THREE.MeshStandardMaterial({ color: lin(tok("--wall")), roughness: 0.8 });
+  const trim = new THREE.MeshStandardMaterial({ color: lin(0xfaf8f4), roughness: 0.45 });
+  const glass = new THREE.MeshStandardMaterial({ color: lin(0xd6e6ef), roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 1.6, depthWrite: false });
+  // Every opening, as a span along the wall it is on.
+  const ops = [...r.doors.map((o) => [o, true]), ...r.windows.map((o) => [o, false])].map(([o, door]) => ({ door, s: openingSeg(r, o) })).filter((o) => o.s);
+  // A prism standing on y0, y1 tall, over a quad on the plan; caps get the section colour.
+  const prism = (quad, y0, y1, mats) => {
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(quad.map(([x, y]) => new THREE.Vector2(x, -y))), { depth: y1 - y0, bevelEnabled: false }), mats);
+    m.rotation.x = -Math.PI / 2; m.position.y = y0; m.castShadow = m.receiveShadow = true; return m;
+  };
+  walls.forEach((wl, i) => {
+    const A = P[i], OA = O[i], OB = O[(i + 1) % O.length], at = (a, k = 0) => [A[0] + wl.ux * a - wl.nx * k, A[1] + wl.uy * a - wl.ny * k];
+    const quad = (a, b) => [at(a), at(b), b >= wl.len - 0.01 ? OB : at(b, WALL_T), a <= 0.01 ? OA : at(a, WALL_T)];
+    const mine = ops.filter(({ s: o }) => Math.abs(o.ux * wl.ux + o.uy * wl.uy) > 0.999 && Math.abs((o.x1 - wl.x1) * wl.nx + (o.y1 - wl.y1) * wl.ny) < 3)
+      .map(({ door, s: o }) => { const a = (o.x1 - wl.x1) * wl.ux + (o.y1 - wl.y1) * wl.uy, b = (o.x2 - wl.x1) * wl.ux + (o.y2 - wl.y1) * wl.uy; return { door, from: Math.max(0, Math.min(a, b)), to: Math.min(wl.len, Math.max(a, b)) }; })
+      .filter((o) => o.to - o.from > 1).sort((a, b) => a.from - b.from);
+    // The solid parts: [from, to, bottom, top].
+    const parts = []; let x = 0;
+    for (const o of mine) {
+      if (o.from > x) parts.push([x, o.from, 0, H]);
+      if (o.door) parts.push([o.from, o.to, Math.min(DOOR_H, H - 5), H]);
+      else parts.push([o.from, o.to, 0, SILL], [o.from, o.to, winTop, H]);
+      x = Math.max(x, o.to);
+    }
+    if (x < wl.len) parts.push([x, wl.len, 0, H]);
+    const full = new THREE.Group(), stub = new THREE.Group();
+    for (const [a, b, y0, y1] of parts) {
+      if (y1 - y0 > 0.5) full.add(prism(quad(a, b), y0, y1, [cap, side]));
+      if (y0 < STUB) stub.add(prism(quad(a, b), y0, Math.min(y1, STUB), [cap, side]));
+      // Skirting along the room side of every stretch that reaches the floor.
+      if (y0 === 0) full.add(prism([at(a), at(b), at(b, -1.4), at(a, -1.4)], 0, 8, trim));
+    }
+    for (const o of mine) {
+      // A frame round each opening on the room side; a window also gets its glass, halfway through the wall.
+      const f = (a, b, y0, y1) => full.add(prism([at(a), at(b), at(b, -1.6), at(a, -1.6)], y0, y1, trim));
+      const top = o.door ? Math.min(DOOR_H, H - 5) : winTop, bot = o.door ? 0 : SILL;
+      f(o.from - 5, o.from, bot, top + 5); f(o.to, o.to + 5, bot, top + 5); f(o.from - 5, o.to + 5, top, top + 5);
+      if (!o.door) {
+        f(o.from - 5, o.to + 5, SILL - 4, SILL);
+        const pane = prism([at(o.from, WALL_T / 2 - 0.3), at(o.to, WALL_T / 2 - 0.3), at(o.to, WALL_T / 2 + 0.3), at(o.from, WALL_T / 2 + 0.3)], SILL, winTop, glass);
+        pane.castShadow = false; full.add(pane);
+        const bar = prism([at((o.from + o.to) / 2 - 1.5, WALL_T / 2 - 1), at((o.from + o.to) / 2 + 1.5, WALL_T / 2 - 1), at((o.from + o.to) / 2 + 1.5, WALL_T / 2 + 1), at((o.from + o.to) / 2 - 1.5, WALL_T / 2 + 1)], SILL, winTop, trim);
+        full.add(bar);
+      }
+    }
+    stub.visible = false;
+    g.add(full, stub);
+    T.walls.push({ x: A[0], y: A[1], nx: wl.nx, ny: wl.ny, full, stub });
+  });
+}
+/** Soft shadows under a piece, in its own frame (turned with it by the caller): one per part of its footprint. */
+function contactShadows(p, it, h) {
+  const grp = new THREE.Group(), shape = shapeOf(p), strength = Math.min(0.5, 0.26 + h / 600);
+  const add = (cx, cz, w, d, round) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w * (1 + 2 * FRINGE), d * (1 + 2 * FRINGE)),
+      new THREE.MeshBasicMaterial({ color: 0x000000, map: contactShadow(round), transparent: true, opacity: strength, depthWrite: false, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(cx, 0.3, cz); m.renderOrder = 1; grp.add(m);
+  };
+  if (shape === "round") add(0, 0, p.w, p.d, true);
+  else if (shape === "L") {
+    // The back run and the return, in the model's own frame (front toward +z); a left-hand return is mirrored.
+    const sx = sideOf(p, it) === "left" ? -1 : 1, W = p.w, D = p.d, s = p.seat, a = p.arm;
+    add(0, -D / 2 + s / 2, W, s, false);
+    add(sx * (W / 2 - a / 2), -D / 2 + s + (D - s) / 2, a, D - s, false);
+  } else add(0, 0, p.w, p.d, false);
+  return grp;
 }
 function draw3D() {
   if (!T.ok || U.mode !== "3d") return;
@@ -1112,7 +1290,10 @@ function draw3D() {
   const R = (rad / Math.sin(Math.min(vf, hf) / 2)) * 1.04 * T.zoom, cx = r.w / 2, cz = r.d / 2, cy = WALL * 0.3;
   T.cam.near = Math.max(5, R / 200); T.cam.far = R * 6; T.cam.updateProjectionMatrix();
   T.cam.position.set(cx + R * Math.sin(T.phi) * Math.sin(T.theta), cy + R * Math.cos(T.phi), cz + R * Math.sin(T.phi) * Math.cos(T.theta));
-  T.cam.lookAt(cx, cy, cz); T.r.render(T.scene, T.cam);
+  T.cam.lookAt(cx, cy, cz);
+  // Walls between the camera and the room drop to their stubs.
+  for (const wl of T.walls || []) { const out = (T.cam.position.x - wl.x) * wl.nx + (T.cam.position.z - wl.y) * wl.ny < 0; wl.full.visible = !out; wl.stub.visible = out; }
+  T.r.render(T.scene, T.cam);
 }
 function setView(v) {
   if (v === "3d" && !init3D()) return;
@@ -1386,6 +1567,12 @@ async function boot() {
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
   const m = location.pathname.match(/^\/share\/([\w-]+)/);
   if (m) return openShare(m[1]);
+  // A password reset link: /reset#token
+  if (location.pathname === "/reset" && /^#[\w-]{20,64}$/.test(location.hash)) {
+    resetToken = location.hash.slice(1);
+    showAuth("reset");
+    return;
+  }
   if (signedIn()) {
     try { const me = await api("/me"); session.set({ ...session.get(), user: me.user }); }
     catch (e) { if (e.status === 401) return showAuth(); }

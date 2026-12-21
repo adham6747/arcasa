@@ -1,5 +1,5 @@
 import { CAT, OWN, OWN_SHAPES, OWN_LIMITS, OWN_KINDS } from "../public/js/catalog.js";
-import { ROOM_TYPES, ROOM_LIMITS } from "../public/js/geometry.js";
+import { ROOM_TYPES, ROOM_LIMITS, normRot } from "../public/js/geometry.js";
 import { MAX_TEX, MAX_PHOTO } from "../public/js/finish.js";
 
 export class HttpError extends Error {
@@ -137,8 +137,7 @@ export function validateHome(input) {
       if (!it || typeof it !== "object") bad(`${l} is not valid.`);
       if (it.sku !== OWN && !CAT[it.sku]) bad(`${l} uses an unknown catalog item.`);
       // A piece faces one of four ways: 0, 90, 180 or 270 degrees. Anything else snaps to the nearest.
-      const q = Math.round(Number(it.rot) / 90);
-      const rot = Number.isFinite(q) ? (((q % 4) + 4) % 4) * 90 : 0;
+      const rot = normRot(it.rot); // any whole degree, 0 to 359
       const piece = { u: str(it.u, 40, `${l} id`), sku: it.sku, x: int(it.x, -2000, 4000, `${l} x`), y: int(it.y, -2000, 4000, `${l} y`), rot };
       if (it.sku === OWN) piece.own = own(it.own, l);
       // An L piece can be flipped so its return is on the other side.

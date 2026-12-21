@@ -12,7 +12,7 @@
 //     floors:   [[[x, z], ...], ...] }                         floor outlines (iOS 17+), else []
 // A single `floor: [[x, z], ...]` is read too.
 import { OWN, OWN_LIMITS, OWN_KINDS } from "./catalog.js";
-import { ROOM_LIMITS, isShaped, wallsOf, pointInPoly, segDist } from "./geometry.js";
+import { ROOM_LIMITS, isShaped, wallsOf, pointInPoly, segDist, normRot, turnedSize } from "./geometry.js";
 
 /** What RoomPlan recognises: an English name (the app shows it through i18n) and a colour from the own-piece swatches. */
 // Sofas, chairs, tables, beds and storage are drawn in 3D with the library's model of their kind (catalog.js OWN_KINDS).
@@ -123,17 +123,20 @@ export function convertRoomPlan(raw, { pieceName = (c) => (RP_PIECES[c] || OTHER
     const size = (v, k, dflt) => Math.round(clamp(fin(v) ? v : dflt, ...OWN_LIMITS[k]));
     const w = size(o.w, "w"), d = size(o.d, "d"), h = size(o.h, "h", 75);
     // The quarter turn that lays its width the way it really runs (rot 0 runs along +x, 90 along -y).
-    const t = o.yaw - a;
-    let q = ((Math.round(Math.atan2(-Math.sin(t), Math.cos(t)) / (Math.PI / 2)) % 4) + 4) % 4;
+    const t = o.yaw - a, deg = (Math.atan2(-Math.sin(t), Math.cos(t)) * 180) / Math.PI;
+    let q = ((Math.round(deg / 90) % 4) + 4) % 4;
+    // A piece that really stands at an angle keeps it; a few degrees off square is the scan wobbling, so it squares up.
+    const off = ((((deg - q * 90) % 360) + 540) % 360) - 180, slant = Math.abs(off) > 10 ? Math.round(off) : 0;
     // RoomPlan doesn't say which side is the front, so a piece faces into the room: a sofa's back is to the wall.
     const [fx, fy] = [[0, 1], [1, 0], [0, -1], [-1, 0]][q];
     if (fx * (W / 2 - x) + fy * (D / 2 - y) < 0) q = (q + 2) % 4;
-    const bw = q % 2 ? d : w, bd = q % 2 ? w : d;
+    const rot = normRot(q * 90 + slant), { w: bw, d: bd } = turnedSize(w, d, rot);
     // A piece the scan put a little through a wall is nudged back inside it.
     const px = bw <= W ? clamp(x - bw / 2, 0, W - bw) : x - bw / 2, py = bd <= D ? clamp(y - bd / 2, 0, D - bd) : y - bd / 2;
+    // (A slanted piece's box is a little bigger than the piece, so this keeps its corners off the walls too.)
     const name = String(pieceName(cat) || en).trim().slice(0, 40) || en;
     const own = { name, shape: "box", w, d, h, color, ...(OWN_KINDS.includes(cat) && { kind: cat }) };
-    items.push({ sku: OWN, own, x: Math.round(px), y: Math.round(py), rot: q * 90, scanned: true });
+    items.push({ sku: OWN, own, x: Math.round(px), y: Math.round(py), rot, scanned: true });
     cats.push(cat);
     if (items.length >= ROOM_LIMITS.items) break;
   }

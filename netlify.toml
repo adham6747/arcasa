@@ -14,6 +14,12 @@
   to = "/index.html"
   status = 200
 
+# Password reset links (/reset#token) open the app, which shows the new-password form.
+[[redirects]]
+  from = "/reset"
+  to = "/index.html"
+  status = 200
+
 [[headers]]
   for = "/sw.js"
   [headers.values]

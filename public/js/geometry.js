@@ -51,25 +51,51 @@ export const shapeOf = (p) => (p && (p.shape === "round" || p.shape === "L") ? p
 /** Which side an L piece's return is on once placed: its catalog side, swapped when the piece is flipped. */
 export const sideOf = (p, it) => ((p && p.side === "left") !== !!(it && it.flip) ? "left" : "right");
 
-/** The box a placed piece takes on the floor (its bounding box, for any shape). */
+/** A turn in whole degrees, 0 to 359. */
+export const normRot = (rot) => { const n = Math.round(Number(rot) || 0); return ((n % 360) + 360) % 360; };
+/** True when a turn is a quarter turn (0, 90, 180, 270): the piece's sides run along the plan's axes. */
+export const isQuarter = (rot) => normRot(rot) % 90 === 0;
+/** The box round a w x d rectangle turned by rot. */
+export function turnedSize(w, d, rot) {
+  const r = normRot(rot);
+  if (r % 90 === 0) return r % 180 ? { w: d, d: w } : { w, d };
+  const c = Math.abs(Math.cos((r * Math.PI) / 180)), s = Math.abs(Math.sin((r * Math.PI) / 180));
+  return { w: w * c + d * s, d: w * s + d * c };
+}
+
+/** Where a placed piece is anchored: the box round its turned w x d rectangle, whose centre the piece turns about.
+    { x, y } of a placed piece is this box's top-left corner, at any angle. */
 export function rectOf(it) {
   const p = prodOf(it);
   if (!p) return { x: it.x, y: it.y, w: 0, d: 0 };
-  const turned = (it.rot || 0) % 180 !== 0;
-  return { x: it.x, y: it.y, w: turned ? p.d : p.w, d: turned ? p.w : p.d };
+  return { x: it.x, y: it.y, ...turnedSize(p.w, p.d, it.rot) };
+}
+/** Moves a piece to a new turn about its own centre. */
+export function turnTo(it, rot) {
+  const a = rectOf(it);
+  it.rot = normRot(rot);
+  const b = rectOf(it);
+  it.x = Math.round(it.x + (a.w - b.w) / 2);
+  it.y = Math.round(it.y + (a.d - b.d) / 2);
+  return it;
 }
 
 export const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.d && b.y < a.y + a.d;
 
 /* ---------- shapes on the floor ----------
-   A piece is drawn in its own frame (w x d, front toward +y) and turned in quarter turns about its centre,
-   the same way the 3D model turns (90 = front facing +x). */
+   A piece is drawn in its own frame (w x d, front toward +y) and turned about its centre by any whole number of
+   degrees, the same way the 3D model turns (90 = front facing +x). Quarter turns are worked exactly, as before. */
 const quarter = (rot) => (((Math.round((rot || 0) / 90) % 4) + 4) % 4) * 90;
-/** A point of a piece's own frame, in its turned box (origin at the box's top-left). */
+/** A point of a piece's own frame, in its turned box (origin at the box's top-left; see rectOf). */
 export function turnPoint(px, py, w, d, rot) {
-  const cx = px - w / 2, cy = py - d / 2, q = quarter(rot);
-  const [X, Y] = q === 90 ? [cy, -cx] : q === 180 ? [-cx, -cy] : q === 270 ? [-cy, cx] : [cx, cy];
-  return q % 180 ? [X + d / 2, Y + w / 2] : [X + w / 2, Y + d / 2];
+  const cx = px - w / 2, cy = py - d / 2, r = normRot(rot);
+  if (r % 90 === 0) {
+    const q = quarter(r);
+    const [X, Y] = q === 90 ? [cy, -cx] : q === 180 ? [-cx, -cy] : q === 270 ? [-cy, cx] : [cx, cy];
+    return q % 180 ? [X + d / 2, Y + w / 2] : [X + w / 2, Y + d / 2];
+  }
+  const c = Math.cos((r * Math.PI) / 180), s = Math.sin((r * Math.PI) / 180), T = turnedSize(w, d, r);
+  return [cx * c + cy * s + T.w / 2, -cx * s + cy * c + T.d / 2];
 }
 function turnRect(r, w, d, rot) {
   const [ax, ay] = turnPoint(r.x, r.y, w, d, rot), [bx, by] = turnPoint(r.x + r.w, r.y + r.d, w, d, rot);
@@ -89,9 +115,11 @@ function lRects(p, side) {
 
 /**
  * Where a piece of product p sits on the floor when placed at { x, y, rot, flip }:
- * box (its bounding box), and either rects (a box, or the two runs of an L) or ell (a circle or oval).
+ * box (the box it turns in, see rectOf), and either rects (a box, or the two runs of an L) or ell (a circle or oval).
+ * Turned off the quarter turns it has polys instead: its parts as convex corners on the plan, and hull, the box round them.
  */
 export function footprintOf(p, pos) {
+  if (!isQuarter(pos.rot)) return angledFoot(p, pos);
   const rot = quarter(pos.rot), turned = rot % 180 !== 0;
   const box = { x: pos.x, y: pos.y, w: turned ? p.d : p.w, d: turned ? p.w : p.d };
   const kind = shapeOf(p);
@@ -103,6 +131,25 @@ export function footprintOf(p, pos) {
   }
   return { kind: "box", box, rects: [box] };
 }
+function angledFoot(p, pos) {
+  const rot = normRot(pos.rot), box = { x: pos.x, y: pos.y, ...turnedSize(p.w, p.d, rot) }, kind = shapeOf(p);
+  const at = ([x, y]) => { const [X, Y] = turnPoint(x, y, p.w, p.d, rot); return [X + box.x, Y + box.y]; };
+  if (kind === "round" && p.w === p.d) {
+    // A circle looks the same at any angle.
+    const rad = p.w / 2, cx = box.x + box.w / 2, cy = box.y + box.d / 2;
+    return { kind, box, hull: { x: cx - rad, y: cy - rad, w: p.w, d: p.w }, ell: { cx, cy, rx: rad, ry: rad } };
+  }
+  let polys, side;
+  if (kind === "round") {
+    // An oval, as 48 corners round its edge.
+    polys = [Array.from({ length: 48 }, (_, i) => { const t = (i / 48) * Math.PI * 2; return at([p.w / 2 + (p.w / 2) * Math.cos(t), p.d / 2 + (p.d / 2) * Math.sin(t)]); })];
+  } else if (kind === "L") {
+    side = sideOf(p, pos);
+    polys = lRects(p, side).map((q) => rectPts(q.w, q.d, q.x, q.y).map(at));
+  } else polys = [rectPts(p.w, p.d).map(at)];
+  return { kind, box, hull: boxOf(polys.flat()), polys, ...(side && { side }), angled: true };
+}
+
 /** The footprint of a placed piece, or null when its product is gone. */
 export const footOf = (it) => { const p = prodOf(it); return p ? footprintOf(p, it) : null; };
 const rectFoot = (r) => ({ kind: "box", box: r, rects: [r] });
@@ -192,6 +239,22 @@ function convexHit(A, B) {
   }
   return true;
 }
+// True when segment a-b passes through the inside of convex shape Q, more than half a centimetre in (clipped edge by edge).
+function segHitsConvex([x1, y1], [x2, y2], Q) {
+  const s = area2(Q) >= 0 ? 1 : -1, dx = x2 - x1, dy = y2 - y1;
+  let t0 = 0, t1 = 1;
+  for (let i = 0; i < Q.length; i++) {
+    const [ax, ay] = Q[i], [bx, by] = Q[(i + 1) % Q.length], len = Math.hypot(bx - ax, by - ay);
+    if (!len) continue;
+    const nx = (-(by - ay) / len) * s, ny = ((bx - ax) / len) * s; // into Q
+    const f0 = nx * (x1 - ax) + ny * (y1 - ay) - 0.5, df = nx * dx + ny * dy;
+    if (df === 0) { if (f0 <= 0) return false; continue; }
+    const t = -f0 / df;
+    if (df > 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+    if (t0 >= t1) return false;
+  }
+  return true;
+}
 // A circle or oval against a convex shape, in the oval's own units (where it is a circle of radius 1).
 function ellPoly(e, P) {
   const Q = P.map(([x, y]) => [(x - e.cx) / e.rx, (y - e.cy) / e.ry]), lim = 1 - 0.5 / Math.max(e.rx, e.ry);
@@ -199,10 +262,17 @@ function ellPoly(e, P) {
 }
 /** True when a footprint stands on the room's floor: inside its rectangle and, in a shaped room, inside its walls. Touching a wall is fine. */
 export function inRoom(r, f) {
-  const a = f.box;
-  if (a.x < 0 || a.y < 0 || a.x + a.w > r.w || a.y + a.d > r.d) return false;
+  const a = f.hull || f.box, e = f.hull ? 0.01 : 0; // turned corners land between whole centimetres
+  if (a.x < -e || a.y < -e || a.x + a.w > r.w + e || a.y + a.d > r.d + e) return false;
   if (!isShaped(r)) return true;
   const P = r.outline, walls = P.map((p, i) => [p, P[(i + 1) % P.length]]);
+  if (f.polys) {
+    // Each part's middle on the floor, and no wall through it.
+    return f.polys.every((Q) => {
+      const mx = Q.reduce((n, q) => n + q[0], 0) / Q.length, my = Q.reduce((n, q) => n + q[1], 0) / Q.length;
+      return pointInPoly(mx, my, P) && !walls.some(([p, n]) => segHitsConvex(p, n, Q));
+    });
+  }
   if (f.ell) {
     const e = f.ell, lim = 1 - 0.5 / Math.max(e.rx, e.ry), u = ([x, y]) => [(x - e.cx) / e.rx, (y - e.cy) / e.ry];
     return pointInPoly(e.cx, e.cy, P) && !walls.some(([p, q]) => segDist(0, 0, u(p), u(q)) < lim);
@@ -243,9 +313,17 @@ function ellEll(a, b) {
   }
   return false;
 }
+// A footprint's parts as convex corner lists (not for circles and ovals held as ell).
+const convexOf = (F) => F.polys || (F.poly ? [F.poly] : F.rects.map((q) => rectPts(q.w, q.d, q.x, q.y)));
 /** True when two footprints share floor. A footprint can also be a convex `poly` (a door swing on an angled wall). */
 export function overlaps(A, B) {
-  if (!hit(A.box, B.box)) return false;
+  if (!hit(A.hull || A.box, B.hull || B.box)) return false;
+  if (A.polys || B.polys) {
+    // A piece turned off the quarter turns: compare convex parts, or a circle against them.
+    if (A.ell && B.ell) return ellEll(A.ell, B.ell);
+    if (A.ell || B.ell) { const [E, F] = A.ell ? [A, B] : [B, A]; return convexOf(F).some((P) => ellPoly(E.ell, P)); }
+    return convexOf(A).some((P) => convexOf(B).some((Q) => convexHit(P, Q)));
+  }
   if (A.poly || B.poly) {
     const [P, F] = A.poly ? [A, B] : [B, A];
     if (F.poly) return convexHit(P.poly, F.poly);
@@ -276,7 +354,7 @@ export function issues(r, it) {
   // `code` (and `with`, the other piece's sku, or `withName` for an own piece) lets the app show the message in
   // the user's language; `msg` stays English for the API.
   if (!p) return [{ lvl: "bad", code: "gone", msg: "This item is no longer in the catalog" }];
-  const f = footprintOf(p, it), a = f.box, out = [];
+  const f = footprintOf(p, it), out = [];
   if (!inRoom(r, f)) out.push({ lvl: "bad", code: "wall", msg: "Sticks out past a wall" });
   if (!isRug(p)) {
     for (const o of r.items) {

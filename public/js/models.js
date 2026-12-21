@@ -3,13 +3,31 @@
    see matches the plan and the fit checks. Each model stays inside its width x depth x height box.
    Local frame: footprint centred on the origin, floor at y = 0, width along X, depth along Z, and
    the front (where you sit, open a door, or look) faces +Z. Relies on the global THREE (r128). */
+import { lin, weaveBump } from "./look.js";
 
 /* ---------- materials and colour ---------- */
 const col = (c) => new THREE.Color(c);
 const css = (c) => "#" + col(c).getHexString();
 /** Darken (k < 1) or lighten toward white (k > 1). */
 function tone(c, k) { const o = col(c); return k > 1 ? o.lerp(col(0xffffff), Math.min(1, k - 1)) : o.multiplyScalar(k); }
-function mat(color, rough = 0.8, metal = 0, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra }); }
+// Colours are given in sRGB and lit in linear light (look.js). Very matte, non-metal surfaces are fabric:
+// upholstery, cushions and bedding get a woven relief, which furnitureModel lays at its real size.
+function mat(color, rough = 0.8, metal = 0, extra = {}) {
+  const fabric = rough >= 0.9 && !metal && extra.bumpMap === undefined;
+  if (fabric) return cloth(color, rough, 0.35, extra);
+  return new THREE.MeshStandardMaterial({ color: lin(color), roughness: rough, metalness: metal, ...extra });
+}
+/** Fabric: a woven relief, and a soft sheen where the light grazes it (strong for velvet, faint for linen). */
+function cloth(color, rough = 0.95, sheen = 0.35, extra = {}) {
+  const c = lin(color), m = new THREE.MeshPhysicalMaterial({
+    color: c, roughness: rough, metalness: 0, bumpMap: weaveBump(), bumpScale: sheen > 0.5 ? 0.25 : 0.7,
+    sheen: c.clone().lerp(new THREE.Color(1, 1, 1), 0.35).multiplyScalar(sheen), ...extra,
+  });
+  m.userData.weave = true;
+  return m;
+}
+/** Velvet: short pile, so it is darker face-on and glows at the edges. */
+const velvet = (color, extra) => cloth(color, 0.78, 0.9, extra);
 const textured = (map, rough = 0.7, extra = {}) => mat(0xffffff, rough, 0, { map, ...extra });
 
 /* ---------- the piece's own finish ----------
@@ -22,6 +40,11 @@ const TILE_CM = 30;
 function skin(p, k = 1, rough = 0.9, metal = 0, extra = {}) {
   if (!p.map) return mat(tone(p.color, k), rough, metal, extra);
   return mat(tone(0xffffff, k), rough, metal, { map: p.map, ...extra });
+}
+/** A main surface in velvet: the piece's colour (or its photo texture) with velvet's sheen. */
+function vskin(p, k = 1) {
+  if (!p.map) return velvet(tone(p.color, k));
+  return velvet(tone(0xffffff, k), { map: p.map });
 }
 /** A main surface with a drawn texture (wood, marble, stone, cane), unless a photo texture replaces it. */
 function surface(p, draw, k = 1, rough = 0.6, extra = {}) {
@@ -39,7 +62,7 @@ function photoTexture(src, whole) {
   if (tx) { PHOTO.delete(key); PHOTO.set(key, tx); return tx; }
   const img = new Image();
   tx = new THREE.Texture(img);
-  tx.anisotropy = 4;
+  tx.anisotropy = 4; tx.encoding = THREE.sRGBEncoding;
   if (!whole) tx.wrapS = tx.wrapT = THREE.MirroredRepeatWrapping;
   img.onload = () => { tx.needsUpdate = true; loadedFns.forEach((fn) => fn()); };
   img.src = src;
@@ -99,10 +122,101 @@ function rrect(w, h, c) {
 function roundedBox(w, h, d, r) {
   r = Math.max(0.05, Math.min(r, w / 2 - 0.1, h / 2 - 0.1, d / 2 - 0.1));
   const sw = Math.max(0.2, w - 2 * r), sh = Math.max(0.2, h - 2 * r), depth = Math.max(0.01, d - 2 * r);
-  const geo = new THREE.ExtrudeGeometry(rrect(sw, sh, r * 0.6), { depth, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 4, curveSegments: 4 });
+  const geo = new THREE.ExtrudeGeometry(rrect(sw, sh, r * 0.6), { depth, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 6, curveSegments: 6 });
   geo.translate(0, 0, -depth / 2);
   return geo;
 }
+/* ---------- upholstery ----------
+   Real cushions aren't blocks: they are stuffed, so every face domes out a little, their edges are rolled, and
+   their seams carry piping. These shapes are built from a finely divided box, so they shade smoothly. */
+/** Smooth shading across the seams of a divided box: vertices at the same place share one normal. */
+function smoothNormals(geo) {
+  geo.computeVertexNormals();
+  const pos = geo.attributes.position, nor = geo.attributes.normal, acc = new Map(), key = (i) => `${Math.round(pos.getX(i) * 100)},${Math.round(pos.getY(i) * 100)},${Math.round(pos.getZ(i) * 100)}`;
+  for (let i = 0; i < pos.count; i++) { const k = key(i), a = acc.get(k) || [0, 0, 0]; a[0] += nor.getX(i); a[1] += nor.getY(i); a[2] += nor.getZ(i); acc.set(k, a); }
+  for (let i = 0; i < pos.count; i++) { const [x, y, z] = acc.get(key(i)), l = Math.hypot(x, y, z) || 1; nor.setXYZ(i, x / l, y / l, z / l); }
+  return geo;
+}
+/** A stuffed cushion w x h x d centred on the origin: edges rolled by r, the top and bottom domed by crown (a share
+    of h), the sides by a little less, and the middle of the top pressed down slightly where people sit (sag). */
+function cushionGeo(w, h, d, r, crown = 0.16, sag = 0) {
+  r = Math.max(0.5, Math.min(r, w / 2 - 0.2, h / 2 - 0.2, d / 2 - 0.2));
+  const sx = Math.max(5, Math.min(14, Math.round(w / 7))), sz = Math.max(5, Math.min(14, Math.round(d / 7)));
+  const geo = new THREE.BoxGeometry(w, h, d, sx, 4, sz), pos = geo.attributes.position;
+  const hw = w / 2 - r, hh = h / 2 - r, hd = d / 2 - r, clamp = (v, m) => Math.max(-m, Math.min(m, v));
+  // The stuffing: a point on the rolled-edge box pushed out where the cushion is fullest.
+  const stuff = (x, y, z) => {
+    const fx = Math.max(0, 1 - (x / (w / 2)) ** 2), fy = Math.max(0, 1 - (y / (h / 2)) ** 2), fz = Math.max(0, 1 - (z / (d / 2)) ** 2);
+    let Y = y + Math.sign(y) * crown * h * 0.5 * fx * fz;
+    if (sag && y > 0) Y -= sag * h * fx * fz * fx;
+    return [x + Math.sign(x) * crown * h * 0.3 * fy * fz, Y, z + Math.sign(z) * crown * h * 0.3 * fy * fx];
+  };
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const cx = clamp(x, hw), cy = clamp(y, hh), cz = clamp(z, hd);
+    let nx = x - cx, ny = y - cy, nz = z - cz; const l = Math.hypot(nx, ny, nz);
+    if (l > 1e-6) { nx = (nx / l) * r; ny = (ny / l) * r; nz = (nz / l) * r; }
+    pos.setXYZ(i, ...stuff(cx + nx, cy + ny, cz + nz));
+  }
+  // Where the piping runs: round the edge between the top (or bottom) and the sides, on the stuffed surface.
+  geo.userData.seam = (top = true, out = 0.35) => {
+    const pts = [], k = Math.SQRT1_2, n = 7;
+    for (const [qx, qz, a0] of [[hw, hd, 0], [-hw, hd, Math.PI / 2], [-hw, -hd, Math.PI], [hw, -hd, Math.PI * 1.5]]) {
+      for (let j = 0; j < n; j++) {
+        const a = a0 + (j / n) * (Math.PI / 2), ex = Math.cos(a), ez = Math.sin(a);
+        // A point on the rolled edge, halfway round it, and the way out of the surface there.
+        const [X, Y, Z] = stuff(qx + ex * r * (k + out / r), (top ? 1 : -1) * (hh + r * k + out * k), qz + ez * r * (k + out / r));
+        pts.push(new THREE.Vector3(X, Y, Z));
+      }
+      // Straight runs get points along them too, so the cord follows the dome.
+      const [bx, bz] = [[-hw, hd], [-hw, -hd], [hw, -hd], [hw, hd]][[[hw, hd], [-hw, hd], [-hw, -hd], [hw, -hd]].findIndex(([a, b]) => a === qx && b === qz)];
+      const ex = Math.cos(a0 + Math.PI / 2), ez = Math.sin(a0 + Math.PI / 2), m = Math.max(1, Math.round(Math.hypot(bx - qx, bz - qz) / 12));
+      for (let j = 1; j < m; j++) {
+        const t = j / m, x = qx + (bx - qx) * t, z = qz + (bz - qz) * t;
+        const [X, Y, Z] = stuff(x + ex * r * (k + out / r), (top ? 1 : -1) * (hh + r * k + out * k), z + ez * r * (k + out / r));
+        pts.push(new THREE.Vector3(X, Y, Z));
+      }
+    }
+    return pts;
+  };
+  return smoothNormals(geo);
+}
+/** A throw pillow a wide, b tall and t thick, facing +Z: full in the middle, thin at the edge, its corners pulled out
+    into the little points real pillows have. */
+function pillowGeo(a, b, t) {
+  const geo = new THREE.BoxGeometry(2, 2, 2, 14, 14, 1), pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i), v = pos.getY(i), w = pos.getZ(i);
+    const puff = Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.45);
+    const pinch = 1 - 0.08 * (1 - v * v) * u * u - 0.08 * (1 - u * u) * v * v; // the sides draw in, the corners stay out
+    pos.setXYZ(i, u * (a / 2) * pinch, v * (b / 2) * pinch, w * (t / 2) * Math.max(0.1, puff));
+  }
+  return smoothNormals(geo);
+}
+/** A cushion standing on y0, centred on x and z, with piping round its top edge (and its bottom edge when both). */
+// Loose cushions never sit perfectly square: each is nudged a fraction of a degree and a few millimetres, the same
+// way every time for the same piece, so nothing shimmers between renders.
+let jitterSeed = 1;
+const jitter = () => ((jitterSeed = (jitterSeed * 16807) % 2147483647) / 2147483647 - 0.5) * 2;
+function cushion(g, m, w, h, d, x, y0, z, o = {}) {
+  const r = o.r ?? Math.min(5, h * 0.42), geo = cushionGeo(w, h, d, r, o.crown ?? 0.16, o.sag ?? 0), c = mesh(g, geo, m, x, y0 + h / 2, z, o.rot);
+  if (o.loose) { c.rotation.y += jitter() * 0.012; c.position.x += jitter() * 0.3; c.position.z += jitter() * 0.4; }
+  if (o.pipe !== false) {
+    const pm = o.pipeMat || m;
+    for (const top of o.pipe === "both" ? [true, false] : [true]) {
+      const pts = geo.userData.seam(top), curve = new THREE.CatmullRomCurve3(pts, true, "centripetal");
+      const cord = mesh(c, new THREE.TubeGeometry(curve, Math.max(36, pts.length * 2), 0.45, 4, true), pm, 0, 0, 0);
+      cord.castShadow = false; // too thin to cast a shadow worth drawing
+    }
+  }
+  return c;
+}
+/** A throw pillow leaning back by lean, standing on y0 (its bottom edge) at x, z, turned by ry. */
+function throwPillow(g, m, a, b, t, x, y0, z, ry = 0, lean = -0.28) {
+  const s = part(g, x, y0, z, ry, lean);
+  return mesh(s, pillowGeo(a, b, t), m, 0, b / 2, 0);
+}
+
 /** A curved wall wrapped round the back of a seat (tub and rattan chairs). span is how far it wraps,
     centred on the back (-Z); thick > 0 gives it an inner face, end caps and a rolled top edge. */
 function shell(g, m, R, y0, h, span, thick) {
@@ -141,7 +255,7 @@ function canvasTex(key, w, h, draw, repeat) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   draw(c.getContext("2d"), w, h, rng([...key].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 2147483647, 7)));
   const t = new THREE.CanvasTexture(c);
-  t.anisotropy = 4;
+  t.anisotropy = 4; t.encoding = THREE.sRGBEncoding;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   return (TEX[key] = t);
 }
@@ -209,65 +323,75 @@ const hammerTex = (c) => canvasTex("hammer" + css(c), 256, 256, (x, w, h, r) => 
 /* ---------- sofas ---------- */
 function sofa(p, o = {}) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const fab = skin(p, 1, 0.95), deep = skin(p, 0.86, 0.95);
-  const legH = o.legH ?? 12, baseH = 16, seatT = 12, armW = o.armW ?? 18, backT = 18;
+  const fab = skin(p, 1, 0.95), deep = skin(p, 0.86, 0.95), cord = skin(p, 0.88, 0.95);
+  const legH = o.legH ?? 12, baseH = 16, seatT = 14, armW = o.armW ?? 18, backT = 18;
   const armH = Math.min(H - 8, o.armH ?? 60), seatY = legH + baseH;
   legs(g, o.leg || "block", W, D, legH, 8);
-  soft(g, deep, W, baseH, D, 3, 0, legH, 0);
-  for (const s of [-1, 1]) soft(g, fab, armW, armH - legH, D, o.round ? 8 : 3.5, s * (W / 2 - armW / 2), legH, 0);
-  soft(g, deep, W - 2 * armW + 4, H - 4 - seatY, backT, 4, 0, seatY, -D / 2 + backT / 2);
+  // The frame: a base under the seat cushions, an upholstered back, and an arm each side with piping round its top.
+  cushion(g, deep, W, baseH, D, 0, legH, 0, { r: 3, crown: 0.03, pipe: false });
+  cushion(g, deep, W - 2 * armW + 4, H - 4 - seatY, backT, 0, seatY, -D / 2 + backT / 2, { r: 4, crown: 0.04, pipe: false });
+  for (const s of [-1, 1]) cushion(g, fab, armW, armH - legH, D, s * (W / 2 - armW / 2), legH, 0, { r: o.round ? 8 : 4.5, crown: 0.04, pipeMat: cord });
+  // Seat cushions, stuffed and piped top and bottom, a little sat-in; back cushions plumper, leaning back.
   const n = o.seats || 3, inner = W - 2 * armW, cw = inner / n, bh = H - seatY - seatT - 1;
   for (let i = 0; i < n; i++) {
     const x = -inner / 2 + cw * (i + 0.5);
-    soft(g, fab, cw - 1.5, seatT, D - backT - 1, 4.5, x, seatY, backT / 2);
-    soft(part(g, x, seatY + seatT, -D / 2 + backT + 9, 0, -0.14), fab, cw - 2, bh, 15, 6, 0, 0, 0);
+    cushion(g, fab, cw - 1, seatT, D - backT - 1, x, seatY, backT / 2, { r: 4.5, crown: 0.2, sag: 0.07, pipe: "both", pipeMat: cord, loose: true });
+    backCushion(part(g, x, seatY + seatT, -D / 2 + backT + 9, 0, -0.14), fab, cord, cw - 1.5, bh, 17);
   }
   if (o.pillow) {
     const pm = mat(o.pillow, 0.95);
-    for (const s of [-1, 1]) soft(part(g, s * (inner / 2 - 22), seatY + seatT, -D / 2 + backT + 24, s * -0.3, -0.25), pm, 38, 38, 12, 9, 0, 0, 0);
+    for (const s of [-1, 1]) throwPillow(g, pm, 40, 40, 14, s * (inner / 2 - 23), seatY + seatT - 3, -D / 2 + backT + 25, s * -0.3);
   }
   return g;
 }
+/** A back cushion standing on its frame's origin, b wide and h tall, t thick, piped round its front face. */
+function backCushion(f, m, cord, b, h, t) {
+  return cushion(f, m, b, t, h, 0, h / 2 - t / 2, 0, { r: 6, crown: 0.32, pipe: "both", pipeMat: cord, rot: [Math.PI / 2, 0, 0], loose: true });
+}
 function cornerSofa(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const fab = skin(p, 1, 0.95), deep = skin(p, 0.86, 0.95), lm = mat(WOOD.dark, 0.7);
+  const fab = skin(p, 1, 0.95), deep = skin(p, 0.86, 0.95), cord = skin(p, 0.88, 0.95), lm = mat(WOOD.dark, 0.7);
   // md: how deep the back run is; rw: how wide the return is (the catalog row's seat and arm). The return is on the right.
-  const legH = 10, baseH = 16, seatT = 12, armW = 18, backT = 18, md = p.seat || 90, rw = p.arm || 90, armH = 58, seatY = legH + baseH;
+  const legH = 10, baseH = 16, seatT = 14, armW = 18, backT = 18, md = p.seat || 90, rw = p.arm || 90, armH = 58, seatY = legH + baseH;
   for (const [x, z] of [[-W / 2 + 8, -D / 2 + 8], [W / 2 - 8, -D / 2 + 8], [-W / 2 + 8, -D / 2 + md - 8], [W / 2 - 8, D / 2 - 8], [W / 2 - rw + 8, D / 2 - 8], [W / 2 - rw + 8, -D / 2 + md - 8]]) box(g, lm, 6, legH, 6, x, 0, z);
-  soft(g, deep, W, baseH, md, 3, 0, legH, -D / 2 + md / 2);
-  soft(g, deep, rw, baseH, D - md, 3, W / 2 - rw / 2, legH, -D / 2 + md + (D - md) / 2);
-  soft(g, fab, armW, armH - legH, md, 3.5, -W / 2 + armW / 2, legH, -D / 2 + md / 2);
-  soft(g, fab, rw, armH - legH, armW, 3.5, W / 2 - rw / 2, legH, D / 2 - armW / 2);
-  soft(g, deep, W - armW, H - 4 - seatY, backT, 4, armW / 2, seatY, -D / 2 + backT / 2);
-  soft(g, deep, backT, H - 4 - seatY, D - backT - armW, 4, W / 2 - backT / 2, seatY, (backT - armW) / 2);
-  const L = W - armW - backT, n = 3, cw = L / n, sd = md - backT, bh = H - seatY - seatT - 1;
+  const frame = { r: 3, crown: 0.03, pipe: false }, arm = { r: 4.5, crown: 0.04, pipeMat: cord };
+  cushion(g, deep, W, baseH, md, 0, legH, -D / 2 + md / 2, frame);
+  cushion(g, deep, rw, baseH, D - md, W / 2 - rw / 2, legH, -D / 2 + md + (D - md) / 2, frame);
+  cushion(g, fab, armW, armH - legH, md, -W / 2 + armW / 2, legH, -D / 2 + md / 2, arm);
+  cushion(g, fab, rw, armH - legH, armW, W / 2 - rw / 2, legH, D / 2 - armW / 2, arm);
+  cushion(g, deep, W - armW, H - 4 - seatY, backT, armW / 2, seatY, -D / 2 + backT / 2, { r: 4, crown: 0.04, pipe: false });
+  cushion(g, deep, backT, H - 4 - seatY, D - backT - armW, W / 2 - backT / 2, seatY, (backT - armW) / 2, { r: 4, crown: 0.04, pipe: false });
+  const L = W - armW - backT, n = 3, cw = L / n, sd = md - backT, bh = H - seatY - seatT - 1, seat = { r: 4.5, crown: 0.2, sag: 0.07, pipe: "both", pipeMat: cord, loose: true };
   for (let i = 0; i < n; i++) {
     const x = -W / 2 + armW + cw * (i + 0.5);
-    soft(g, fab, cw - 1.5, seatT, sd - 1, 4.5, x, seatY, -D / 2 + backT + sd / 2);
-    soft(part(g, x, seatY + seatT, -D / 2 + backT + 9, 0, -0.14), fab, cw - 2, bh, 15, 6, 0, 0, 0);
+    cushion(g, fab, cw - 1, seatT, sd - 1, x, seatY, -D / 2 + backT + sd / 2, seat);
+    backCushion(part(g, x, seatY + seatT, -D / 2 + backT + 9, 0, -0.14), fab, cord, cw - 1.5, bh, 17);
   }
   const rd = D - md - armW;
-  soft(g, fab, rw - backT - 1.5, seatT, rd - 1, 4.5, W / 2 - rw + (rw - backT) / 2, seatY, -D / 2 + md + rd / 2);
+  cushion(g, fab, rw - backT - 1, seatT, rd - 1, W / 2 - rw + (rw - backT) / 2, seatY, -D / 2 + md + rd / 2, seat);
   const z0 = -D / 2 + backT + 17, Ls = D / 2 - armW - z0;
-  for (let i = 0; i < 2; i++) soft(part(g, W / 2 - backT - 9, seatY + seatT, z0 + (Ls / 2) * (i + 0.5), -Math.PI / 2, -0.14), fab, Ls / 2 - 2, bh, 15, 6, 0, 0, 0);
-  const pm = mat(0x2e3a57, 0.95);
-  soft(part(g, -W / 2 + armW + 22, seatY + seatT, -D / 2 + backT + 24, 0.3, -0.25), pm, 38, 38, 12, 9, 0, 0, 0);
+  for (let i = 0; i < 2; i++) backCushion(part(g, W / 2 - backT - 9, seatY + seatT, z0 + (Ls / 2) * (i + 0.5), -Math.PI / 2, -0.14), fab, cord, Ls / 2 - 2, bh, 17);
+  throwPillow(g, mat(0x2e3a57, 0.95), 40, 40, 14, -W / 2 + armW + 24, seatY + seatT - 3, -D / 2 + backT + 25, 0.3);
   return g;
 }
 function majlis(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
   const fab = skin(p, 1, 0.95), back = skin(p, 0.8, 0.95), trim = mat(METAL.brass, 0.55, 0.3);
-  soft(g, fab, W, 13, D, 3, 0, 0, 0);
+  // A floor mattress, then firm back cushions along the wall, each with a woven band, and a round bolster at each end.
+  cushion(g, fab, W, 13, D, 0, 0, 0, { r: 3.5, crown: 0.12, sag: 0.05, pipe: "both", pipeMat: back });
   box(g, trim, W + 0.3, 1.6, D + 0.3, 0, 5.5, 0);
   const n = 5, cw = W / n;
   for (let i = 0; i < n; i++) {
     const b = part(g, -W / 2 + cw * (i + 0.5), 13, -D / 2 + 15, 0, -0.18);
-    soft(b, back, cw - 2, H - 14, 16, 5, 0, 0, 0);
-    box(b, trim, cw - 2.4, 2.4, 16.3, 0, (H - 14) * 0.7, 0);
+    backCushion(b, back, back, cw - 2, H - 14, 16);
+    box(b, trim, cw - 4, 2.4, 2, 0, (H - 14) * 0.7, 9.4);
   }
-  for (const s of [-1, 1]) mesh(g, new THREE.CylinderGeometry(10, 10, D - 34, 24), back, s * (W / 2 - 11), 23, 6, [Math.PI / 2, 0, 0]);
+  for (const s of [-1, 1]) {
+    mesh(g, new THREE.CylinderGeometry(10, 10, D - 34, 32), back, s * (W / 2 - 11), 23, 6, [Math.PI / 2, 0, 0]);
+    for (const e of [-1, 1]) mesh(g, new THREE.TorusGeometry(9.4, 0.6, 6, 32), trim, s * (W / 2 - 11), 23, 6 + e * ((D - 34) / 2 - 0.3));
+  }
   const pm = mat(0x2e3a57, 0.95);
-  for (const x of [-W / 4, W / 4]) soft(part(g, x, 13, -D / 2 + 30, 0, -0.3), pm, 34, 30, 11, 8, 0, 0, 0);
+  for (const x of [-W / 4, W / 4]) throwPillow(g, pm, 36, 32, 13, x, 12, -D / 2 + 31, 0, -0.32);
   return g;
 }
 
@@ -284,12 +408,14 @@ function rattanChair(p) {
 }
 function accentChair(p) {
   const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
-  const fab = skin(p, 1, 0.7), deep = skin(p, 0.85, 0.75);
+  // Velvet: dark face-on, glowing where it turns away. Piping in the same velvet a shade deeper.
+  const fab = vskin(p, 1), deep = vskin(p, 0.85);
   legs(g, "brass", W, D, 18, 7);
-  soft(g, deep, W, 12, D - 4, 4, 0, 18, 2);
-  soft(g, fab, W - 18, 10, D - 20, 5, 0, 30, 7);
-  for (const s of [-1, 1]) soft(g, fab, 9, 40, D - 10, 4.5, s * (W / 2 - 4.5), 18, 5);
-  soft(part(g, 0, 18, -D / 2 + 15, 0, -0.12), fab, W, H - 21, 14, 7, 0, 0, 0);
+  cushion(g, deep, W, 12, D - 4, 0, 18, 2, { r: 4, crown: 0.04, pipe: false });
+  cushion(g, fab, W - 18, 11, D - 20, 0, 30, 7, { r: 5, crown: 0.22, sag: 0.06, pipeMat: deep });
+  for (const s of [-1, 1]) cushion(g, fab, 9, 40, D - 10, s * (W / 2 - 4.5), 18, 5, { r: 4.4, crown: 0.03, pipeMat: deep });
+  const b = part(g, 0, 18, -D / 2 + 15, 0, -0.12);
+  cushion(b, fab, W, 14, H - 21, 0, (H - 21) / 2 - 7, 0, { r: 7, crown: 0.18, pipeMat: deep, rot: [Math.PI / 2, 0, 0] });
   return g;
 }
 function carvedArmchair(p) {
@@ -453,11 +579,12 @@ function bed(p, o) {
   const mt = legH + baseH - 2, top = mt + matH, len = D - hb - 8;
   soft(g, white, matW, matH, len, 5, 0, mt, hb / 2);
   const dl = len * 0.68, dz = hb / 2 + len / 2 - dl / 2;
-  soft(g, duvet, matW + 3, 5, dl + 2, 2.5, 0, top - 2, dz);
+  cushion(g, duvet, matW + 3, 6, dl + 2, 0, top - 2, dz, { r: 2.6, crown: 0.45, pipe: false }); // a filled duvet, puffed up
   for (const s of [-1, 1]) box(g, duvet, 1.2, matH * 0.75, dl, s * (matW / 2 + 1), top - matH * 0.75, dz);
-  soft(g, duvet2, matW + 3.4, 4, 24, 2, 0, top + 1, dz - dl / 2 + 12);
+  cushion(g, duvet2, matW + 3.4, 5, 24, 0, top + 1, dz - dl / 2 + 12, { r: 2.3, crown: 0.5, pipe: false }); // folded back at the top
   const pw = (matW - 24) / 2, pt = o.pillowT ?? 12;
-  for (const s of [-1, 1]) soft(part(g, s * (pw / 2 + 4), top - 1, -D / 2 + hb + 24, 0, -0.35), white, pw, pt, 38, pt / 2, 0, 0, 0);
+  // Pillows leaning on the headboard, plump in the middle and thin at the edges.
+  for (const s of [-1, 1]) mesh(part(g, s * (pw / 2 + 4), top - 1, -D / 2 + hb + 24, 0, -0.35), pillowGeo(pw, 38, pt * 1.5), white, 0, pt / 2, 0, [-Math.PI / 2, 0, 0]);
   o.head(g, W, D, H, hb, legH);
   return g;
 }
@@ -758,7 +885,7 @@ function bistroSet(p) {
 }
 /** A low teak lounge chair with slatted seat, wide arms and a reclined back, in outdoor cushions. */
 function teakLounge(p) {
-  const g = new THREE.Group(), W = p.w, D = p.d, H = p.h;
+  const g = new THREE.Group(), W = p.w, D = p.d;
   const teak = surface(p, woodTex, 1, 0.65), fab = mat(OUTDOOR_FABRIC, 0.95);
   const armY = 58, sx = W / 2 - 3, inner = W - 10;
   for (const s of [-1, 1]) {
@@ -784,18 +911,18 @@ function outdoorMajlis(p) {
   box(g, base, W, baseH, sd, 0, 0, -D / 2 + sd / 2);
   box(g, base, sd, baseH, D - sd, -W / 2 + sd / 2, 0, -D / 2 + sd + (D - sd) / 2);
   // Seat cushions: three along the back (the first fills the corner), one along the side.
-  const x0 = -W / 2, cw = W / 3, front = -D / 2 + sd;
-  for (let i = 0; i < 3; i++) soft(g, fab, cw - 1.5, seatT, sd - 18, 4.5, x0 + cw * (i + 0.5), seatY, -D / 2 + 18 + (sd - 18) / 2);
-  soft(g, fab, sd - 18, seatT, D - sd - 1.5, 4.5, -W / 2 + 18 + (sd - 18) / 2, seatY, front + (D - sd) / 2);
+  const x0 = -W / 2, cw = W / 3, front = -D / 2 + sd, seat = { r: 4.5, crown: 0.2, sag: 0.06, pipe: "both", pipeMat: back };
+  for (let i = 0; i < 3; i++) cushion(g, fab, cw - 1.5, seatT, sd - 18, x0 + cw * (i + 0.5), seatY, -D / 2 + 18 + (sd - 18) / 2, seat);
+  cushion(g, fab, sd - 18, seatT, D - sd - 1.5, -W / 2 + 18 + (sd - 18) / 2, seatY, front + (D - sd) / 2, seat);
   // Back cushions lean on the wall behind each run.
   const bh = H - seatY - seatT - 2;
-  for (let i = 0; i < 3; i++) soft(part(g, x0 + cw * (i + 0.5), seatY + seatT, -D / 2 + 13, 0, -0.12), back, cw - 2, bh, 16, 6, 0, 0, 0);
-  soft(part(g, -W / 2 + 13, seatY + seatT, front + (D - sd) / 2, Math.PI / 2, -0.12), back, D - sd - 4, bh, 16, 6, 0, 0, 0);
+  for (let i = 0; i < 3; i++) backCushion(part(g, x0 + cw * (i + 0.5), seatY + seatT, -D / 2 + 13, 0, -0.12), back, back, cw - 2, bh, 16);
+  backCushion(part(g, -W / 2 + 13, seatY + seatT, front + (D - sd) / 2, Math.PI / 2, -0.12), back, back, D - sd - 4, bh, 16);
   // A bolster at each open end, and two accent cushions.
-  mesh(g, new THREE.CylinderGeometry(9, 9, sd - 24, 24), back, W / 2 - 10, seatY + seatT + 9, -D / 2 + 18 + (sd - 24) / 2, [Math.PI / 2, 0, 0]);
-  mesh(g, new THREE.CylinderGeometry(9, 9, sd - 24, 24), back, -W / 2 + 18 + (sd - 24) / 2, seatY + seatT + 9, D / 2 - 10, [0, 0, Math.PI / 2]);
-  soft(part(g, x0 + cw * 0.5 + 8, seatY + seatT, -D / 2 + 30, 0.35, -0.3), mat(0x2e3a57, 0.95), 36, 34, 11, 8, 0, 0, 0);
-  soft(part(g, x0 + cw * 1.5, seatY + seatT, -D / 2 + 30, -0.1, -0.3), mat(0xb0583f, 0.95), 36, 34, 11, 8, 0, 0, 0);
+  mesh(g, new THREE.CylinderGeometry(9, 9, sd - 24, 32), back, W / 2 - 10, seatY + seatT + 9, -D / 2 + 18 + (sd - 24) / 2, [Math.PI / 2, 0, 0]);
+  mesh(g, new THREE.CylinderGeometry(9, 9, sd - 24, 32), back, -W / 2 + 18 + (sd - 24) / 2, seatY + seatT + 9, D / 2 - 10, [0, 0, Math.PI / 2]);
+  throwPillow(g, mat(0x2e3a57, 0.95), 38, 36, 13, x0 + cw * 0.5 + 8, seatY + seatT - 2, -D / 2 + 31, 0.35);
+  throwPillow(g, mat(0xb0583f, 0.95), 38, 36, 13, x0 + cw * 1.5, seatY + seatT - 2, -D / 2 + 31, -0.1);
   return g;
 }
 
@@ -893,10 +1020,12 @@ export function furnitureModel(p, finish, side) {
   const map = finish ? finish.texture || (finish.tex ? photoTexture(finish.tex, whole) : null) : null;
   const q = finish && finish.color ? { ...p, color: finish.color, map } : p;
   const make = MODELS[p.model] || BY_CAT[p.cat];
+  jitterSeed = [...String(p.id || p.name || "x")].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 2147483647, 7) || 1;
   let g;
   if (make) g = make(q);
   else { g = new THREE.Group(); soft(g, skin(q, 1, 0.8), q.w, Math.max(1, q.h), q.d, Math.min(4, q.h / 3), 0, 0, 0); }
-  if (map && !whole) g.traverse((o) => { if (o.isMesh && o.material.map === map) projectUVs(o.geometry, TILE_CM); });
+  // Photo textures and fabric weave are laid in centimetres, so they keep their real size on every part.
+  g.traverse((o) => { if (o.isMesh && ((map && !whole && o.material.map === map) || o.material.userData.weave)) projectUVs(o.geometry, TILE_CM); });
   // Mirror an L piece whose return belongs on the other side from the model's (three.js flips the faces to match).
   const want = side || p.side;
   if (p.shape === "L" && want && want !== (L_SIDE[p.model] || "right")) g.scale.x = -1;

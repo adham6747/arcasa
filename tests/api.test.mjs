@@ -162,14 +162,14 @@ test("fit check flags overlaps, walls and doors", async () => {
   assert.match(byId.d, /door/);
 });
 
-test("pieces keep all four facings; other angles snap to the nearest quarter turn", async () => {
+test("pieces keep any angle in whole degrees, from 0 to 359", async () => {
   const { validateHome } = await import("../server/validate.mjs");
   const home = sampleHome("en");
-  const angles = [0, 90, 180, 270, 360, -90, 100, "270", undefined, "x"];
+  const angles = [0, 90, 180, 270, 360, -90, 100, "270", undefined, "x", 37.4, 725, -15];
   const room = home.rooms[0];
   room.items = angles.map((rot, i) => ({ u: "p" + i, sku: "s1", x: 0, y: 0, rot }));
   const out = validateHome(home).rooms[0].items.map((i) => i.rot);
-  assert.deepEqual(out, [0, 90, 180, 270, 0, 270, 90, 270, 0, 0]);
+  assert.deepEqual(out, [0, 90, 180, 270, 0, 270, 100, 270, 0, 0, 37, 5, 345]);
 });
 
 test("photo finishes: kept, checked, and limited per home", async () => {
