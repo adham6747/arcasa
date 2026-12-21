@@ -159,6 +159,10 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
 .welcome-body>*{grid-column:1 / -1}
 .welcome-body .wordmark{grid-column:1;grid-row:1}
 .welcome-body .langbtn{grid-column:2;grid-row:1}
+.authhead h2{font-size:var(--fs-m);font-weight:600;margin-bottom:6px}
+.forgotbtn{align-self:flex-start;min-height:44px;margin-block:-10px -6px;font-size:var(--fs-m)}
+.authok{color:var(--ink);font-size:var(--fs-m)}
+#authBack{align-self:center}
 .wordmark{font-size:var(--fs-l);font-weight:600;letter-spacing:.16em;text-transform:uppercase}
 .lede{color:var(--ink-2);max-width:40ch}
 
@@ -302,6 +306,11 @@ kbd{font:500 var(--fs-s) var(--font);border:1px solid var(--rule);border-radius:
 .ins-acts .iconbtn{border:1px solid var(--rule)}
 .ins-acts .iconbtn.danger{border-color:var(--big)}
 .ins-acts .iconbtn{position:relative}
+.turnctl{display:inline-flex;align-items:center;border:1px solid var(--rule);border-radius:var(--r)}
+.ins-acts .turnctl .iconbtn{border:0}
+.turnctl output{min-width:3.2em;text-align:center;font-size:var(--fs-m);font-weight:500;font-variant-numeric:tabular-nums}
+.turnh{cursor:grab;touch-action:none}
+.ins-acts{flex-wrap:wrap}
 .ins-acts .iconbtn .n{position:absolute;top:-7px;inset-inline-end:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bronze);color:var(--on-bronze);font-size:var(--fs-s);font-weight:600;line-height:18px;text-align:center}
 .ins-acts .iconbtn[aria-expanded="true"]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
 .roomfacts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline}
