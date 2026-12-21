@@ -23,7 +23,9 @@ const store = {
     return { blobs: keys.filter((k) => k.startsWith(prefix)).map((key) => ({ key })) };
   },
 };
-const app = createApp({ store, getSecret: async () => process.env.ARCASA_SECRET || "local-dev-secret" });
+// Reset emails aren't sent locally: the link is printed here instead.
+const sendEmail = async ({ to, text }) => console.log(`\nPassword reset email for ${to}:\n${text}`);
+const app = createApp({ store, sendEmail, siteUrl: `http://localhost:${PORT}`, getSecret: async () => process.env.ARCASA_SECRET || "local-dev-secret" });
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 
@@ -39,7 +41,7 @@ createServer(async (req, res) => {
     return;
   }
   let path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "");
-  if (!path || path.startsWith("share")) path = "index.html";
+  if (!path || path.startsWith("share") || path === "reset") path = "index.html";
   const file = join(pub, path);
   if (!file.startsWith(pub)) { res.writeHead(403).end(); return; }
   try {
