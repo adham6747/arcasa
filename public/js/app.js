@@ -1,7 +1,8 @@
 import { CAT, STYLES, CATS, CATALOG, colorOption, OWN, OWN_LIMITS, ownProduct } from "./catalog.js";
-import { rectOf, issues, freeSpot, catFit, similar, homeSummary, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, isShaped, wallsOf, roomPoly, normRot, isQuarter, turnTo, polyArea, openingSeg, offsetPoly, floorArea } from "./geometry.js";
+import { rectOf, issues, freeSpot, catFit, similar, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, isShaped, wallsOf, roomPoly, normRot, isQuarter, turnTo, polyArea, openingSeg, offsetPoly, floorArea } from "./geometry.js";
 import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
+import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cachedHome } from "./homes.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn, toggleDebug } from "./nativescan.js";
@@ -30,71 +31,11 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const U = {
   home: null, active: null, sel: null, mode: "2d", mtab: "rooms",
   filters: { shape: "all", ...LS.get("arcasa.filters", { style: "all", cat: "all", budget: 0, fitOnly: false }) },
-  save: { timer: null, busy: false, again: false },
+  save: { timer: null, edited: false, lost: false }, // edited: the open home has unsaved edits; lost: nor could this device keep them
   confirm: null,
   pick: {}, // catalog colour picked on a card before placing, by piece id
 };
-const signedIn = () => !!(session.get() && session.get().token);
 const room = () => (U.home ? U.home.rooms.find((r) => r.id === U.active) || U.home.rooms[0] || null : null);
-
-/* ============ storage: account (API) or guest (this device) ============ */
-const GUEST = "arcasa.guest.homes";
-const guestHomes = () => LS.get(GUEST, {});
-const cacheHome = (h) => LS.set("arcasa.cache.home." + h.id, h);
-const cachedHome = (id) => LS.get("arcasa.cache.home." + id, null);
-const pendingKey = (id) => "arcasa.pending." + id;
-
-const repo = {
-  async list() {
-    if (!signedIn()) return Object.values(guestHomes()).map(homeSummary).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-    try {
-      const { homes } = await api("/homes");
-      LS.set("arcasa.cache.list", homes);
-      return homes;
-    } catch (e) {
-      if (e.offline) { toast(t("offlineHomes")); return LS.get("arcasa.cache.list", []); }
-      throw e;
-    }
-  },
-  async get(id) {
-    if (!signedIn()) return guestHomes()[id] || null;
-    try {
-      const { home } = await api("/homes/" + id);
-      const pending = LS.get(pendingKey(id), null);
-      if (pending && pending.version === home.version) return pending; // unsynced edits win
-      cacheHome(home);
-      return home;
-    } catch (e) {
-      if (e.offline) return LS.get(pendingKey(id), null) || cachedHome(id);
-      throw e;
-    }
-  },
-  async create(h) {
-    if (!signedIn()) {
-      const now = new Date().toISOString();
-      const n = { ...h, id: uid("h"), version: 1, createdAt: now, updatedAt: now };
-      const g = guestHomes(); g[n.id] = n; LS.set(GUEST, g);
-      return n;
-    }
-    const { home } = await api("/homes", { method: "POST", body: h });
-    cacheHome(home);
-    return home;
-  },
-  async save(h) {
-    if (!signedIn()) {
-      const g = guestHomes(); const n = { ...h, updatedAt: new Date().toISOString() }; g[h.id] = n; LS.set(GUEST, g);
-      return n;
-    }
-    const { home } = await api("/homes/" + h.id, { method: "PUT", body: h });
-    cacheHome(home);
-    return home;
-  },
-  async remove(id) {
-    if (!signedIn()) { const g = guestHomes(); delete g[id]; LS.set(GUEST, g); return; }
-    await api("/homes/" + id, { method: "DELETE" });
-    LS.del("arcasa.cache.home." + id); LS.del(pendingKey(id));
-  },
-};
 
 /* ============ autosave ============ */
 function setSaveState(state, text) {
@@ -104,43 +45,39 @@ function setSaveState(state, text) {
 }
 function scheduleSave() {
   if (!U.home) return;
+  U.save.edited = true;
   setSaveState("saving", t("saving"));
   clearTimeout(U.save.timer);
   U.save.timer = setTimeout(doSave, 700);
 }
-async function doSave() {
-  if (!U.home) return;
-  if (U.save.busy) { U.save.again = true; return; }
-  U.save.busy = true;
-  const snapshot = JSON.parse(JSON.stringify(U.home));
-  try {
-    const saved = await repo.save(snapshot);
-    if (U.home && U.home.id === saved.id) { U.home.version = saved.version; U.home.updatedAt = saved.updatedAt; }
-    LS.del(pendingKey(snapshot.id));
-    setSaveState("", signedIn() ? t("saved") : t("savedDevice"));
-  } catch (e) {
-    if (e.status === 409 && e.data && e.data.home) {
-      U.home = e.data.home; cacheHome(U.home); LS.del(pendingKey(snapshot.id));
-      toast(e.message); renderEditor();
-      setSaveState("", t("saved"));
-    } else if (e.status === 401) {
-      LS.set(pendingKey(snapshot.id), snapshot);
-      setSaveState("error", t("signInToSave"));
-      toast(t("sessionEndedSync"));
-    } else if (e.offline) {
-      LS.set(pendingKey(snapshot.id), snapshot);
-      setSaveState("offline", t("offlineSaved"));
-    } else {
-      LS.set(pendingKey(snapshot.id), snapshot);
-      setSaveState("error", t("notSaved"));
-      toast(e.message);
-    }
-  } finally {
-    U.save.busy = false;
-    if (U.save.again) { U.save.again = false; doSave(); }
-  }
+/** Saves the open home if it has unsaved edits. Resolves when every save is done. */
+function doSave() {
+  clearTimeout(U.save.timer);
+  if (U.home && U.save.edited) { U.save.edited = false; saver.save(U.home); }
+  return saver.idle();
 }
-window.addEventListener("online", () => { if (U.home && LS.get(pendingKey(U.home.id), null)) doSave(); });
+// A save can finish after its home was closed, so only the open home's status changes, and not while newer edits wait.
+const saver = createSaver({
+  onSaved(h, copied) {
+    if (copied) toast(t("keptBoth", { name: h.name }), 8000);
+    if (h !== U.home) return;
+    U.save.lost = false;
+    if (copied) { LS.set("arcasa.lastHome", h.id); $("#homeName").value = h.name; fitName(); renderShareBox(); }
+    if (!U.save.edited) setSaveState("", signedIn() ? t("saved") : t("savedDevice"));
+  },
+  onFailed(h, e, kept) {
+    const [state, label, note] = !kept ? ["error", "notSaved", e.status ? e.message : t("storageFull")]
+      : e.offline ? ["offline", "offlineSaved"]
+      : e.status === 401 ? ["error", "signInToSave", t("sessionEndedSync")]
+      : ["error", "notSaved", e.message];
+    if (note) toast(note);
+    if (h !== U.home) return;
+    U.save.lost = !kept;
+    if (!U.save.edited) setSaveState(state, t(label));
+    U.save.edited = true; // the next edit, leaving, or coming back online tries again
+  },
+});
+window.addEventListener("online", doSave);
 const commit = () => { scheduleSave(); renderEditor(); };
 
 /* ============ views ============ */
@@ -150,7 +87,7 @@ function show(id) {
   window.scrollTo(0, 0);
 }
 let tt;
-function toast(m) { const t = $("#toast"); t.hidden = true; void t.offsetWidth; t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), 3200); }
+function toast(m, ms = 3200) { const t = $("#toast"); t.hidden = true; void t.offsetWidth; t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), ms); }
 const icon = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const loader = (text) => `<div class="loading"><span class="loadbar" aria-hidden="true"><i></i></span>${esc(text)}</div>`;
 const attention = (n) => (n === 1 ? t("needsAttention1") : t("needAttention", { pieces: count(n, "piece") }));
@@ -288,7 +225,7 @@ function homeThumb(home) {
   const parts = home.rooms.map((r) => {
     const pieces = r.items.map((i) => { const p = prodOf(i); return p && p.cat !== "rug" ? shapeEl(p, i, `fill="var(--piece)"`, 8) : ""; }).join("");
     // A shaped room's wall is its outline drawn twice as thick and clipped to the floor, so it sits inside like a rectangle's.
-    const cid = `ht-${home.id}-${r.id}`, P = isShaped(r) && polyPath(r.outline);
+    const cid = `ht-${home.id}-${esc(r.id)}`, P = isShaped(r) && polyPath(r.outline);
     const s = P ? `<g transform="translate(${x} ${H - r.d})"><clipPath id="${cid}"><path d="${P}"/></clipPath><path d="${P}" fill="var(--floor)"/>${pieces}<path d="${P}" fill="none" stroke="var(--wall)" stroke-width="${t * 2}" clip-path="url(#${cid})"/></g>`
       : `<g transform="translate(${x} ${H - r.d})"><rect width="${r.w}" height="${r.d}" fill="var(--floor)"/>${pieces}<rect x="${t / 2}" y="${t / 2}" width="${r.w - t}" height="${r.d - t}" fill="none" stroke="var(--wall)" stroke-width="${t}"/></g>`;
     x += r.w + gap; return s;
@@ -306,9 +243,9 @@ function keyStrip(el, H) {
   el.innerHTML = rooms.map((r) => {
     const w = r.w * sc, d = r.d * sc, k = 1 / sc, wall = Math.max(1.5, Math.min(3.5, w / 36)) * k;
     const items = r.items.map((i) => { const p = prodOf(i); return p && p.cat !== "rug" ? shapeEl(p, i, 'class="kp"', 6) : ""; }).join("");
-    return `<button class="kroom" type="button" data-room="${r.id}" aria-pressed="${!!cur && cur.id === r.id}" aria-label="${esc(t("roomAt", { room: r.name, size: `${r.w} × ${cm(r.d)}` }))}" title="${esc(r.name)}" style="width:${Math.max(44, Math.round(w))}px">
+    return `<button class="kroom" type="button" data-room="${esc(r.id)}" aria-pressed="${!!cur && cur.id === r.id}" aria-label="${esc(t("roomAt", { room: r.name, size: `${r.w} × ${cm(r.d)}` }))}" title="${esc(r.name)}" style="width:${Math.max(44, Math.round(w))}px">
       <svg width="${r1(w)}" height="${r1(d)}" viewBox="0 0 ${r.w} ${r.d}" aria-hidden="true">${isShaped(r)
-        ? `<clipPath id="kc${H}-${r.id}"><path d="${polyPath(r.outline)}"/></clipPath><path class="kf" d="${polyPath(r.outline)}"/>${items}<path class="kw" d="${polyPath(r.outline)}" stroke-width="${r1(wall * 2)}" clip-path="url(#kc${H}-${r.id})"/>`
+        ? `<clipPath id="kc${H}-${esc(r.id)}"><path d="${polyPath(r.outline)}"/></clipPath><path class="kf" d="${polyPath(r.outline)}"/>${items}<path class="kw" d="${polyPath(r.outline)}" stroke-width="${r1(wall * 2)}" clip-path="url(#kc${H}-${esc(r.id)})"/>`
         : `<rect class="kf" width="${r.w}" height="${r.d}"/>${items}<rect class="kw" x="${r1(wall / 2)}" y="${r1(wall / 2)}" width="${r1(r.w - wall)}" height="${r1(r.d - wall)}" stroke-width="${r1(wall)}"/>`}</svg>
       <span class="kl" dir="auto" aria-hidden="true">${esc(r.name)}</span></button>`;
   }).join("");
@@ -458,7 +395,8 @@ async function openHomes(resume = false) {
   renderIdeas();
   $("#homesList").innerHTML = loader(t("loadingHomes"));
   let homes;
-  try { homes = await repo.list(); }
+  await saver.idle(); // a home just left may still be saving
+  try { homes = await repo.list(() => toast(t("offlineHomes"))); }
   catch (e) { if (e.status === 401) return showAuth(); $("#homesList").innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
   const last = LS.get("arcasa.lastHome", null);
   if (resume && last && homes.some((h) => h.id === last)) return openHome(last);
@@ -582,13 +520,19 @@ async function openHome(id, preloaded) {
   syncNameAr();
   requestAnimationFrame(fitName);
   $("#partnerOn").checked = !!(home.partner && home.partner.on);
-  setSaveState("", signedIn() ? t("saved") : t("savedDevice"));
-  if (LS.get(pendingKey(home.id), null)) doSave();
+  // Edits still waiting from an earlier visit, or a new guest home this device had no space for.
+  U.save.edited = unsaved(home.id); U.save.lost = false;
+  if (U.save.edited) { setSaveState("saving", t("saving")); doSave(); } else setSaveState("", signedIn() ? t("saved") : t("savedDevice"));
   setMTab("rooms");
   renderFilters();
   renderEditor();
 }
-$("#backBtn").onclick = () => { clearTimeout(U.save.timer); if (U.home) doSave(); U.home = null; LS.del("arcasa.lastHome"); openHomes(); };
+$("#backBtn").onclick = async () => {
+  const saving = doSave();
+  if (!signedIn()) await saving; // only this device has a guest's home, and storing it is instant
+  if (U.save.lost && !confirm(t("leaveUnsaved"))) return;
+  U.home = null; U.save.lost = false; LS.del("arcasa.lastHome"); openHomes();
+};
 /* The home name is a textarea so long names wrap; keep it one logical line and sized to its text. */
 const fitName = () => { for (const ta of [$("#homeName"), $("#homeNameAr")]) { ta.style.height = "auto"; if (ta.scrollHeight) ta.style.height = ta.scrollHeight + "px"; } };
 /* The Arabic-name line is for homes named in another script; hide it when the name is already Arabic and no Arabic name is set. */
@@ -626,7 +570,7 @@ function renderRoomsPane() {
   const h = U.home, { total } = basketData(h), cur = room();
   // Every room carries the same fact line in the same place: name and AED, then size and free floor, then fit.
   $("#roomList").innerHTML = h.rooms.length ? `<div class="shead lbl" aria-hidden="true"><span>${t("thRoom")}</span><span>${t("thAED")}</span></div>`
-    + h.rooms.map((r) => `<button class="srow${cur && cur.id === r.id ? " cur" : ""}" type="button" data-goroom="${r.id}">
+    + h.rooms.map((r) => `<button class="srow${cur && cur.id === r.id ? " cur" : ""}" type="button" data-goroom="${esc(r.id)}">
       <span class="n" dir="auto">${esc(r.name)}</span><span class="a num">${num(roomCost(r))}</span>
       <span class="s num">${r.w} × ${cm(r.d)} · ${esc(t("freeFloor", { area: `${freeArea(r).toFixed(1)} ${m2}` }))}</span><span class="st">${roomStatus(r)}</span></button>`).join("")
     + `<button class="stot" type="button" data-golist aria-label="${esc(t("openList"))}: ${esc(AED(total))}"><span class="lbl">${t("total")}</span><b class="num">${num(total)}</b></button>`
@@ -639,16 +583,16 @@ function renderRoomEdit() {
   const h = U.home, el = $("#roomEdit");
   el.innerHTML = h.rooms.length ? `<details class="roomedit"${U.editRooms ? " open" : ""}><summary><span>${t("editRooms")}</span>${icon("chevron")}</summary>
     ${h.rooms.map((r) => { const armed = U.confirm === "room:" + r.id; return `<div class="re-row"><span class="n" dir="auto">${esc(r.name)}</span>
-      ${armed ? `<button class="btn small danger armed re-confirm" type="button" data-rmroom="${r.id}" aria-label="${esc(t("tapAgainRoom"))}">${t("tapAgainDelete")}</button>`
-        : `<select class="input" data-rtype="${r.id}" aria-label="${esc(t("roomTypeOf", { room: r.name }))}">${typeOptions(roomType(r))}</select>
-      <button class="iconbtn danger" type="button" data-rmroom="${r.id}" aria-label="${esc(t("removeRoomN", { room: r.name }))}" title="${esc(t("removeRoomN", { room: r.name }))}">${icon("trash")}</button>`}</div>`; }).join("")}</details>` : "";
+      ${armed ? `<button class="btn small danger armed re-confirm" type="button" data-rmroom="${esc(r.id)}" aria-label="${esc(t("tapAgainRoom"))}">${t("tapAgainDelete")}</button>`
+        : `<select class="input" data-rtype="${esc(r.id)}" aria-label="${esc(t("roomTypeOf", { room: r.name }))}">${typeOptions(roomType(r))}</select>
+      <button class="iconbtn danger" type="button" data-rmroom="${esc(r.id)}" aria-label="${esc(t("removeRoomN", { room: r.name }))}" title="${esc(t("removeRoomN", { room: r.name }))}">${icon("trash")}</button>`}</div>`; }).join("")}</details>` : "";
 }
 $("#roomEdit").addEventListener("toggle", (e) => { U.editRooms = e.target.open; }, true);
 $("#roomEdit").addEventListener("change", (e) => {
   const sel = e.target.closest("[data-rtype]"); if (!sel) return;
   const r = U.home.rooms.find((x) => x.id === sel.dataset.rtype); if (!r) return;
   r.type = sel.value; commit();
-  const again = $(`#roomEdit [data-rtype="${r.id}"]`); if (again) again.focus();
+  const again = $(`#roomEdit [data-rtype="${CSS.escape(r.id)}"]`); if (again) again.focus();
 });
 $("#roomEdit").addEventListener("click", (e) => {
   const b = e.target.closest("[data-rmroom]"); if (!b) return;
@@ -716,7 +660,7 @@ function planMarkup(r, opts = {}) {
     const p = prodOf(it), f = footprintOf(p, it), a = f.box, iss = issues(r, it), bad = iss.some((i) => i.lvl === "bad"), warn = iss.length && !bad, on = opts.edit && U.sel === it.u;
     const stroke = bad ? "var(--big)" : warn ? "var(--tight)" : on ? "var(--bronze)" : "var(--wall)", color = colorOf(it), dim = selOn && !on;
     const fo = on ? 0.95 : dim ? 0.1 : p.cat === "rug" ? 0.35 : 0.5;
-    s += `<g data-uid="${it.u}" class="pc${on ? " on" : ""}${U.fresh === it.u ? " fresh" : ""}" style="cursor:${opts.edit ? "grab" : "default"}">`;
+    s += `<g data-uid="${esc(it.u)}" class="pc${on ? " on" : ""}${U.fresh === it.u ? " fresh" : ""}" style="cursor:${opts.edit ? "grab" : "default"}">`;
     // A selected piece with a problem keeps its status dashes and gains a soft bronze halo, so both read.
     if (on && (bad || warn)) s += shapeEl(p, it, `fill="none" stroke="var(--bronze)" stroke-opacity=".3" stroke-width="12"`);
     s += shapeEl(p, it, `fill="${color}" fill-opacity="${fo}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : dim ? 0.4 : 0.6}" stroke-width="${on ? 4 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""} stroke-linejoin="round"`);

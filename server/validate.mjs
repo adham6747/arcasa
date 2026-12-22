@@ -22,6 +22,13 @@ const str = (v, max, label, fallback) => {
   }
   return s;
 };
+/** Ids go into the page's markup, so they can only ever be letters, digits, "-" and "_". */
+export const isId = (v) => typeof v === "string" && /^[\w-]{1,40}$/.test(v);
+const id = (v, label, fallback) => {
+  const s = str(v, 40, label, fallback);
+  if (!isId(s)) bad(`${label} is not valid.`);
+  return s;
+};
 const int = (v, min, max, label) => {
   const n = Number(v);
   if (!Number.isFinite(n)) bad(`${label} must be a number.`);
@@ -107,7 +114,7 @@ export function validateHome(input) {
     const label = `Room ${i + 1}`;
     if (!r || typeof r !== "object") bad(`${label} is not valid.`);
     const room = {
-      id: str(r.id, 40, `${label} id`, "r" + i),
+      id: id(r.id, `${label} id`, "r" + i),
       name: str(r.name, 40, `${label} name`),
       w: int(r.w, ...ROOM_LIMITS.w, `${label} width`),
       d: int(r.d, ...ROOM_LIMITS.d, `${label} depth`),
@@ -138,7 +145,7 @@ export function validateHome(input) {
       if (it.sku !== OWN && !CAT[it.sku]) bad(`${l} uses an unknown catalog item.`);
       // A piece faces one of four ways: 0, 90, 180 or 270 degrees. Anything else snaps to the nearest.
       const rot = normRot(it.rot); // any whole degree, 0 to 359
-      const piece = { u: str(it.u, 40, `${l} id`), sku: it.sku, x: int(it.x, -2000, 4000, `${l} x`), y: int(it.y, -2000, 4000, `${l} y`), rot };
+      const piece = { u: id(it.u, `${l} id`), sku: it.sku, x: int(it.x, -2000, 4000, `${l} x`), y: int(it.y, -2000, 4000, `${l} y`), rot };
       if (it.sku === OWN) piece.own = own(it.own, l);
       // An L piece can be flipped so its return is on the other side.
       if (it.flip === true) piece.flip = true;

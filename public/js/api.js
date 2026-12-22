@@ -2,7 +2,8 @@ import { t, serverMsg } from "./i18n.js";
 // Small client for the Arcasa API plus safe localStorage helpers.
 export const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked */ } },
+  /** False if it wasn't stored: storage is full or blocked. */
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };
 

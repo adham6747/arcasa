@@ -1,6 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createApp } from "../server/app.mjs";
 import { sampleHome } from "../public/js/sample.js";
 
@@ -208,4 +209,21 @@ test("photo finishes: kept, checked, and limited per home", async () => {
   const res = await c.call("POST", "/homes", withFinish(Array.from({ length: MAX_PHOTO }, () => ({ color: "#aabbcc", tex: big }))));
   assert.equal(res.status, 201);
   assert.equal(res.body.home.rooms[0].items[MAX_PHOTO - 1].finish.tex, big);
+});
+
+test("room and piece ids are plain ids, never markup", async () => {
+  const c = client();
+  c.setToken((await c.call("POST", "/auth/signup", { email: "ids@x.io", password: "password1" })).body.token);
+  const home = (id, u) => ({ name: "Flat", rooms: [{ id, name: "Living", w: 400, d: 400, items: [{ u, sku: "s1", x: 50, y: 50, rot: 0 }] }] });
+  assert.equal((await c.call("POST", "/homes", home("r-1_a", "i0123456789abcdef"))).status, 201);
+  const script = '"><img src=x onerror=alert(1)>';
+  assert.equal((await c.call("POST", "/homes", home("r1", script))).status, 400);
+  assert.equal((await c.call("POST", "/homes", home(script, "i1"))).status, 400);
+  assert.equal((await c.call("POST", "/fit", { room: home("r1", script).rooms[0] })).status, 400);
+});
+
+// Plans saved before ids were checked can still hold anything, so the app escapes them as well.
+test("the app escapes ids wherever it writes them into the page", async () => {
+  const src = await readFile(new URL("../public/js/app.js", import.meta.url), "utf8");
+  assert.deepEqual(src.match(/\$\{(?:it\.u|r\.id)\}/g), null);
 });

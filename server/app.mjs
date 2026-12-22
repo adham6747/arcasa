@@ -2,7 +2,7 @@
 // `store` is any object with get(key,{type:"json"}), setJSON(key,value), delete(key), list({prefix}).
 import { CATALOG, CAT, STYLES, CATS } from "../public/js/catalog.js";
 import { issues, similar, homeSummary } from "../public/js/geometry.js";
-import { HttpError, validateHome, validateCredentials } from "./validate.mjs";
+import { HttpError, validateHome, validateCredentials, isId } from "./validate.mjs";
 import { hashPassword, verifyPassword, signToken, verifyToken, randomId, emailKey } from "./auth.mjs";
 import { createThrottle, clientIp } from "./throttle.mjs";
 import { resetEmail } from "./mail.mjs";
@@ -212,7 +212,8 @@ export function createApp({ store, getSecret, sendEmail = null, siteUrl = null, 
       if (body.version !== undefined && Number(body.version) !== current.version) {
         throw new HttpError(409, "This home was changed on another device. Showing the latest version.", { home: current });
       }
-      const home = { ...current, ...validateHome(body), version: current.version + 1, updatedAt: new Date().toISOString() };
+      // savedBy: the sender's mark for this save, so a device that never got the answer can tell its own save (public/js/homes.js).
+      const home = { ...current, ...validateHome(body), version: current.version + 1, savedBy: isId(body.attempt) ? body.attempt : null, updatedAt: new Date().toISOString() };
       await store.setJSON(homeKey(user.id, hid), home);
       return json({ home });
     }],
@@ -253,6 +254,7 @@ export function createApp({ store, getSecret, sendEmail = null, siteUrl = null, 
       if (!home || home.shareToken !== token) throw new HttpError(404, "This share link is no longer active. Ask for a new one.");
       const shared = { ...home, readOnly: true };
       delete shared.shareToken;
+      delete shared.savedBy;
       return json({ home: shared });
     }],
   ];
