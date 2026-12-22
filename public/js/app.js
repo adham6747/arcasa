@@ -11,6 +11,7 @@ import { openFinish } from "./finishdlg.js";
 import { MAX_PHOTO } from "./finish.js";
 import { sfx, soundOn, setSound } from "./sounds.js";
 import { previewImg } from "./preview.js";
+import { IDEAS, ideaRoom } from "./ideas.js";
 import { lin, prepareRenderer, addLights, environmentFor, oakFloor, contactShadow, FRINGE } from "./look.js";
 
 const $ = (s) => document.querySelector(s);
@@ -454,6 +455,7 @@ async function openHomes(resume = false) {
   $("#deleteAccount").hidden = !s;
   $("#dangerZone").hidden = !s;
   $("#guestNote").hidden = !!s;
+  renderIdeas();
   $("#homesList").innerHTML = loader(t("loadingHomes"));
   let homes;
   try { homes = await repo.list(); }
@@ -504,6 +506,36 @@ $("#newHomeForm").addEventListener("submit", (e) => {
   createAndOpen({ name, partner: { on: false, name: "" }, rooms: [] });
 });
 $("#sampleBtn").onclick = () => createAndOpen(sampleHome(lang));
+
+/* ---------- room ideas: photographed rooms made only of catalog pieces ---------- */
+const ideaName = (o) => o.name[isAr ? 1 : 0];
+const ideaTotal = (o) => o.items.reduce((sum, i) => sum + CAT[i.sku].price, 0);
+const ideaPhoto = (o) => `<img src="/img/rooms/${o.id}.webp" width="1200" height="900" alt="" loading="lazy" decoding="async">`;
+function renderIdeas() {
+  $("#ideasList").innerHTML = IDEAS.map((o) => `<button class="idea" type="button" data-idea="${o.id}">
+    ${ideaPhoto(o)}
+    <span class="hn">${esc(ideaName(o))}</span>
+    <span class="meta num">${styleName(o.style, STYLES[o.style])} · ${o.w} × ${cm(o.d)}</span>
+    <span class="foot num"><span>${count(o.items.length, "piece")}</span><span class="price">${AED(ideaTotal(o))}</span></span>
+  </button>`).join("");
+}
+$("#ideasList").addEventListener("click", (e) => { const b = e.target.closest("[data-idea]"); if (b) showIdea(IDEAS.find((o) => o.id === b.dataset.idea)); });
+function showIdea(o) {
+  $("#ideaTitle").textContent = ideaName(o);
+  // The same piece twice (two bedside tables) is one line with its count.
+  const rows = new Map();
+  for (const i of o.items) { const k = i.sku + (i.finish?.color || ""); rows.has(k) ? rows.get(k).n++ : rows.set(k, { i, n: 1 }); }
+  $("#ideaBody").innerHTML = `<div class="ideapic">${ideaPhoto(o)}</div>
+    <p class="fine num ideafacts"><span>${styleName(o.style, STYLES[o.style])} · ${o.w} × ${cm(o.d)}</span><span class="fit">${t("everythingFits")}</span></p>
+    <button class="btn primary big" type="button" id="ideaGo">${t("ideaOpen")}</button>
+    <section class="retailer"><ul>${[...rows.values()].map(({ i, n }) => { const p = CAT[i.sku]; return `<li>${fpSwatch(lookOf(i))}<span class="t">${esc(pName(p))}<small>${n > 1 ? `<span class="num">${num(n)} ×</span> ` : ""}${esc(retailer(p.retailer))}</small></span><span class="price num">${num(p.price * n)}</span></li>`; }).join("")}</ul></section>
+    <div class="listsum"><span class="lbl">${t("total")}</span><b class="num">${AED(ideaTotal(o))}</b></div>
+    <p class="fine">${t("ideaStyling")} ${t("sampleNote")}</p>`;
+  $("#ideaGo").onclick = (e) => { e.currentTarget.disabled = true; $("#ideaDlg").close(); createAndOpen({ name: ideaName(o), partner: { on: false, name: "" }, rooms: [ideaRoom(o, lang)] }); };
+  $("#ideaDlg").showModal(); $("#ideaBody").scrollTop = 0; $("#ideaDlg").scrollTop = 0;
+}
+$("#ideaClose").onclick = () => $("#ideaDlg").close();
+$("#ideaDlg").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $("#acctBtn").onclick = () => { $("#soundOn").checked = soundOn(); $("#acctDlg").showModal(); };
 // Hidden: seven quick taps on the Account title turn Scan details on or off (see nativescan.js). The title says
 // which for a moment, since a toast would sit under the open dialog.

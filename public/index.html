@@ -82,7 +82,7 @@
     <!-- A room from the sample flat, furnished and rendered by Arcasa's own 3D view. -->
     <figure class="wc-hero">
       <img src="/img/welcome-room.webp" width="1200" height="936" alt="" decoding="async" fetchpriority="high">
-      <figcaption><span class="num" data-i18n="heroCaption">Living room · 520 × 410 cm</span> <span class="fit" data-i18n="everythingFits">Everything fits</span></figcaption>
+      <figcaption><span class="num" data-i18n="heroCaption">Living room · 480 × 420 cm</span> <span class="fit" data-i18n="everythingFits">Everything fits</span></figcaption>
     </figure>
     <p class="lede" data-i18n="lede">Furnish your home knowing every piece fits. Scan a room, try real furniture in it, and leave with a plan and a shopping list.</p>
   </div>
@@ -126,6 +126,11 @@
       <button class="btn primary" type="submit"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="newHome">New home</span></button></div>
     </form>
   </div>
+  <section class="ideas" aria-labelledby="ideasTitle">
+    <h2 id="ideasTitle" data-i18n="ideasTitle">Room ideas</h2>
+    <p class="note" data-i18n="ideasLead">Furnished rooms where every piece fits. Open one and make it yours.</p>
+    <div id="ideasList" class="idealist"></div>
+  </section>
   <p class="fine center"><span data-i18n="or">or</span> <button class="linkbtn" type="button" id="sampleBtn" data-i18n="exploreSample">explore a furnished sample flat</button></p>
   <p class="fine center" data-i18n="sampleNote">Sample catalog: retailers and prices are placeholders.</p>
 </section>
@@ -256,6 +261,11 @@
 </dialog>
 
 <!-- Your own piece -->
+<dialog id="ideaDlg" class="sheetdlg ideadlg" aria-labelledby="ideaTitle">
+  <div class="dhead"><h2 id="ideaTitle" dir="auto"></h2><button class="iconbtn" id="ideaClose" type="button" aria-label="Close" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+  <div class="dbody" id="ideaBody"></div>
+</dialog>
+
 <dialog id="ownDlg" class="sheetdlg" aria-labelledby="ownDlgTitle">
   <div class="dhead"><h2 id="ownDlgTitle" data-i18n="ownTitle">Add your own piece</h2><button class="iconbtn" id="ownClose" type="button" aria-label="Close" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
   <form class="dbody" id="ownForm" novalidate>

@@ -1,5 +1,6 @@
-// Product renders: each catalog model drawn once, at a three-quarter view, into a small image.
-// Catalog cards, the shopping list, the inspector and "similar for less" show these instead of a flat swatch.
+// Product pictures. Catalog cards, the shopping list, the inspector and "similar for less" show these instead of a
+// flat swatch. Every catalog piece, in each of its colours, has a studio photo in /img/products (rendered in Blender
+// from the same models). Anything else, such as your own pieces and colours taken from a photo, is drawn here live.
 // One hidden WebGL canvas renders them in turn, a few per frame, and the images are kept for the visit.
 // If the 3D library didn't load (offline on a first visit), nothing renders and the footprint drawing stays.
 import { CAT } from "./catalog.js";
@@ -21,12 +22,32 @@ function keyOf(p) {
   return (tinted ? `${p.id}|${p.color.toLowerCase()}` : p.id) + (turned ? "|" + p.side : "");
 }
 
+/** The studio photo of piece p, or "" when there isn't one (own pieces, photo colours, an L piece both turned and recoloured). */
+export function photoOf(p) {
+  const base = p && !p.own && CAT[p.id];
+  if (!base) return "";
+  const hex = (p.color || base.color).toLowerCase(), tinted = hex !== base.color.toLowerCase(), turned = base.side && p.side && p.side !== base.side;
+  if (tinted && (turned || !(base.colors || []).some((c) => c.hex.toLowerCase() === hex))) return "";
+  return `/img/products/${p.id}${tinted ? "_" + hex.slice(1) : ""}${turned ? "_" + p.side : ""}.webp`;
+}
+const photos = new Map(); // key -> piece shown by its photo, so it can be drawn live if the photo doesn't load
+document.addEventListener("error", (e) => {
+  const img = e.target, k = img && img.dataset && img.dataset.pv;
+  if (!k || !photos.has(k)) return;
+  const p = photos.get(k); photos.delete(k); done.delete(k); failed.add(k);
+  document.querySelectorAll(`img.pv[data-pv="${CSS.escape(k)}"]`).forEach((i) => i.removeAttribute("src"));
+  want(k, p);
+}, true);
+const failed = new Set();
+
 /** An <img> for piece p (p.color may be a finish colour). Empty until rendered; CSS keeps the footprint showing until then. */
 export function previewImg(p) {
   if (!p || (!CAT[p.id] && !p.own)) return "";
-  const k = keyOf(p), src = done.get(k);
+  const k = keyOf(p), photo = !done.has(k) && !failed.has(k) && photoOf(p);
+  if (photo) { done.set(k, photo); photos.set(k, p); }
+  const src = done.get(k);
   if (!src) want(k, p);
-  return `<img class="pv" alt="" decoding="async" draggable="false" data-pv="${k}"${src ? ` src="${src}"` : ""}>`;
+  return `<img class="pv" alt="" loading="lazy" decoding="async" draggable="false" data-pv="${k}"${src ? ` src="${src}"` : ""}>`;
 }
 
 function want(k, p) {
