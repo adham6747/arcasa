@@ -88,9 +88,9 @@ function sheet(label, html, onEscape) {
   return { card: root.querySelector(".sc-card"), close };
 }
 
-/** Copies the raw scan and the room made from it; with no clipboard, shows them selected to copy by hand. */
-async function copyDetails(card, raw, room, toast) {
-  const text = JSON.stringify({ raw, room }, null, 1);
+/** Copies what the phone sent and what was made from it; with no clipboard, shows them in `card` to copy by hand. */
+export async function copyDetails(card, details, toast) {
+  const text = JSON.stringify(details, null, 1);
   try { await navigator.clipboard.writeText(text); toast(t("nsCopied")); return; } catch { /* no clipboard here: show it instead */ }
   let box = card.querySelector("[data-json]");
   if (!box) {
@@ -140,7 +140,7 @@ export function reviewScan({ raw, room, debug = false, toast = () => {}, onAdd, 
   };
   $("[data-again]").onclick = () => { close(); onAgain(); };
   $("[data-cancel]").onclick = () => close();
-  if (debug) $("[data-details]").onclick = () => copyDetails(card, raw, room, toast);
+  if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, room }, toast);
   $("[data-add]").focus();
 }
 
@@ -164,6 +164,6 @@ export function reviewRescan({ old, raw, room, debug = false, toast = () => {}, 
   const $ = (s) => card.querySelector(s);
   $("[data-update]").onclick = () => { close(); onUpdate(); };
   $("[data-keepold]").onclick = () => close();
-  if (debug) $("[data-details]").onclick = () => copyDetails(card, raw, room, toast);
+  if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, room }, toast);
   $("[data-update]").focus();
 }

@@ -1,11 +1,12 @@
 import { CAT, STYLES, CATS, CATALOG, colorOption, OWN, OWN_LIMITS, ownProduct } from "./catalog.js";
-import { rectOf, issues, freeSpot, catFit, similar, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, isShaped, wallsOf, roomPoly, normRot, isQuarter, turnTo, polyArea, openingSeg, offsetPoly, floorArea } from "./geometry.js";
+import { rectOf, issues, freeSpot, catFit, fitsGap, similar, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, isShaped, wallsOf, roomPoly, normRot, isQuarter, turnTo, polyArea, openingSeg, offsetPoly, floorArea } from "./geometry.js";
 import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin } from "./api.js";
 import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cachedHome } from "./homes.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn, toggleDebug } from "./nativescan.js";
+import { canMeasure, setUpMeasure } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -856,6 +857,10 @@ function renderFilters() {
   $("#budgetSel").innerHTML = [0, 600, 1200, 2000, 3000].map((v) => `<option value="${v}">${v ? t("upTo", { amount: AED(v) }) : t("anyPrice")}</option>`).join("");
   $("#budgetSel").value = String(f.budget);
   $("#fitOnly").checked = f.fitOnly;
+  const chip = $("#gapChip"), size = cm(f.gap);
+  chip.hidden = !(f.gap > 0);
+  chip.firstElementChild.textContent = t("msFits", { size });
+  chip.setAttribute("aria-label", t("msClear", { size }));
   document.querySelectorAll("#shapeSeg [data-shape]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.shape === f.shape));
   const extra = (f.style !== "all") + (+f.budget > 0) + (f.shape !== "all");
   $("#mfCount").textContent = extra ? String(extra) : "";
@@ -867,7 +872,7 @@ function renderCatalog() {
   $("#catRoomNote").textContent = r ? t("checkingFit", { room: r.name, size: `${r.w} × ${cm(r.d)}` }) : t("addRoomFirst");
   // Balcony furniture shows for balcony rooms (first, there), or anywhere when its category is picked.
   const balcony = !!r && roomType(r) === "balcony";
-  const list = CATALOG.filter((p) => (f.style === "all" || p.style === f.style) && (f.cat === "all" || p.cat === f.cat) && (f.shape === "all" || shapeOf(p) === f.shape) && (!f.budget || p.price <= f.budget) && (p.cat !== "outdoor" || balcony || f.cat === "outdoor"))
+  const list = CATALOG.filter((p) => (f.style === "all" || p.style === f.style) && (f.cat === "all" || p.cat === f.cat) && (f.shape === "all" || shapeOf(p) === f.shape) && fitsGap(p, f.gap) && (!f.budget || p.price <= f.budget) && (p.cat !== "outdoor" || balcony || f.cat === "outdoor"))
     .map((p) => ({ p, fit: r ? catFit(r, p) : null })).filter((x) => !f.fitOnly || !r || x.fit === "fits");
   const card = ({ p, fit }) => { const hex = (p.colors && U.pick[p.id]) || p.color, q = hex === p.color ? p : { ...p, color: hex }; return `<article class="prod">
     <div class="tile">${footprint(q, { tile: true })}${previewImg(q)}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}<span class="dims num">${sizeText(p)}</span></div>
@@ -882,7 +887,7 @@ function renderCatalog() {
   // Pieces you already have go in by size, from a row after the catalog: the furniture leads the screen.
   const own = `<div class="ownbanner"><span class="t"><b>${t("notInCatalog")}</b><span>${t("ownTitle")}</span></span><span class="shapebtns">${ownShapeBtns()}</span></div>`;
   $("#catList").innerHTML = (list.length ? groups.map(([c, a]) => `${f.cat === "all" ? `<h3 class="catsec"><span>${catName(c, CATS[c])}</span><small class="num">${a.length}</small></h3>` : ""}${a.map(card).join("")}`).join("")
-    : `<p class="empty">${t("noMatch")}</p>`) + own;
+    : `<p class="empty">${f.gap > 0 ? t("msNoMatch", { chip: t("msFits", { size: cm(f.gap) }) }) : t("noMatch")}</p>`) + own;
 }
 const ownShapeBtns = () => [["box", "shapeBox"], ["round", "shapeRound"], ["L", "shapeL"]].map(([k, l]) => `<button type="button" data-own="${k}" aria-label="${esc(t(l))}">${icon({ box: "box", round: "round", L: "lshape" }[k])}</button>`).join("");
 $("#shapeSeg").addEventListener("click", (e) => { const b = e.target.closest("[data-shape]"); if (!b) return; U.filters.shape = b.dataset.shape; saveFilters(); renderFilters(); renderCatalog(); });
@@ -890,6 +895,14 @@ $("#styleSel").addEventListener("change", (e) => { U.filters.style = e.target.va
 $("#catSel").addEventListener("change", (e) => { U.filters.cat = e.target.value; saveFilters(); renderCatalog(); });
 $("#budgetSel").addEventListener("change", (e) => { U.filters.budget = +e.target.value; saveFilters(); renderFilters(); renderCatalog(); });
 $("#fitOnly").addEventListener("change", (e) => { U.filters.fitOnly = e.target.checked; saveFilters(); renderCatalog(); });
+/** The gap measured with the camera, in cm, as a filter; 0 clears it. */
+function setGap(gap) { U.filters.gap = gap; saveFilters(); renderFilters(); renderCatalog(); }
+$("#gapChip").onclick = () => { setGap(0); $("#catSel").focus(); };
+canMeasure().then((ok) => {
+  if (!ok) return;
+  setUpMeasure({ toast, debugOn, onGap: (gap) => { setGap(gap); setMTab("cat"); window.scrollTo(0, 0); } });
+  $("#measureBtn").hidden = false;
+});
 $("#catList").addEventListener("click", (e) => {
   const sw = e.target.closest("[data-pick]");
   if (sw) {

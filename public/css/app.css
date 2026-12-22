@@ -248,7 +248,7 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
 .srow.cur .n::before{opacity:1}
 .stot{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline;width:100%;padding:16px 0;border:0;background:transparent;text-align:start;transition:background-color .15s var(--ease)}
 .stot b{font-weight:600}
-.addroom{margin-top:4px}
+.addroom{margin-top:4px;display:grid;gap:10px}
 .roomedit{margin-top:8px}
 .roomedit summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-weight:500;color:var(--ink-2)}
 .roomedit summary::-webkit-details-marker{display:none}
@@ -337,6 +337,8 @@ kbd{font:500 var(--fs-s) var(--font);border:1px solid var(--rule);border-radius:
 /* ---------- catalog ---------- */
 .catnote{margin-top:-12px}
 .filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center}
+.gapchip{grid-column:1 / -1;justify-self:start;padding-inline-end:12px}
+.gapchip .ic{width:18px;height:18px;color:var(--ink-2)}
 .morefilters{grid-column:1 / -1}
 .morefilters summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-weight:500;color:var(--ink)}
 .morefilters summary::-webkit-details-marker{display:none}
@@ -431,6 +433,12 @@ dialog::backdrop{background:var(--scrim)}
 .dhead h2{font-size:var(--fs-l);font-weight:500}
 .dbody{padding:12px 22px 24px;display:flex;flex-direction:column;gap:16px}
 .dbody .field input,.dbody .field select{background:var(--field)}
+.tools{display:grid}
+.tools button{display:grid;gap:4px;padding:14px 0;border:0;border-bottom:1px solid var(--rule);background:transparent;text-align:start;transition:background-color .15s var(--ease)}
+.tools button:last-child{border-bottom:0}
+.tools button:hover{background:var(--hover);box-shadow:-10px 0 0 var(--hover),10px 0 0 var(--hover)}
+.tools b{font-weight:500}
+.tools span{font-size:var(--fs-s);color:var(--ink-2)}
 .who{color:var(--ink-2);overflow-wrap:anywhere}
 .danger-zone{margin-top:12px;padding-top:16px;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 /* match a photo */

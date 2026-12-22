@@ -20,6 +20,17 @@ export const floorDistance = (a, b) => (real(a) && real(b) ? Math.hypot(b.x - a.
 /** How much higher one point is than the other. */
 export const height = (base, top) => (real(base) && real(top) ? Math.abs(top.y - base.y) : null);
 
+/**
+ * A measured gap in whole centimetres, or null when the points are junk or in one spot. Rounded down, so a piece a
+ * hair too wide never counts as fitting. Along the floor, a point's height is ignored.
+ */
+export function gapBetween(points, alongFloor = false) {
+  if (!Array.isArray(points) || points.length !== 2) return null;
+  const d = (alongFloor ? floorDistance : distance)(points[0], points[1]);
+  // To the nearest millimetre first: 182.0 can arrive as 181.99.
+  return d === null || d < SAME ? null : Math.floor(Math.round(d * 10) / 10);
+}
+
 /* ---------- outlines: the corners of a room, in the order they were tapped ---------- */
 /** The corners, with one tapped twice counted once. null when any is junk or fewer than 3 are left. */
 function cornersOf(points) {

@@ -400,6 +400,9 @@ export function catFit(r, p) {
   return isShaped(r) && !freeSpot({ ...r, items: [], doors: [] }, p) ? "big" : "tight";
 }
 
+/** Whether a piece goes into a gap this wide (cm) facing out, the way it's used. No gap measured: everything does. */
+export const fitsGap = (p, gap) => !(gap > 0) || p.w <= gap;
+
 // Cheaper pieces of the same kind and shape within 25 cm width and 20 cm depth.
 export function similar(p) {
   if (!p || p.own) return [];
