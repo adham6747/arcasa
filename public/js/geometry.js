@@ -161,7 +161,7 @@ const rectFoot = (r) => ({ kind: "box", box: r, rects: [r] });
    also sit by `wall` (N, E, S or W) and `off` from that wall's top or left end. */
 const rectPts = (w, d, x = 0, y = 0) => [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
 /** Twice the signed area of a polygon: positive when it runs clockwise on the plan (y points down). */
-const area2 = (P) => P.reduce((s, [x, y], i) => { const [X, Y] = P[(i + 1) % P.length]; return s + x * Y - X * y; }, 0);
+export const area2 = (P) => P.reduce((s, [x, y], i) => { const [X, Y] = P[(i + 1) % P.length]; return s + x * Y - X * y; }, 0);
 const boxOf = (P) => {
   const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, d: Math.max(...ys) - y };
@@ -228,7 +228,7 @@ function segHitsRect([x1, y1], [x2, y2], s) {
   return t0 < t1;
 }
 // Two convex shapes share floor when no axis separates them by more than they touch (half a centimetre).
-function convexHit(A, B) {
+export function convexHit(A, B) {
   for (const P of [A, B]) {
     for (let i = 0; i < P.length; i++) {
       const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length], ax = y1 - y2, ay = x2 - x1, len = Math.hypot(ax, ay);
@@ -240,7 +240,7 @@ function convexHit(A, B) {
   return true;
 }
 // True when segment a-b passes through the inside of convex shape Q, more than half a centimetre in (clipped edge by edge).
-function segHitsConvex([x1, y1], [x2, y2], Q) {
+export function segHitsConvex([x1, y1], [x2, y2], Q) {
   const s = area2(Q) >= 0 ? 1 : -1, dx = x2 - x1, dy = y2 - y1;
   let t0 = 0, t1 = 1;
   for (let i = 0; i < Q.length; i++) {

@@ -1,0 +1,176 @@
+// The maths behind the AR measuring tools (docs/SCANNER-PLAN.md, Phase 2). The phone only sends the points that were
+// tapped; every length, angle and room is worked out here, the same for the iPhone app and Chrome on Android.
+// Plain maths with no page code, so `npm test` covers it (tests/measure.test.mjs).
+//
+// A point is { x, y, z } in centimetres with y up. Seen from above, x runs across the plan and z down it, not mirrored
+// (as in roomplan.js). Lengths come back in cm, unrounded. Anything that can't be worked out comes back as null.
+import { ROOM_LIMITS, area2, segHitsConvex, convexHit } from "./geometry.js";
+import { convertRoomPlan } from "./roomplan.js";
+
+const fin = Number.isFinite;
+const real = (p) => !!p && fin(p.x) && fin(p.y) && fin(p.z);
+const RAD = Math.PI / 180;
+const SAME = 1; // cm: two taps closer than this are one point
+
+/* ---------- lengths ---------- */
+/** The straight line between two points. */
+export const distance = (a, b) => (real(a) && real(b) ? Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) : null);
+/** The distance along the floor: how far apart two points are seen from above. */
+export const floorDistance = (a, b) => (real(a) && real(b) ? Math.hypot(b.x - a.x, b.z - a.z) : null);
+/** How much higher one point is than the other. */
+export const height = (base, top) => (real(base) && real(top) ? Math.abs(top.y - base.y) : null);
+
+/* ---------- outlines: the corners of a room, in the order they were tapped ---------- */
+/** The corners, with one tapped twice counted once. null when any is junk or fewer than 3 are left. */
+function cornersOf(points) {
+  if (!Array.isArray(points) || !points.every(real)) return null;
+  const P = points.filter((p, i) => floorDistance(p, points[(i + 1) % points.length]) >= SAME);
+  return P.length >= 3 ? P : null;
+}
+const flat = (P) => P.map((p) => [p.x, p.z]);
+/** The walls, each from its corner to the next: its direction in degrees and its length. */
+const wallsFrom = (P) => P.map((p, i) => { const q = P[(i + 1) % P.length]; return { dir: Math.atan2(q.z - p.z, q.x - p.x) / RAD, len: floorDistance(p, q) }; });
+const wrap = (deg) => deg - 360 * Math.round(deg / 360); // -180 to 180
+/** How far the outline turns at each corner, from the wall before it to the wall after it. */
+const turnsOf = (E) => E.map((e, i) => wrap(e.dir - E.at(i - 1).dir));
+
+/**
+ * An outline's perimeter (cm), area (m²), the angle inside each corner, and the gap from the first point to the last.
+ * With closed, the last point is the first corner tapped again: the gap is then how far the tracking drifted on the way round.
+ */
+export function polygon(points, { closed = false } = {}) {
+  if (!Array.isArray(points) || !points.every(real)) return null;
+  const P = cornersOf(closed ? points.slice(0, -1) : points);
+  if (!P) return null;
+  const E = wallsFrom(P), twice = area2(flat(P)), way = twice < 0 ? -1 : 1;
+  return {
+    perimeter: E.reduce((n, e) => n + e.len, 0),
+    area: Math.abs(twice) / 20000,
+    angles: turnsOf(E).map((a) => 180 - way * a),
+    gap: floorDistance(points[0], points.at(-1)),
+  };
+}
+
+/**
+ * The outline with every corner within `tolerance` degrees of square made exactly square. Other corners stay about as they
+ * were. Walls keep their measured lengths, less the little that makes the outline meet, shared out by length; the room
+ * stays where it was and turns as little as possible.
+ */
+export function squareUp(points, tolerance = 5) {
+  const P = cornersOf(points);
+  if (!P) return null;
+  const n = P.length, E = wallsFrom(P), turns = turnsOf(E);
+  const off = turns.map((a) => Math.abs(Math.abs(a) - 90)), square = off.map((o) => o <= tolerance);
+  const count = square.filter(Boolean).length;
+  if (!count) return P.map((p) => ({ ...p }));
+  // Squaring all corners but one forces the last one square as well, however far off it was. So the worst of them is let go.
+  if (count === n - 1) square[off.reduce((w, o, i) => (square[i] && (w < 0 || o > off[w]) ? i : w), -1)] = false;
+
+  // 1. Walls joined by square corners share one direction: their own, averaged by length.
+  const dirs = [], start = Math.max(0, square.indexOf(false));
+  for (let k = 0; k < n;) {
+    const run = [{ i: (start + k) % n, rel: 0 }];
+    for (k++; k < n && square[(start + k) % n]; k++) { const i = (start + k) % n; run.push({ i, rel: run.at(-1).rel + 90 * Math.sign(turns[i]) }); }
+    const base = E[run[0].i].dir, total = run.reduce((s, r) => s + E[r.i].len, 0);
+    const lean = run.reduce((s, r) => s + E[r.i].len * wrap(E[r.i].dir - base - r.rel), 0) / total;
+    for (const r of run) dirs[r.i] = (base + lean + r.rel) * RAD;
+  }
+
+  // 2. Turned like that, the walls no longer quite end where they began. The smallest change of lengths that fixes it
+  //    (least squares, a longer wall taking more of it).
+  const u = dirs.map((a) => [Math.cos(a), Math.sin(a)]);
+  let ex = 0, ez = 0, xx = 0, xz = 0, zz = 0;
+  E.forEach(({ len }, i) => { const [x, z] = u[i]; ex += len * x; ez += len * z; xx += len * x * x; xz += len * x * z; zz += len * z * z; });
+  const det = xx * zz - xz * xz, lx = (ex * zz - ez * xz) / det, lz = (ez * xx - ex * xz) / det; // there is a square corner, so det > 0
+  const Q = [];
+  let x = 0, z = 0;
+  E.forEach(({ len }, i) => { Q.push([x, z]); const l = len * (1 - u[i][0] * lx - u[i][1] * lz); x += l * u[i][0]; z += l * u[i][1]; });
+
+  // 3. Back round the same middle.
+  const mid = (list, get) => list.reduce((s, p) => s + get(p), 0) / n;
+  const sx = mid(P, (p) => p.x) - mid(Q, (q) => q[0]), sz = mid(P, (p) => p.z) - mid(Q, (q) => q[1]);
+  return P.map((p, i) => ({ ...p, x: Q[i][0] + sx, z: Q[i][1] + sz }));
+}
+
+/* ---------- corners behind furniture ---------- */
+const APART = 20; // cm: two taps closer than this are too close to say which way a wall runs
+const ALMOST_PARALLEL = Math.sin(10 * RAD);
+/** The line a wall runs along, from two taps on it at any height: along its foot, or along the ceiling. */
+export function wallLine(p1, p2) {
+  const len = floorDistance(p1, p2);
+  return len >= APART ? { x: p1.x, z: p1.z, ux: (p2.x - p1.x) / len, uz: (p2.z - p1.z) / len } : null;
+}
+/** The corner where two walls' lines cross, at the floor's height. null for walls that run (almost) the same way. */
+export function cornerFromWalls(a, b, floor = 0) {
+  if (!a || !b) return null;
+  const cross = a.ux * b.uz - a.uz * b.ux;
+  if (!(Math.abs(cross) >= ALMOST_PARALLEL)) return null;
+  const along = ((b.x - a.x) * b.uz - (b.z - a.z) * b.ux) / cross;
+  return { x: a.x + along * a.ux, y: floor, z: a.z + along * a.uz };
+}
+
+/* ---------- round things ---------- */
+/** The circle through three taps on a round table's edge or round a pillar: its middle and its diameter d.
+    null when two taps are closer than a tenth of it, or all three nearly in a line: a guess, not a measurement. */
+export function circleFrom3(a, b, c) {
+  if (![a, b, c].every(real)) return null;
+  const bx = b.x - a.x, bz = b.z - a.z, cx = c.x - a.x, cz = c.z - a.z, k = 2 * (bx * cz - bz * cx);
+  const bb = bx * bx + bz * bz, cc = cx * cx + cz * cz, x = (cz * bb - bz * cc) / k, z = (bx * cc - cx * bb) / k;
+  const d = 2 * Math.hypot(x, z), closest = Math.min(floorDistance(a, b), floorDistance(b, c), floorDistance(c, a));
+  return closest >= d / 10 ? { x: a.x + x, y: (a.y + b.y + c.y) / 3, z: a.z + z, d } : null;
+}
+
+/* ---------- will it fit here? ---------- */
+/**
+ * What a placed box runs into: the indexes of the walls it goes through and of the doors it's in the way of. Touching is fine.
+ * box: { x, z, w, d, yaw }, its middle, size and the direction of its width in radians (as in roomplan.js).
+ * walls: [{ a, b, door }], each between two points. A door needs the square in front of it clear, like on the plan.
+ */
+export function boxHits(box, walls) {
+  if (!box || ![box.x, box.z, box.w, box.d, box.yaw].every(fin) || box.w <= 0 || box.d <= 0) return null;
+  const c = Math.cos(box.yaw), s = Math.sin(box.yaw), w = box.w / 2, d = box.d / 2;
+  const foot = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([p, q]) => [box.x + p * c - q * s, box.z + p * s + q * c]);
+  const hits = { walls: [], doors: [] };
+  (Array.isArray(walls) ? walls : []).forEach((wl, i) => {
+    const len = wl ? floorDistance(wl.a, wl.b) : null;
+    if (!(len >= SAME)) return;
+    const [a, b] = flat([wl.a, wl.b]);
+    if (!wl.door) { if (segHitsConvex(a, b, foot)) hits.walls.push(i); return; }
+    // It opens into the room the box is in: the side of the wall its middle is on.
+    const nx = a[1] - b[1], nz = b[0] - a[0], side = (box.x - a[0]) * nx + (box.z - a[1]) * nz < 0 ? -1 : 1;
+    const swing = [a, b, [b[0] + nx * side, b[1] + nz * side], [a[0] + nx * side, a[1] + nz * side]];
+    if (convexHit(foot, swing)) hits.doors.push(i);
+  });
+  return hits;
+}
+
+/* ---------- a room from its corners ---------- */
+/** True when two walls of the outline cross: corners tapped out of order. */
+function crossesItself(P) {
+  const n = P.length, side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue; // neighbours, round the end
+    const a = P[i], b = P[i + 1], c = P[j], d = P[(j + 1) % n];
+    if (side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)) return true;
+  }
+  return false;
+}
+/**
+ * The Arcasa room an outline describes, or null when it isn't one: corners out of order, or under 1 m².
+ * openings: [{ kind: "door" | "window", a, b }], a tap on each side. height: the ceiling, left out when it can't be right.
+ * roomplan.js does the rest as for a RoomPlan scan (see convertRoomPlan, also for `names`). It's given the longest wall
+ * alone to line the room up with, so a slanted wall doesn't tilt the others.
+ */
+export function toRoom(corners, openings = [], height = null, names) {
+  const P = cornersOf(corners);
+  if (!P || crossesItself(flat(P)) || Math.abs(area2(flat(P))) / 2 <= 10000) return null;
+  const span = (a, b) => ({ cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2, yaw: Math.atan2(b.z - a.z, b.x - a.x), w: floorDistance(a, b) });
+  const E = wallsFrom(P), long = E.reduce((m, e, i) => (e.len > E[m].len ? i : m), 0);
+  const [low, high] = ROOM_LIMITS.h, h = fin(height) && height >= low && height <= high ? height : null;
+  const taps = (Array.isArray(openings) ? openings : []).filter((o) => o && real(o.a) && real(o.b));
+  const found = (window) => taps.filter((o) => (o.kind === "window") === window).map((o) => span(o.a, o.b));
+  const room = convertRoomPlan({
+    walls: [{ ...span(P[long], P[(long + 1) % P.length]), h }], floors: [flat(P)], doors: found(false), windows: found(true),
+  }, names);
+  return room && { ...room, source: "corners" };
+}
