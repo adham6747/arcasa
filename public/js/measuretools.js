@@ -28,7 +28,8 @@ export async function canMeasure() {
 const labels = (mode) => ({
   add: t("msAdd"), undo: t("msUndo"), done: t("nsDone"), cancel: t("scCancel"), length: cm("{n}"),
   first: t(HINTS[mode][0]), second: t(HINTS[mode][1]), ready: t("msReady"),
-  starting: t("msStarting"), noSurface: t("msNoSurface"), noTop: t("msNoTop"), slowly: t("msSlowly"), dark: t("msDark"), texture: t("msTexture"),
+  starting: t("msStarting"), noSurface: t("msNoSurface"), noTop: t("msNoTop"),
+  floorFound: t("msFloorFound"), ceilingFound: t("msCeilingFound"), noCeiling: t("msNoCeiling"), slowly: t("msSlowly"), dark: t("msDark"), texture: t("msTexture"),
   noCamera: t("msNoCamera"),
 });
 
@@ -59,6 +60,7 @@ export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, debugOn 
   const dlg = $("#measureDlg"), size = $("#msSize"), err = $("#msErr"), ceiling = $("#msCeiling");
   let last = null, busy = false; // the last measurement, and whether the camera is open
   const high = () => last.mode === "height";
+  const toCeiling = () => high() && last.raw.points[1].on === "ceiling"; // the phone found the ceiling and stopped there
   const typed = () => Math.floor(+size.value);
   const offerCeiling = () => {
     const r = room(), [low, top] = ROOM_LIMITS.h;
@@ -67,7 +69,7 @@ export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, debugOn 
   };
   const pane = (result) => {
     $("#msTools").hidden = result; $("#msResult").hidden = !result; err.textContent = "";
-    $("#measureTitle").textContent = t(!result ? "msTitle" : high() ? "msHighTitle" : "msGapTitle");
+    $("#measureTitle").textContent = t(!result ? "msTitle" : toCeiling() ? "msToCeiling" : high() ? "msHighTitle" : "msGapTitle");
     $("#msDetails").hidden = !(result && debugOn());
     if (!result) return;
     $("#msSizeLabel").textContent = t(high() ? "heightCm" : "msWidth");

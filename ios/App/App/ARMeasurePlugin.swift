@@ -12,7 +12,8 @@ import Capacitor
 ///   Capacitor.Plugins.ARMeasure.measure({ mode, labels })
 ///     mode "distance": two points on any surface. mode "floor": two points on the floor; the first one fixes the
 ///     floor's height, so the second lands on the floor even when furniture covers it. mode "height": a point on the
-///     floor, then the top, which only moves straight up from it.
+///     floor, then the top, which only moves straight up from it and stops at the ceiling once ARKit has found that
+///     (then the top's `on` is "ceiling").
 ///     resolves with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
 @objc(ARMeasurePlugin)
@@ -74,6 +75,9 @@ struct ARMeasureLabels {
     let starting: String
     let noSurface: String
     let noTop: String
+    let floorFound: String
+    let ceilingFound: String
+    let noCeiling: String
     let slowly: String
     let dark: String
     let texture: String
@@ -94,6 +98,9 @@ struct ARMeasureLabels {
         starting = text("starting", "Move the phone slowly from side to side.")
         noSurface = text("noSurface", "No surface found here. Move a little closer, or aim beside it.")
         noTop = text("noTop", "Step back a little, then aim at the top.")
+        floorFound = text("floorFound", "Floor found. Aim right below the spot, then tap Add point.")
+        ceilingFound = text("ceilingFound", "Ceiling found. Tap Add point.")
+        noCeiling = text("noCeiling", "Ceiling not found yet. Point at it and move slowly.")
         slowly = text("slowly", "Move slowly.")
         dark = text("dark", "Too dark. Turn on a light.")
         texture = text("texture", "Aim at a spot with some texture. Plain walls are hard to see.")
@@ -115,12 +122,14 @@ enum ARMeasureOutcome {
 final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     private struct Spot {
         let position: simd_float3 // metres
-        let on: String // what the crosshair hit: "plane", "estimated", "floor" or "above"
+        let on: String // what the crosshair hit: "plane", "estimated", "floor", "above" or "ceiling"
     }
 
     private static let needed = 2 // points in a gap or a height
     private static let farthest: Float = 10 // metres: past this, aiming at the floor is too shallow to trust
     private static let steepest: Float = 0.34 // the cosine of 70 degrees: looking up more steeply, a small tilt is a big error
+    private static let snap: Float = 0.12 // metres: aiming this close under the ceiling means the ceiling
+    private static let found = UIColor(red: 0.45, green: 0.85, blue: 0.5, alpha: 1)
     private static let gold = UIColor(red: 0.827, green: 0.663, blue: 0.424, alpha: 1)
     private static let shade = UIColor(white: 0.07, alpha: 0.8)
 
@@ -146,6 +155,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     private var points: [Spot] = []
     private var aim: Spot? // where Add point would put the next one
     private var aimedAt: TimeInterval = 0
+    private var onCeiling = false // whether the line is drawn as stopped at the ceiling
     private var floorY: Float? // metres; set by the first point, when that's on the floor
     private var started = false
     private var finished = false
@@ -283,6 +293,9 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
             let position = Self.position(hit.worldTransform)
             guard Self.usable(position) else { continue }
             if fromFloor && position.y > eye.y - 0.3 { continue } // a shelf or the ceiling, not the floor
+            if mode == .height, let plane = hit.anchor as? ARPlaneAnchor, case .floor = plane.classification {
+                return Spot(position: position, on: "floor")
+            }
             return Spot(position: position, on: target == .estimatedPlane ? "estimated" : "plane")
         }
         return nil
@@ -290,17 +303,46 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
 
     /// How high the crosshair points on the upright line over `base`. No surface is needed up there, so a plain ceiling
     /// is no problem. The line of sight is carried on to an upright sheet through `base` that faces the phone.
+    /// Once the ceiling has been found, the line stops exactly there, however far past it the phone points.
     private func findTop(above base: simd_float3, from centre: CGPoint, eye: simd_float3) -> Spot? {
         guard let ray = arView.raycastQuery(from: centre, allowing: .estimatedPlane, alignment: .any) else { return nil }
         let sight = simd_normalize(ray.direction)
         let across = simd_float2(base.x - ray.origin.x, base.z - ray.origin.z)
         let away = simd_length(across)
-        guard away > 0.01 else { return nil }
-        let ahead = simd_dot(simd_float2(sight.x, sight.z), across / away)
-        guard ahead > Self.steepest else { return nil }
-        let position = simd_float3(base.x, ray.origin.y + sight.y * away / ahead, base.z)
+        let ahead = away > 0.01 ? simd_dot(simd_float2(sight.x, sight.z), across / away) : 0
+        let steep = ahead <= Self.steepest
+        let aimed = steep ? 0 : ray.origin.y + sight.y * away / ahead
+        if let ceiling = ceilingHeight(over: base, eye: eye), steep ? sight.y > 0.9 : aimed > ceiling - Self.snap {
+            return Spot(position: simd_float3(base.x, ceiling, base.z), on: "ceiling")
+        }
+        guard !steep else { return nil }
+        let position = simd_float3(base.x, aimed, base.z)
         guard Self.usable(position), position.y > base.y + 0.01, simd_distance(eye, position) < Self.farthest else { return nil }
         return Spot(position: position, on: "above")
+    }
+
+    /// The height of the ceiling ARKit has found nearest to straight above `base`, or nil. With LiDAR it's found faster.
+    private func ceilingHeight(over base: simd_float3, eye: simd_float3) -> Float? {
+        var best: (sure: Bool, off: Float, y: Float)?
+        for case let plane as ARPlaneAnchor in arView.session.currentFrame?.anchors ?? [] where plane.alignment == .horizontal {
+            let sure: Bool
+            switch plane.classification {
+            case .ceiling: sure = true
+            case .none: sure = false // not recognised yet: only taken when it's as high as a ceiling
+            default: continue
+            }
+            let y = simd_mul(plane.transform, simd_float4(plane.center, 1)).y
+            guard y > eye.y + 0.3, sure || y > base.y + 2 else { continue }
+            // How far outside the found part the spot is, so a lowered ceiling elsewhere in the room isn't used.
+            let spot = simd_mul(plane.transform.inverse, simd_float4(base.x, y, base.z, 1))
+            let edge = plane.geometry.boundaryVertices
+            guard let minX = edge.map({ $0.x }).min(), let maxX = edge.map({ $0.x }).max(),
+                  let minZ = edge.map({ $0.z }).min(), let maxZ = edge.map({ $0.z }).max() else { continue }
+            let off = simd_length(simd_float2(max(minX - spot.x, 0, spot.x - maxX), max(minZ - spot.z, 0, spot.z - maxZ)))
+            if let b = best, b.sure != sure ? b.sure : b.off <= off { continue }
+            best = (sure, off, y)
+        }
+        return best?.y
     }
 
     private static func position(_ t: simd_float4x4) -> simd_float3 {
@@ -346,6 +388,14 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         for (node, point) in zip(dots, points) {
             node.simdPosition = point.position
             node.simdScale = simd_float3(repeating: size(point.position))
+        }
+
+        // Green, with a tap you can feel, when the line reaches the ceiling.
+        let top = points.count > 1 ? points[1] : aim
+        if (top?.on == "ceiling") != onCeiling {
+            onCeiling.toggle()
+            for node in [aimDot, line] { node.geometry?.firstMaterial?.diffuse.contents = onCeiling ? Self.found : Self.gold }
+            if onCeiling { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
         }
 
         aimDot.isHidden = aim == nil
@@ -468,7 +518,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         } else if aim == nil {
             hint = mode == .height && !points.isEmpty ? labels.noTop : labels.noSurface
         } else {
-            hint = points.isEmpty ? labels.first : labels.second
+            hint = aimHint
         }
         if hintLabel.text != hint { hintLabel.text = hint }
 
@@ -484,6 +534,14 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         enable(addButton, aim != nil)
         enable(undoButton, !points.isEmpty)
         enable(doneButton, full)
+    }
+
+    /// What to do next while the crosshair is on something. For a height it also says what that is.
+    private var aimHint: String {
+        guard mode == .height, let aim = aim else { return points.isEmpty ? labels.first : labels.second }
+        guard let base = points.first?.position else { return aim.on == "floor" ? labels.floorFound : labels.first }
+        if aim.on == "ceiling" { return labels.ceilingFound }
+        return aim.position.y - base.y > 1.9 ? labels.noCeiling : labels.second
     }
 
     private func show(_ v: UIView, _ on: Bool) {
