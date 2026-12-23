@@ -45,7 +45,12 @@
   color-scheme:dark}}
 html[lang="ar"]{--fs-s:13px}
 
-*{box-sizing:border-box}
+/* Touch: a double tap never zooms (pinch still does), and holding a finger down never highlights the plan, the 3D
+   view or a piece. Typing fields and the exported plan's text can still be selected and copied. */
+*{box-sizing:border-box;touch-action:manipulation}
+html{min-height:100%;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+input,textarea,.doc{-webkit-user-select:text;user-select:text}
+img,svg,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
 html{-webkit-text-size-adjust:100%;background:var(--ground);overflow-x:clip}
 body{margin:0;background:var(--ground);color:var(--ink);font:400 var(--fs-m)/1.5 var(--font);-webkit-font-smoothing:antialiased;
   padding:max(8px,env(safe-area-inset-top,0px)) max(var(--pad),env(safe-area-inset-right,0px)) calc(40px + var(--tab-h) + env(safe-area-inset-bottom,0px)) max(var(--pad),env(safe-area-inset-left,0px))}
@@ -759,8 +764,8 @@ body.scanning{overflow:hidden}
 .kv dd{margin:0;text-align:end;font-weight:500;font-variant-numeric:tabular-nums}
 .toggle{display:flex;align-items:center;gap:10px;font-weight:500;min-height:44px}
 .toggle input{accent-color:var(--ink);width:20px;height:20px}
-/* The iPhone scanner's review and rescan cards (nativescan.js): an ordinary page to scroll, select and type in. */
-.scanreview{touch-action:auto;-webkit-user-select:auto;user-select:auto}
+/* The iPhone scanner's review and rescan cards (nativescan.js): an ordinary page to scroll and type in. */
+.scanreview{touch-action:manipulation}
 .scanjson{width:100%;font-size:var(--fs-s);resize:vertical}
 .inspector .rescan{align-self:flex-start;min-height:44px}
 

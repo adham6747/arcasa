@@ -1,7 +1,7 @@
 import { CAT, STYLES, CATS, CATALOG, colorOption, OWN, OWN_LIMITS, ownProduct } from "./catalog.js";
 import { rectOf, issues, freeSpot, catFit, fitsGap, similar, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, isShaped, wallsOf, roomPoly, normRot, isQuarter, turnTo, polyArea, openingSeg, offsetPoly, floorArea } from "./geometry.js";
 import { sampleHome } from "./sample.js";
-import { api, session, LS, publicOrigin } from "./api.js";
+import { api, session, LS, publicOrigin, isNativeApp } from "./api.js";
 import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cachedHome } from "./homes.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
@@ -17,6 +17,8 @@ import { IDEAS, ideaRoom } from "./ideas.js";
 import { lin, prepareRenderer, addLights, environmentFor, oakFloor, contactShadow, FRINGE } from "./look.js";
 
 const $ = (s) => document.querySelector(s);
+// The iPhone app never zooms the page itself. The website keeps pinch to zoom, for anyone who needs bigger text.
+if (isNativeApp) $('meta[name="viewport"]').content += ", maximum-scale=1, user-scalable=no";
 applyStatic();
 document.querySelectorAll("[data-setlang]").forEach((b) => (b.onclick = () => setLang(isAr ? "en" : "ar")));
 if (isAr) $("#mName").value = t("defaultRoom");
