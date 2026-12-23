@@ -20,13 +20,15 @@ export const floorDistance = (a, b) => (real(a) && real(b) ? Math.hypot(b.x - a.
 /** How much higher one point is than the other. */
 export const height = (base, top) => (real(base) && real(top) ? Math.abs(top.y - base.y) : null);
 
+const LENGTHS = { distance, floor: floorDistance, height };
 /**
- * A measured gap in whole centimetres, or null when the points are junk or in one spot. Rounded down, so a piece a
- * hair too wide never counts as fitting. Along the floor, a point's height is ignored.
+ * What the two points of a measurement come to in whole centimetres, or null when they're junk or in one spot. Rounded
+ * down, so a piece a hair too big never counts as fitting. Along the floor, a point's height is ignored; for a height,
+ * only that counts.
  */
-export function gapBetween(points, alongFloor = false) {
+export function sizeBetween(points, mode = "distance") {
   if (!Array.isArray(points) || points.length !== 2) return null;
-  const d = (alongFloor ? floorDistance : distance)(points[0], points[1]);
+  const d = LENGTHS[mode](points[0], points[1]);
   // To the nearest millimetre first: 182.0 can arrive as 181.99.
   return d === null || d < SAME ? null : Math.floor(Math.round(d * 10) / 10);
 }

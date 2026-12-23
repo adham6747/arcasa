@@ -11,7 +11,8 @@ import Capacitor
 ///   Capacitor.Plugins.ARMeasure.isSupported()  -> { supported: Bool }
 ///   Capacitor.Plugins.ARMeasure.measure({ mode, labels })
 ///     mode "distance": two points on any surface. mode "floor": two points on the floor; the first one fixes the
-///     floor's height, so the second lands on the floor even when furniture covers it.
+///     floor's height, so the second lands on the floor even when furniture covers it. mode "height": a point on the
+///     floor, then the top, which only moves straight up from it.
 ///     resolves with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
 @objc(ARMeasurePlugin)
@@ -57,6 +58,7 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
 enum ARMeasureMode: String {
     case distance
     case floor
+    case height
 }
 
 /// The words on the screen, sent by the web app in the user's language, with English to fall back on.
@@ -71,6 +73,7 @@ struct ARMeasureLabels {
     let ready: String
     let starting: String
     let noSurface: String
+    let noTop: String
     let slowly: String
     let dark: String
     let texture: String
@@ -90,6 +93,7 @@ struct ARMeasureLabels {
         ready = text("ready", "Tap Done, or Undo to place that point again.")
         starting = text("starting", "Move the phone slowly from side to side.")
         noSurface = text("noSurface", "No surface found here. Move a little closer, or aim beside it.")
+        noTop = text("noTop", "Step back a little, then aim at the top.")
         slowly = text("slowly", "Move slowly.")
         dark = text("dark", "Too dark. Turn on a light.")
         texture = text("texture", "Aim at a spot with some texture. Plain walls are hard to see.")
@@ -111,11 +115,12 @@ enum ARMeasureOutcome {
 final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     private struct Spot {
         let position: simd_float3 // metres
-        let on: String // what the crosshair hit: "plane", "estimated" or "floor"
+        let on: String // what the crosshair hit: "plane", "estimated", "floor" or "above"
     }
 
-    private static let needed = 2 // points in a gap
+    private static let needed = 2 // points in a gap or a height
     private static let farthest: Float = 10 // metres: past this, aiming at the floor is too shallow to trust
+    private static let steepest: Float = 0.34 // the cosine of 70 degrees: looking up more steeply, a small tilt is a big error
     private static let gold = UIColor(red: 0.827, green: 0.663, blue: 0.424, alpha: 1)
     private static let shade = UIColor(white: 0.07, alpha: 0.8)
 
@@ -141,7 +146,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     private var points: [Spot] = []
     private var aim: Spot? // where Add point would put the next one
     private var aimedAt: TimeInterval = 0
-    private var floorY: Float? // metres; set by the first point in floor mode
+    private var floorY: Float? // metres; set by the first point, when that's on the floor
     private var started = false
     private var finished = false
     private var wasIdleTimerDisabled = false
@@ -154,6 +159,9 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         modalPresentationStyle = .fullScreen
         isModalInPresentation = true
     }
+
+    /// Whether the first point has to be on the floor.
+    private var fromFloor: Bool { return mode != .distance }
 
     required init?(coder: NSCoder) {
         fatalError("ARMeasureViewController is made in code")
@@ -181,7 +189,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         view.addSubview(crosshair)
 
         coaching.session = arView.session
-        coaching.goal = mode == .floor ? .horizontalPlane : .anyPlane
+        coaching.goal = fromFloor ? .horizontalPlane : .anyPlane
         coaching.activatesAutomatically = true
         coaching.frame = view.bounds
         coaching.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -253,6 +261,10 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     private func findSpot(eye: simd_float3) -> Spot? {
         let centre = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
 
+        if mode == .height, let base = points.first?.position {
+            return findTop(above: base, from: centre, eye: eye)
+        }
+
         // The floor's height is known: carry the line of sight on to it, through anything in the way.
         if let floorY = floorY {
             guard let ray = arView.raycastQuery(from: centre, allowing: .estimatedPlane, alignment: .any) else { return nil }
@@ -264,16 +276,31 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
 
         // The floor's height moves every later point, so there a whole detected floor beats a guess at one spot.
         // Anywhere else the guess goes first: it finds the side of a cupboard, not the wall behind it.
-        let targets: [ARRaycastQuery.Target] = mode == .floor ? [.existingPlaneGeometry, .estimatedPlane] : [.estimatedPlane, .existingPlaneGeometry]
+        let targets: [ARRaycastQuery.Target] = fromFloor ? [.existingPlaneGeometry, .estimatedPlane] : [.estimatedPlane, .existingPlaneGeometry]
         for target in targets {
-            guard let query = arView.raycastQuery(from: centre, allowing: target, alignment: mode == .floor ? .horizontal : .any),
+            guard let query = arView.raycastQuery(from: centre, allowing: target, alignment: fromFloor ? .horizontal : .any),
                   let hit = arView.session.raycast(query).first else { continue }
             let position = Self.position(hit.worldTransform)
             guard Self.usable(position) else { continue }
-            if mode == .floor && position.y > eye.y - 0.3 { continue } // a shelf or the ceiling, not the floor
+            if fromFloor && position.y > eye.y - 0.3 { continue } // a shelf or the ceiling, not the floor
             return Spot(position: position, on: target == .estimatedPlane ? "estimated" : "plane")
         }
         return nil
+    }
+
+    /// How high the crosshair points on the upright line over `base`. No surface is needed up there, so a plain ceiling
+    /// is no problem. The line of sight is carried on to an upright sheet through `base` that faces the phone.
+    private func findTop(above base: simd_float3, from centre: CGPoint, eye: simd_float3) -> Spot? {
+        guard let ray = arView.raycastQuery(from: centre, allowing: .estimatedPlane, alignment: .any) else { return nil }
+        let sight = simd_normalize(ray.direction)
+        let across = simd_float2(base.x - ray.origin.x, base.z - ray.origin.z)
+        let away = simd_length(across)
+        guard away > 0.01 else { return nil }
+        let ahead = simd_dot(simd_float2(sight.x, sight.z), across / away)
+        guard ahead > Self.steepest else { return nil }
+        let position = simd_float3(base.x, ray.origin.y + sight.y * away / ahead, base.z)
+        guard Self.usable(position), position.y > base.y + 0.01, simd_distance(eye, position) < Self.farthest else { return nil }
+        return Spot(position: position, on: "above")
     }
 
     private static func position(_ t: simd_float4x4) -> simd_float3 {
@@ -342,7 +369,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         line.isHidden = false
     }
 
-    /// Both ends of the gap: the two points, or the first one and the spot being aimed at.
+    /// Both ends of the gap or height: the two points, or the first one and the spot being aimed at.
     private var ends: (simd_float3, simd_float3)? {
         guard let a = points.first?.position else { return nil }
         if points.count > 1 { return (a, points[1].position) }
@@ -439,13 +466,13 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         } else if let warning = warning {
             hint = warning
         } else if aim == nil {
-            hint = labels.noSurface
+            hint = mode == .height && !points.isEmpty ? labels.noTop : labels.noSurface
         } else {
             hint = points.isEmpty ? labels.first : labels.second
         }
         if hintLabel.text != hint { hintLabel.text = hint }
 
-        // Whole centimetres, rounded down as gapBetween() in measure.js does, so both screens show the same number.
+        // Whole centimetres, rounded down as sizeBetween() in measure.js does, so both screens show the same number.
         var length: String?
         if let (a, b) = ends {
             let cm = Int(((Double(simd_distance(a, b)) * 1000).rounded() / 10).rounded(.down))
@@ -469,7 +496,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
 
     private func addTapped() {
         guard !finished, points.count < Self.needed, let spot = aim else { return }
-        if mode == .floor && points.isEmpty { floorY = spot.position.y }
+        if fromFloor && points.isEmpty { floorY = spot.position.y }
         points.append(spot)
         aim = nil
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()

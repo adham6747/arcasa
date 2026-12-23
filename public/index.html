@@ -190,7 +190,10 @@
       <div class="panehead"><h2 class="panetitle" data-i18n="furniture">Furniture</h2><span class="fine num" id="catCount"></span></div>
       <p class="fine catnote" id="catRoomNote"></p>
       <div class="filters">
-        <button class="btn gapchip" id="gapChip" type="button" hidden><span class="num"></span><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <div class="sizechips" id="sizeChips" hidden>
+          <button class="btn" id="gapChip" type="button" hidden><span class="num"></span><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+          <button class="btn" id="highChip" type="button" hidden><span class="num"></span><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
         <select id="catSel" class="input" aria-label="Category" data-i18n-attr="aria-label:category"></select>
         <label class="switch"><input type="checkbox" id="fitOnly"><span data-i18n="fitsOnly">Fits only</span></label>
         <details class="morefilters" id="moreFilters">
@@ -336,11 +339,13 @@
     <div id="msTools" class="tools">
       <button type="button" data-measure="distance"><b data-i18n="msGap">Measure a gap</b><span data-i18n="msGapNote">The straight line between two points, such as two walls.</span></button>
       <button type="button" data-measure="floor"><b data-i18n="msFloor">Measure a gap along the floor</b><span data-i18n="msFloorNote">For when furniture is in the way. The line stays on the floor.</span></button>
+      <button type="button" data-measure="height"><b data-i18n="msHigh">Measure a height</b><span data-i18n="msHighNote">From the floor up to a ceiling, a shelf or a window sill.</span></button>
     </div>
     <form id="msResult" class="stack" novalidate hidden>
-      <label class="field"><span data-i18n="msWidth">Gap width (cm)</span><input id="msSize" class="num" type="number" inputmode="numeric" min="1" max="2000"></label>
+      <label class="field"><span id="msSizeLabel" data-i18n="msWidth">Gap width (cm)</span><input id="msSize" class="num" type="number" inputmode="numeric" min="1"></label>
       <p class="fine" data-i18n="msTip">Measuring by camera can be a few centimetres out. Check it with a tape before you buy, and type that number here if it's different.</p>
       <button class="btn primary big" id="msFind" type="submit" data-i18n="msFind">Find furniture that fits this gap</button>
+      <button class="btn big" id="msCeiling" type="button" hidden></button>
       <button class="btn big" id="msAgain" type="button" data-i18n="msAgain">Measure again</button>
       <button class="linkbtn" id="msDetails" type="button" data-i18n="nsDetails" hidden>Scan details</button>
     </form>

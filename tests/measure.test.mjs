@@ -1,8 +1,8 @@
 // The maths behind the AR measuring tools (public/js/measure.js). Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, toRoom, gapBetween } from "../public/js/measure.js";
-import { issues, isShaped, fitsGap } from "../public/js/geometry.js";
+import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, toRoom, sizeBetween } from "../public/js/measure.js";
+import { issues, isShaped, fitsGap, fitsUnder } from "../public/js/geometry.js";
 import { CATALOG } from "../public/js/catalog.js";
 import { validateHome } from "../server/validate.mjs";
 
@@ -204,23 +204,31 @@ test("junk gives no answer, never a wrong one", () => {
 });
 
 test("a measured gap is whole centimetres, rounded down", () => {
-  const gap = (w, dy = 0) => gapBetween([at(10, 20), at(10 + w, 20, FLOOR + dy)]);
+  const gap = (w, dy = 0) => sizeBetween([at(10, 20), at(10 + w, 20, FLOOR + dy)]);
   assert.equal(gap(182.9), 182, "a 183 cm sofa must not be listed for a 182.9 cm gap");
   assert.equal(gap(182), 182);
   assert.equal(gap(181.99), 182, "rounding on the way from the phone doesn't lose a centimetre");
-  assert.equal(gapBetween([at(0, 0), at(-90, -120)]), 150, "in any direction");
+  assert.equal(sizeBetween([at(0, 0), at(-90, -120)]), 150, "in any direction");
 });
 
 test("a gap along the floor ignores height; a straight one doesn't", () => {
   const pts = [at(0, 0), at(300, 0, FLOOR + 400)];
-  assert.equal(gapBetween(pts), 500);
-  assert.equal(gapBetween(pts, true), 300);
-  assert.equal(gapBetween([at(0, 0), at(0, 0, FLOOR + 80)], true), null, "one point above the other is no gap");
+  assert.equal(sizeBetween(pts), 500);
+  assert.equal(sizeBetween(pts, "floor"), 300);
+  assert.equal(sizeBetween([at(0, 0), at(0, 0, FLOOR + 80)], "floor"), null, "one point above the other is no gap");
 });
 
-test("no gap from two taps in one spot, one point, or junk", () => {
+test("a measured height is only how far up, in whole centimetres, rounded down", () => {
+  const up = (h, along = 0) => sizeBetween([at(10, 20), at(10 + along, 20, FLOOR + h)], "height");
+  assert.equal(up(268.9), 268, "a 269 cm wardrobe must not be listed under a 268.9 cm ceiling");
+  assert.equal(up(74.99), 75, "rounding on the way from the phone doesn't lose a centimetre");
+  assert.equal(up(80, 60), 80, "not the slanted line");
+  assert.equal(up(0, 60), null, "two points on the floor are no height");
+});
+
+test("no size from two taps in one spot, one point, or junk", () => {
   for (const bad of [null, undefined, "junk", [], [at(0, 0)], [at(0, 0), at(0.4, 0)], [at(0, 0), at(NaN, 5)], [at(0, 0), null], [at(0, 0), at(5, 0), at(9, 0)]]) {
-    assert.equal(gapBetween(bad), null, JSON.stringify(bad));
+    for (const mode of ["distance", "floor", "height"]) assert.equal(sizeBetween(bad, mode), null, `${mode} ${JSON.stringify(bad)}`);
   }
 });
 
@@ -232,4 +240,12 @@ test("the gap filter keeps the pieces whose width fits, and all of them with no 
   assert.ok(fitsGap({ w: 182, d: 90 }, 182), "exactly as wide as the gap");
   assert.ok(!fitsGap({ w: 183, d: 90 }, 182), "not turned sideways to squeeze in");
   for (const none of [0, undefined, null, NaN, "junk"]) assert.equal(listed(none).length, CATALOG.length, `no gap: ${none}`);
+});
+
+test("the height filter keeps the pieces low enough, and all of them with no height", () => {
+  const listed = (high) => CATALOG.filter((p) => fitsUnder(p, high));
+  const kept = listed(75);
+  assert.ok(kept.length > 0 && kept.length < CATALOG.length, "a 75 cm sill takes some of the catalog");
+  assert.ok(kept.every((p) => p.h <= 75) && kept.some((p) => p.h === 75), "up to exactly that high");
+  for (const none of [0, undefined, null, NaN, "junk"]) assert.equal(listed(none).length, CATALOG.length, `no height: ${none}`);
 });

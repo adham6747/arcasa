@@ -402,6 +402,8 @@ export function catFit(r, p) {
 
 /** Whether a piece goes into a gap this wide (cm) facing out, the way it's used. No gap measured: everything does. */
 export const fitsGap = (p, gap) => !(gap > 0) || p.w <= gap;
+/** Whether a piece fits under something this high (cm). No height measured: everything does. */
+export const fitsUnder = (p, high) => !(high > 0) || p.h <= high;
 
 // Cheaper pieces of the same kind and shape within 25 cm width and 20 cm depth.
 export function similar(p) {

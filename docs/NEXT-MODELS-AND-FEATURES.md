@@ -6,7 +6,7 @@ Do them roughly in order: each tier builds on the one before it.
 ## How to ask (paste this first, once per session)
 
 ```
-Read CLAUDE.md, PRODUCT.md and DESIGN.md first. Rules for every change in this session:
+Read PRODUCT.md and DESIGN.md first. Rules for every change in this session:
 - A new piece needs three things: a row in public/js/catalog.js (RAW) whose last column names its model,
   that model in public/js/models.js (a builder function plus a named entry in MODELS, e.g. "nightstand-oak-drawer";
   reuse an existing model when the piece looks like one), and an Arabic name in NAME_AR in public/js/i18n.js.
