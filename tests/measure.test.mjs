@@ -1,7 +1,7 @@
 // The maths behind the AR measuring tools (public/js/measure.js). Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, toRoom, sizeBetween } from "../public/js/measure.js";
+import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, toRoom, sizeBetween, tappedRoom, openingEnds, setWall } from "../public/js/measure.js";
 import { issues, isShaped, fitsGap, fitsUnder } from "../public/js/geometry.js";
 import { CATALOG } from "../public/js/catalog.js";
 import { validateHome } from "../server/validate.mjs";
@@ -248,4 +248,35 @@ test("the height filter keeps the pieces low enough, and all of them with no hei
   assert.ok(kept.length > 0 && kept.length < CATALOG.length, "a 75 cm sill takes some of the catalog");
   assert.ok(kept.every((p) => p.h <= 75) && kept.some((p) => p.h === 75), "up to exactly that high");
   for (const none of [0, undefined, null, NaN, "junk"]) assert.equal(listed(none).length, CATALOG.length, `no height: ${none}`);
+});
+
+/* What the phone sends for a tapped room. */
+const tapped = (plan, o, extra = {}) => ({ mode: "corners", corners: seen(plan, o), openings: [], ...extra });
+const lens = (P) => P.map((p, i) => Math.round(floorDistance(p, P[(i + 1) % P.length])));
+
+test("a tapped room: a hidden corner comes from its walls, and doors stay on theirs", () => {
+  const o = { turn: 25, ox: 60 }, box = [[0, 0], [400, 0], [400, 300], [0, 300]], on = (list) => seen(list, o);
+  const raw = tapped(box, o, { height: 265.4, close: on([[3, 4]])[0] });
+  // The third corner is behind a sofa: the phone's own guess is off, the four taps on its walls are not.
+  raw.corners[2] = { ...raw.corners[2], x: raw.corners[2].x + 30, walls: on([[400, 60], [400, 200], [320, 300], [90, 300]]) };
+  const [a, b] = on([[90, 0], [10, 0]]), [c, d] = on([[400, 100], [400, 220]]);
+  raw.openings = [{ kind: "door", wall: 0, a, b }, { kind: "window", wall: 1, a: c, b: d }, { kind: "door", wall: 9, a, b }, null];
+  const got = tappedRoom(raw);
+  assert.deepEqual(lens(got.corners), [400, 300, 400, 300]);
+  assert.equal(Math.round(got.drift), 5);
+  assert.deepEqual(got.openings.map((p) => [p.kind, p.wall, Math.round(p.off), Math.round(p.w)]), [["door", 0, 10, 80], ["window", 1, 100, 120]]);
+  const r = toRoom(got.corners, got.openings.map((p) => { const [s, e] = openingEnds(got.corners, p); return { kind: p.kind, a: s, b: e }; }), got.height);
+  assert.deepEqual([r.w, r.d, r.h, r.doors.length, r.windows.length, r.source], [400, 300, 265, 1, 1, "corners"]);
+  for (const bad of [null, {}, { corners: [] }, { corners: [at(0, 0), at(5, 0)] }, { corners: [at(0, 0), at(NaN, 0), at(5, 5)] }]) assert.equal(tappedRoom(bad), null);
+});
+
+test("a wall typed over from a tape keeps the corners square", () => {
+  assert.deepEqual(lens(setWall(seen([[0, 0], [400, 0], [400, 300], [0, 300]], { turn: 33 }), 0, 412)), [412, 300, 412, 300]);
+  const ell = [[0, 0], [500, 0], [500, 200], [300, 200], [300, 400], [0, 400]];
+  for (let i = 0; i < ell.length; i++) {
+    const P = seen(ell, { turn: 12 }), Q = setWall(P, i, lens(P)[i] + 15);
+    assert.equal(lens(Q)[i], lens(P)[i] + 15, `wall ${i + 1}`);
+    assert.ok(polygon(Q).angles.every((g) => Math.min(Math.abs(g - 90), Math.abs(g - 270)) < 0.01), `square after wall ${i + 1}`);
+  }
+  for (const bad of [0, -5, NaN, 9999]) assert.equal(setWall(seen(ell), 0, bad), null);
 });

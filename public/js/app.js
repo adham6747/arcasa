@@ -6,7 +6,7 @@ import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cac
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn, toggleDebug } from "./nativescan.js";
-import { canMeasure, setUpMeasure } from "./measuretools.js";
+import { canMeasure, setUpMeasure, tapRoom, reviewTapped } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -1001,7 +1001,7 @@ function renderInspector() {
   el.innerHTML = `<div class="roomfacts"><span class="s num">${esc(t("freeFloor", { area: `${freeArea(r).toFixed(1)} ${m2}` }))} · ${count(n, "piece")}</span><span class="a num">${AED(roomCost(r))}</span></div>
     <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>
     ${U.canScan ? `<button class="linkbtn rescan" id="rescanBtn" type="button">${t("rescan")}</button>` : ""}`;
-  if (U.canScan) $("#rescanBtn").onclick = () => nativeScan(r);
+  if (U.canScan) $("#rescanBtn").onclick = () => realScan(r);
 }
 
 /* ---------- basket ---------- */
@@ -1388,7 +1388,13 @@ function markFresh(u) { U.fresh = u; clearTimeout(markFresh.t); markFresh.t = se
 
 /* ---------- add room ---------- */
 const dlg = $("#scanDlg");
-function openScan(m = "l") { $("#mErr").textContent = ""; mode(m); if (!dlg.open) dlg.showModal(); }
+function openScan(m = "l") { $("#mErr").textContent = ""; mode(m); if (!dlg.open) dlg.showModal(); offerCorners(); }
+/** With Scan details on, a phone with LiDAR can tap the corners too, to try what other phones get. */
+async function offerCorners() { $("#scanCorners").hidden = !(debugOn() && (await scanWith) === "roomplan" && (await canMeasure())); }
+// How this phone scans a real room: "roomplan" (Apple's, with LiDAR), "corners" (tapped by hand), or null for the demo scanner.
+const scanWith = Promise.all([canRoomPlan(), canMeasure()]).then(([lidar, ar]) => (lidar ? "roomplan" : ar ? "corners" : null));
+/** Scans a new room, or `old` again. */
+const realScan = async (old = null) => ((await scanWith) === "corners" ? cornerScan(old) : nativeScan(old));
 $("#addRoomBtn").onclick = () => openScan("l");
 $("#emptyScan").onclick = () => openScan("l");
 $("#scanClose").onclick = () => dlg.close();
@@ -1397,11 +1403,13 @@ $("#modeLidar").onclick = () => mode("l");
 $("#modeManual").onclick = () => mode("m");
 $("#scanCam").onclick = () => { dlg.close(); launchScanner(); };
 // The iPhone app on a phone with LiDAR scans the real room with Apple RoomPlan, and any room can be rescanned.
-canRoomPlan().then((ok) => {
-  if (!ok) return;
+// Other iPhones tap the room's corners instead.
+$("#scanCorners").onclick = () => { dlg.close(); cornerScan(); };
+scanWith.then((how) => {
+  if (!how) return;
   U.canScan = true;
-  const p = $('#lidarPane [data-i18n="lidarP2"]');
-  if (p) { p.dataset.i18n = "lidarNative"; p.textContent = t("lidarNative"); }
+  const say = (from, to) => { const p = $(`#lidarPane [data-i18n="${from}"]`); if (p) { p.dataset.i18n = to; p.textContent = t(to); } };
+  if (how === "corners") { say("lidarP1", "crIntro"); say("lidarP2", "crIntro2"); say("openScanner", "crOpen"); } else say("lidarP2", "lidarNative");
   if (U.home) renderInspector();
 });
 function addRoom(r) {
@@ -1414,7 +1422,7 @@ function addRoom(r) {
 }
 async function launchScanner() {
   if (!U.home) return;
-  if (await canRoomPlan()) return nativeScan();
+  if (await scanWith) return realScan();
   openScanner({ toast, onManual: () => openScan("m"), onDone: placeScannedRoom });
 }
 async function placeScannedRoom(r) {
@@ -1436,6 +1444,17 @@ async function nativeScan(old = null) {
   const opts = { ...res, debug: debugOn(), toast };
   if (old) reviewRescan({ ...opts, old, onUpdate: () => updateScannedRoom(old.id, res.room) });
   else reviewScan({ ...opts, onAdd: placeScannedRoom, onAgain: () => nativeScan() });
+}
+/** A room tapped corner by corner: a new one, or `old` measured again. */
+async function cornerScan(old = null) {
+  let res;
+  try { res = await tapRoom(); }
+  catch (e) { sfx.warn(); toast(t("nsFailed", { msg: e.message })); return; }
+  if (!res) return; // cancelled
+  if (!res.tapped) { sfx.warn(); toast(t("crBadOutline")); return; }
+  const opts = { ...res, debug: debugOn(), toast };
+  reviewTapped({ ...opts, old, onAgain: () => cornerScan(old),
+    onAdd: (r) => (old ? reviewRescan({ ...opts, old, room: r, onUpdate: () => updateScannedRoom(old.id, r) }) : placeScannedRoom(r)) });
 }
 /** Puts a rescan into its room. Planned pieces never move: anything that no longer fits gets the usual warning. */
 function updateScannedRoom(id, scan) {

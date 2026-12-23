@@ -187,3 +187,48 @@ export function toRoom(corners, openings = [], height = null, names) {
   }, names);
   return room && { ...room, source: "corners" };
 }
+
+/* ---------- a room tapped corner by corner ---------- */
+/**
+ * What the phone sent for a tapped room, tidied: its corners, and each door and window as { kind, wall, off, w }, measured
+ * along the wall from its first corner, so they stay on their wall when it moves. A corner hidden by furniture comes with
+ * four taps, two on each wall beside it. drift: how far off the first corner was when tapped again at the end, or null.
+ */
+export function tappedRoom(raw) {
+  const corners = (raw && Array.isArray(raw.corners) ? raw.corners : []).map((c) => {
+    const w = c && c.walls;
+    return (Array.isArray(w) && w.length === 4 && cornerFromWalls(wallLine(w[0], w[1]), wallLine(w[2], w[3]), c.y)) || c;
+  });
+  if (corners.length < 3 || !corners.every(real)) return null;
+  const openings = (Array.isArray(raw.openings) ? raw.openings : []).flatMap((o) => {
+    const a = o && corners[o.wall], b = o && corners[(o.wall + 1) % corners.length], len = a ? floorDistance(a, b) : null;
+    if (!(len >= SAME) || !real(o.a) || !real(o.b)) return [];
+    const along = (p) => ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / len;
+    const [s, e] = [along(o.a), along(o.b)].sort((p, q) => p - q);
+    return [{ kind: o.kind === "window" ? "window" : "door", wall: o.wall, off: s, w: e - s }];
+  });
+  return { corners, openings, height: fin(raw.height) ? raw.height : null, drift: raw.close ? floorDistance(corners[0], raw.close) : null };
+}
+/** The two ends of a door or window from tappedRoom(), on the corners as they are now. */
+export function openingEnds(corners, { wall, off, w }) {
+  const a = corners[wall], b = corners[(wall + 1) % corners.length], len = floorDistance(a, b);
+  const at = (d) => { const k = Math.min(1, Math.max(0, d / len)); return { x: a.x + (b.x - a.x) * k, y: a.y, z: a.z + (b.z - a.z) * k }; };
+  return [at(off), at(off + w)];
+}
+/**
+ * The outline with wall i made `len` long, from a tape measure. The part of the room past it moves along, up to the
+ * longest wall that runs the same way: in a rectangle, the opposite wall changes with it and the corners stay square.
+ */
+export function setWall(points, i, len) {
+  const P = cornersOf(points);
+  if (!P || P.length !== points.length || !P[i] || !(len >= 10 && len <= ROOM_LIMITS.w[1])) return null;
+  const n = P.length, E = wallsFrom(P), c = Math.cos(E[i].dir * RAD), s = Math.sin(E[i].dir * RAD), by = len - E[i].len;
+  let last = 1; // how many corners after wall i's first one move
+  for (let k = 2, best = 0; k < n; k++) {
+    const e = E[(i + k) % n];
+    if (Math.abs(Math.sin((e.dir - E[i].dir) * RAD)) < ALMOST_PARALLEL && e.len > best) { best = e.len; last = k; }
+  }
+  const Q = P.map((p) => ({ ...p }));
+  for (let k = 1; k <= last; k++) { const q = Q[(i + k) % n]; q.x += by * c; q.z += by * s; }
+  return Q;
+}

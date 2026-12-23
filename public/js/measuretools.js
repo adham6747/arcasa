@@ -2,14 +2,14 @@
 // (ios/App/App/ARMeasurePlugin.swift). It works on any iPhone with ARKit, with or without LiDAR. The phone sends the
 // points that were tapped; measure.js does the maths. This file runs the camera and the Measure sheet. On the website,
 // and in an app without the plugin, the Measure button stays hidden.
-import { sizeBetween } from "./measure.js";
-import { ROOM_LIMITS } from "./geometry.js";
-import { copyDetails } from "./nativescan.js";
-import { t, cm } from "./i18n.js";
+import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom } from "./measure.js";
+import { ROOM_LIMITS, floorArea } from "./geometry.js";
+import { copyDetails, sheet, NAMES } from "./nativescan.js";
+import { t, cm, m2 } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
 const MAX = { gap: ROOM_LIMITS.w[1], height: ROOM_LIMITS.h[1] }; // cm: as long, or as high, as a room can be
-const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"] };
+const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"] };
 
 /** The plugin, when this is the iPhone app. There's no bundler, so it's reached through the bridge's global. */
 function plugin() {
@@ -25,7 +25,10 @@ export async function canMeasure() {
 }
 
 /** The words on the camera screen, in the user's language. "{n}" is filled in by the phone. */
+const HINT_KEYS = { cFirst: "crFirst", cNext: "crNext", cClose: "crClose", cBehind: "crBehind", cSeen: "crSeen", cWallA: "crWallA", cWallB: "crWallB",
+  cBad: "crBad", cCeiling: "crCeiling", cOpening: "crOpening", cOpeningEnd: "crOpeningEnd", next: "crNextStep", skip: "crSkip", door: "crDoor", window: "crWindow" };
 const labels = (mode) => ({
+  ...(mode === "corners" && Object.fromEntries(Object.entries(HINT_KEYS).map(([k, v]) => [k, t(v)]))),
   add: t("msAdd"), undo: t("msUndo"), done: t("nsDone"), cancel: t("scCancel"), length: cm("{n}"),
   first: t(HINTS[mode][0]), second: t(HINTS[mode][1]), ready: t("msReady"),
   starting: t("msStarting"), noSurface: t("msNoSurface"), noTop: t("msNoTop"),
@@ -33,22 +36,22 @@ const labels = (mode) => ({
   noCamera: t("msNoCamera"),
 });
 
-/**
- * Opens the camera to tap two points. Resolves with { raw, size }, where size is whole cm (null when both taps landed in
- * one spot), or with null when the user cancels. Rejects with a sentence to show when something goes wrong.
- */
-async function measure(mode) {
+/** Opens the camera. Resolves with what the phone sent, or null when the user cancels. Rejects with a sentence to show. */
+async function openCamera(mode) {
   const p = plugin();
   if (!p) throw new Error(t("msUnavailable"));
-  let raw;
   try {
-    raw = await p.measure({ mode, labels: labels(mode) });
+    return await p.measure({ mode, labels: labels(mode) });
   } catch (e) {
     const msg = e && typeof e === "object" ? e.message : String(e ?? "");
     if (msg === "cancelled" || (e && e.code === "cancelled")) return null;
     throw new Error(msg || t("msUnknown"));
   }
-  return { raw, size: sizeBetween(raw && raw.points, mode) };
+}
+/** Two tapped points: { raw, size }, where size is whole cm (null when both taps landed in one spot), or null when cancelled. */
+async function measure(mode) {
+  const raw = await openCamera(mode);
+  return raw && { raw, size: sizeBetween(raw.points, mode) };
 }
 
 /**
@@ -103,4 +106,88 @@ export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, debugOn 
     dlg.close();
     (high() ? onHeight : onGap)(cms);
   });
+}
+
+/* ---------- a room, tapped corner by corner: for phones without LiDAR ---------- */
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const DRIFT = 5; // cm: an outline that misses its own first corner by more is worth checking
+
+/** Opens the camera to tap a room. Resolves with { raw, tapped }, where tapped is null without a usable outline, or with null when cancelled. */
+export async function tapRoom() {
+  const raw = await openCamera("corners");
+  return raw && { raw, tapped: tappedRoom(raw) };
+}
+
+/** The outline from above, longest wall level, with its walls numbered as in the list under it. */
+function outlineSvg(P, openings) {
+  const n = P.length, E = P.map((p, i) => [p, P[(i + 1) % n]]);
+  const [a, b] = E.reduce((m, e) => (floorDistance(...e) > floorDistance(...m) ? e : m));
+  let deg = Math.atan2(b.z - a.z, b.x - a.x); deg -= (Math.PI / 2) * Math.round(deg / (Math.PI / 2));
+  const c = Math.cos(deg), s = Math.sin(deg), flat = (p) => [p.x * c + p.z * s, p.z * c - p.x * s];
+  const F = P.map(flat), xs = F.map((p) => p[0]), ys = F.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, u = Math.max(w, h) / 100, pad = 11 * u, r = (v) => Math.round(v * 10) / 10;
+  const way = F.reduce((t, p, i) => { const q = F[(i + 1) % n]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) < 0 ? -1 : 1;
+  const line = ([p, q], cls) => `<line class="${cls}" x1="${r(p[0])}" y1="${r(p[1])}" x2="${r(q[0])}" y2="${r(q[1])}"/>`;
+  return `<svg class="tapplan" viewBox="${r(x0 - pad)} ${r(y0 - pad)} ${r(w + 2 * pad)} ${r(h + 2 * pad)}" style="--u:${r(u * 10) / 10}px" aria-hidden="true">
+    <path d="M${F.map((p) => `${r(p[0])} ${r(p[1])}`).join("L")}Z"/>
+    ${openings.map((o) => line(openingEnds(P, o).map(flat), o.kind)).join("")}
+    ${F.map((p, i) => { const q = F[(i + 1) % n], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      return `<text x="${r((p[0] + q[0]) / 2 + (way * (q[1] - p[1]) / len) * 6 * u)}" y="${r((p[1] + q[1]) / 2 - (way * (q[0] - p[0]) / len) * 6 * u)}">${i + 1}</text>`; }).join("")}</svg>`;
+}
+
+/**
+ * What was tapped, before it becomes a room: its outline, size, ceiling, doors and windows. Each wall's length can be
+ * typed over from a tape measure. `old` is the room being measured again, or null for a new one.
+ */
+export function reviewTapped({ raw, tapped, old = null, debug = false, toast = () => {}, onAdd, onAgain }) {
+  let corners, square = true, room = null;
+  const reset = () => { corners = square ? squareUp(tapped.corners) || tapped.corners : tapped.corners; };
+  // Squaring drops a corner tapped twice; the doors are counted by wall, so then the outline stays as tapped.
+  const sameWalls = () => { if (corners.length !== tapped.corners.length) corners = tapped.corners; };
+  const build = (P) => toRoom(P, tapped.openings.map((o) => { const [a, b] = openingEnds(P, o); return { kind: o.kind, a, b }; }), tapped.height, NAMES);
+  reset(); sameWalls();
+  const { card, close } = sheet(t("scCaptured"), `<h2>${t("scCaptured")}</h2>
+    ${old ? "" : `<label class="field">${t("roomName")}<input data-name dir="auto" maxlength="40"></label>`}
+    <div data-plan></div>
+    ${tapped.drift > DRIFT ? `<p class="fine drift">${t("crDrift", { size: cm(Math.round(tapped.drift)) })}</p>` : ""}
+    <dl class="kv" data-facts></dl>
+    <label class="toggle"><input type="checkbox" data-square checked> ${t("crSquare")}</label>
+    <p class="fine">${t("crTape")}</p>
+    <div class="walllens" data-walls></div>
+    <p class="err" data-err role="alert"></p>
+    <button class="btn primary big" type="button" data-add>${t(old ? "crCompare" : "addRoomBtn")}</button>
+    <button class="btn big" type="button" data-again>${t("msAgain")}</button>
+    <button class="linkbtn" type="button" data-cancel>${t("scCancel")}</button>
+    ${debug ? `<button class="linkbtn" type="button" data-details>${t("nsDetails")}</button>` : ""}`, () => close());
+  const $ = (s) => card.querySelector(s);
+  const render = () => {
+    room = build(corners);
+    $("[data-add]").disabled = !room;
+    $("[data-err]").textContent = room ? "" : t("crBadOutline");
+    $("[data-plan]").innerHTML = outlineSvg(corners, tapped.openings);
+    $("[data-facts]").innerHTML = room ? [["scWidth", cm(room.w)], ["scDepth", cm(room.d)], ...(room.h ? [["scCeiling", cm(room.h)]] : []),
+      ["scFloorArea", `${(floorArea(room) / 10000).toFixed(1)} ${m2}`], ["scDoors", room.doors.length], ["scWindows", room.windows.length]]
+      .map(([k, v]) => `<dt>${t(k)}</dt><dd class="mono">${v}</dd>`).join("") : "";
+    corners.forEach((p, i) => { const el = $(`[data-wall="${i}"]`); if (el) el.value = Math.round(floorDistance(p, corners[(i + 1) % corners.length])); });
+  };
+  $("[data-walls]").innerHTML = corners.map((_, i) => `<label class="field">${esc(t("crWall", { n: i + 1 }))}<input class="num" type="number" inputmode="numeric" data-wall="${i}"></label>`).join("");
+  render();
+  if (!old) $("[data-name]").value = room ? room.name : t("roomFallback");
+  $("[data-walls]").addEventListener("change", (e) => {
+    const next = setWall(corners, +e.target.dataset.wall, Math.round(+e.target.value));
+    if (next && build(next)) { corners = next; render(); return; }
+    render();
+    $("[data-err]").textContent = t("crBadWall");
+  });
+  $("[data-square]").onchange = (e) => { square = e.target.checked; reset(); sameWalls(); render(); };
+  $("[data-add]").onclick = () => {
+    if (!room) return;
+    const name = old ? old.name : $("[data-name]").value.trim().slice(0, 40) || room.name;
+    close();
+    // Tapping corners finds no furniture, and a skipped ceiling isn't a missing one: a room measured again keeps both.
+    onAdd({ ...room, name, ...(old && { items: old.items.filter((i) => i.scanned), ...(!room.h && old.h && { h: old.h }) }) });
+  };
+  $("[data-again]").onclick = () => { close(); onAgain(); };
+  $("[data-cancel]").onclick = () => close();
+  if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, room }, toast);
 }

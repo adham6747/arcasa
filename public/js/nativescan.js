@@ -43,7 +43,7 @@ export function toggleDebug() {
 }
 
 /** Names in the user's language: what the scanner recognised, and the room it guessed from that. */
-const NAMES = {
+export const NAMES = {
   pieceName: (c) => t("rp_" + c),
   roomName: (k) => (ROOM_TYPES[k] ? roomTypeName(k, ROOM_TYPES[k]) : t("rm_" + k)),
 };
@@ -67,7 +67,7 @@ export async function runRoomPlan() {
 }
 
 /** A full-screen card over the app, like the sandbox scanner's. Returns the card and a close function. */
-function sheet(label, html, onEscape) {
+export function sheet(label, html, onEscape) {
   const back = document.activeElement;
   const root = document.createElement("div");
   root.className = "scanner scanreview";
@@ -156,8 +156,8 @@ export function reviewRescan({ old, raw, room, debug = false, toast = () => {}, 
     <dl class="kv"><dt>${t("scWidth")}</dt><dd class="mono">${pair(c.w, true)}</dd><dt>${t("scDepth")}</dt><dd class="mono">${pair(c.d, true)}</dd>
       ${c.h[1] != null ? `<dt>${t("scCeiling")}</dt><dd class="mono">${pair(c.h, true)}</dd>` : ""}
       <dt>${t("scDoors")}</dt><dd class="mono">${pair(c.doors)}</dd><dt>${t("scWindows")}</dt><dd class="mono">${pair(c.windows)}</dd>
-      <dt>${t("scFurnFound")}</dt><dd class="mono">${c.found}</dd></dl>
-    <p class="fine">${t("rsNote")}</p>
+      ${room.source === "corners" ? "" : `<dt>${t("scFurnFound")}</dt><dd class="mono">${c.found}</dd>`}</dl>
+    <p class="fine">${t(room.source === "corners" ? "crRescanNote" : "rsNote")}</p>
     <button class="btn primary big" type="button" data-update>${t("rsUpdate")}</button>
     <button class="btn big" type="button" data-keepold>${t("rsKeepOld")}</button>
     ${detailsBtn(debug)}`, () => close());

@@ -14,6 +14,8 @@ import Capacitor
 ///     floor's height, so the second lands on the floor even when furniture covers it. mode "height": a point on the
 ///     floor, then the top, which only moves straight up from it and stops at the ceiling once ARKit has found that
 ///     (then the top's `on` is "ceiling").
+///     mode "corners": a whole room, tapped corner by corner (ARCornersViewController). It resolves with
+///     { mode, corners: [{ x, y, z, walls? }], close?, height?, openings: [{ kind, wall, a, b }], floorY, source, lidar }.
 ///     resolves with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
 @objc(ARMeasurePlugin)
@@ -44,13 +46,16 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("The camera couldn't open.")
                 return
             }
-            let screen = ARMeasureViewController(mode: mode, labels: labels) { outcome in
+            let finish: (ARMeasureOutcome) -> Void = { outcome in
                 switch outcome {
                 case .done(let result): call.resolve(result)
                 case .cancelled: call.reject("cancelled", "cancelled")
                 case .failed(let message): call.reject(message)
                 }
             }
+            let screen: ARMeasureViewController = mode == .corners
+                ? ARCornersViewController(mode: mode, labels: labels, finish: finish)
+                : ARMeasureViewController(mode: mode, labels: labels, finish: finish)
             presenter.present(screen, animated: true)
         }
     }
@@ -60,6 +65,7 @@ enum ARMeasureMode: String {
     case distance
     case floor
     case height
+    case corners
 }
 
 /// The words on the screen, sent by the web app in the user's language, with English to fall back on.
@@ -82,8 +88,15 @@ struct ARMeasureLabels {
     let dark: String
     let texture: String
     let noCamera: String
+    private let given: JSObject
+
+    /// A word only one tool uses.
+    func more(_ key: String, _ fallback: String) -> String {
+        return (given[key] as? String) ?? fallback
+    }
 
     init(_ given: JSObject) {
+        self.given = given
         func text(_ key: String, _ fallback: String) -> String {
             return (given[key] as? String) ?? fallback
         }
@@ -119,47 +132,47 @@ enum ARMeasureOutcome {
 ///
 /// `sceneReconstruction` and `sceneDepth` stay off, so the tool is the same on phones without LiDAR. On a phone that
 /// has it, ARKit still uses LiDAR by itself to find surfaces; the result says so in `lidar`.
-final class ARMeasureViewController: UIViewController, ARSessionDelegate {
-    private struct Spot {
+class ARMeasureViewController: UIViewController, ARSessionDelegate {
+    fileprivate struct Spot {
         let position: simd_float3 // metres
         let on: String // what the crosshair hit: "plane", "estimated", "floor", "above" or "ceiling"
     }
 
-    private static let needed = 2 // points in a gap or a height
-    private static let farthest: Float = 10 // metres: past this, aiming at the floor is too shallow to trust
-    private static let steepest: Float = 0.34 // the cosine of 70 degrees: looking up more steeply, a small tilt is a big error
-    private static let snap: Float = 0.12 // metres: aiming this close under the ceiling means the ceiling
-    private static let found = UIColor(red: 0.45, green: 0.85, blue: 0.5, alpha: 1)
-    private static let gold = UIColor(red: 0.827, green: 0.663, blue: 0.424, alpha: 1)
-    private static let shade = UIColor(white: 0.07, alpha: 0.8)
+    fileprivate static let needed = 2 // points in a gap or a height
+    fileprivate static let farthest: Float = 10 // metres: past this, aiming at the floor is too shallow to trust
+    fileprivate static let steepest: Float = 0.34 // the cosine of 70 degrees: looking up more steeply, a small tilt is a big error
+    fileprivate static let snap: Float = 0.12 // metres: aiming this close under the ceiling means the ceiling
+    fileprivate static let found = UIColor(red: 0.45, green: 0.85, blue: 0.5, alpha: 1)
+    fileprivate static let gold = UIColor(red: 0.827, green: 0.663, blue: 0.424, alpha: 1)
+    fileprivate static let shade = UIColor(white: 0.07, alpha: 0.8)
 
-    private let mode: ARMeasureMode
-    private let labels: ARMeasureLabels
-    private let finish: (ARMeasureOutcome) -> Void
+    fileprivate let mode: ARMeasureMode
+    fileprivate let labels: ARMeasureLabels
+    fileprivate let finish: (ARMeasureOutcome) -> Void
 
-    private let arView = ARSCNView(frame: .zero)
-    private let coaching = ARCoachingOverlayView()
-    private let crosshair = UIImageView(image: UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .light)))
-    private let hintLabel = UILabel()
-    private let readoutLabel = UILabel()
-    private var readoutBox: UIView!
-    private var bottom: UIStackView!
-    private var addButton: UIButton!
-    private var undoButton: UIButton!
-    private var doneButton: UIButton!
+    fileprivate let arView = ARSCNView(frame: .zero)
+    fileprivate let coaching = ARCoachingOverlayView()
+    fileprivate let crosshair = UIImageView(image: UIImage(systemName: "plus", withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .light)))
+    fileprivate let hintLabel = UILabel()
+    fileprivate let readoutLabel = UILabel()
+    fileprivate var readoutBox: UIView!
+    fileprivate var bottom: UIStackView!
+    fileprivate var addButton: UIButton!
+    fileprivate var undoButton: UIButton!
+    fileprivate var doneButton: UIButton!
 
-    private let aimDot = ARMeasureViewController.makeDot()
-    private let line = ARMeasureViewController.makeLine()
-    private var dots: [SCNNode] = []
+    fileprivate let aimDot = ARMeasureViewController.makeDot()
+    fileprivate let line = ARMeasureViewController.makeLine()
+    fileprivate var dots: [SCNNode] = []
 
-    private var points: [Spot] = []
-    private var aim: Spot? // where Add point would put the next one
-    private var aimedAt: TimeInterval = 0
-    private var onCeiling = false // whether the line is drawn as stopped at the ceiling
-    private var floorY: Float? // metres; set by the first point, when that's on the floor
-    private var started = false
-    private var finished = false
-    private var wasIdleTimerDisabled = false
+    fileprivate var points: [Spot] = []
+    fileprivate var aim: Spot? // where Add point would put the next one
+    fileprivate var aimedAt: TimeInterval = 0
+    fileprivate var onCeiling = false // whether the line is drawn as stopped at the ceiling
+    fileprivate var floorY: Float? // metres; set by the first point, when that's on the floor
+    fileprivate var started = false
+    fileprivate var finished = false
+    fileprivate var wasIdleTimerDisabled = false
 
     init(mode: ARMeasureMode, labels: ARMeasureLabels, finish: @escaping (ARMeasureOutcome) -> Void) {
         self.mode = mode
@@ -171,7 +184,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     }
 
     /// Whether the first point has to be on the floor.
-    private var fromFloor: Bool { return mode != .distance }
+    fileprivate var fromFloor: Bool { return mode != .distance }
 
     required init?(coder: NSCoder) {
         fatalError("ARMeasureViewController is made in code")
@@ -219,7 +232,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     }
 
     /// Starts from nothing: the points so far belong to the old map of the room, so they go too.
-    private func startTracking() {
+    fileprivate func startTracking() {
         points.removeAll()
         aim = nil
         floorY = nil
@@ -247,7 +260,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     }
 
     /// What's wrong with the tracking, in the user's words, or nil when it's good enough to measure.
-    private func trackingWarning(_ frame: ARFrame) -> String? {
+    fileprivate func trackingWarning(_ frame: ARFrame) -> String? {
         switch frame.camera.trackingState {
         case .normal:
             return nil
@@ -268,7 +281,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     }
 
     /// Where the crosshair lands.
-    private func findSpot(eye: simd_float3) -> Spot? {
+    fileprivate func findSpot(eye: simd_float3) -> Spot? {
         let centre = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
 
         if mode == .height, let base = points.first?.position {
@@ -304,7 +317,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     /// How high the crosshair points on the upright line over `base`. No surface is needed up there, so a plain ceiling
     /// is no problem. The line of sight is carried on to an upright sheet through `base` that faces the phone.
     /// Once the ceiling has been found, the line stops exactly there, however far past it the phone points.
-    private func findTop(above base: simd_float3, from centre: CGPoint, eye: simd_float3) -> Spot? {
+    fileprivate func findTop(above base: simd_float3, from centre: CGPoint, eye: simd_float3) -> Spot? {
         guard let ray = arView.raycastQuery(from: centre, allowing: .estimatedPlane, alignment: .any) else { return nil }
         let sight = simd_normalize(ray.direction)
         let across = simd_float2(base.x - ray.origin.x, base.z - ray.origin.z)
@@ -322,7 +335,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     }
 
     /// The height of the ceiling ARKit has found nearest to straight above `base`, or nil. With LiDAR it's found faster.
-    private func ceilingHeight(over base: simd_float3, eye: simd_float3) -> Float? {
+    fileprivate func ceilingHeight(over base: simd_float3, eye: simd_float3) -> Float? {
         var best: (sure: Bool, off: Float, y: Float)?
         for case let plane as ARPlaneAnchor in arView.session.currentFrame?.anchors ?? [] where plane.alignment == .horizontal {
             let sure: Bool
@@ -345,17 +358,17 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         return best?.y
     }
 
-    private static func position(_ t: simd_float4x4) -> simd_float3 {
+    fileprivate static func position(_ t: simd_float4x4) -> simd_float3 {
         return simd_float3(t.columns.3.x, t.columns.3.y, t.columns.3.z)
     }
 
-    private static func usable(_ p: simd_float3) -> Bool {
+    fileprivate static func usable(_ p: simd_float3) -> Bool {
         return p.x.isFinite && p.y.isFinite && p.z.isFinite
     }
 
     // MARK: drawing in the room
 
-    private static func paint() -> SCNMaterial {
+    fileprivate static func paint() -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .constant
         material.diffuse.contents = gold
@@ -363,19 +376,19 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         return material
     }
 
-    private static func makeDot() -> SCNNode {
+    fileprivate static func makeDot() -> SCNNode {
         let ball = SCNSphere(radius: 0.006)
         ball.materials = [paint()]
         return SCNNode(geometry: ball)
     }
 
-    private static func makeLine() -> SCNNode {
+    fileprivate static func makeLine() -> SCNNode {
         let rod = SCNCylinder(radius: 0.002, height: 1)
         rod.materials = [paint()]
         return SCNNode(geometry: rod)
     }
 
-    private func draw(eye: simd_float3) {
+    fileprivate func draw(eye: simd_float3) {
         // Farther dots are drawn bigger, so they look the same size on the screen.
         func size(_ p: simd_float3) -> Float { return max(0.4, simd_distance(eye, p)) }
 
@@ -404,23 +417,32 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
             aimDot.simdScale = simd_float3(repeating: size(aim.position))
         }
 
-        guard let (a, b) = ends, simd_distance(a, b) > 0.005 else {
+        guard let (a, b) = ends else {
             line.isHidden = true
+            return
+        }
+        lay(line, from: a, to: b, eye: eye)
+    }
+
+    /// Stretches a rod between two points; hides it when they're in one spot.
+    fileprivate func lay(_ rod: SCNNode, from a: simd_float3, to b: simd_float3, eye: simd_float3) {
+        guard simd_distance(a, b) > 0.005 else {
+            rod.isHidden = true
             return
         }
         // The rod stands along y and looks the same both ways up, so it's only ever turned towards the upper half.
         var direction = simd_normalize(b - a)
         if direction.y < 0 { direction = -direction }
         let middle = (a + b) / 2
-        let thick = size(middle)
-        line.simdPosition = middle
-        line.simdOrientation = simd_quatf(from: simd_float3(0, 1, 0), to: direction)
-        line.simdScale = simd_float3(thick, simd_distance(a, b), thick)
-        line.isHidden = false
+        let thick = max(0.4, simd_distance(eye, middle))
+        rod.simdPosition = middle
+        rod.simdOrientation = simd_quatf(from: simd_float3(0, 1, 0), to: direction)
+        rod.simdScale = simd_float3(thick, simd_distance(a, b), thick)
+        rod.isHidden = false
     }
 
     /// Both ends of the gap or height: the two points, or the first one and the spot being aimed at.
-    private var ends: (simd_float3, simd_float3)? {
+    fileprivate var ends: (simd_float3, simd_float3)? {
         guard let a = points.first?.position else { return nil }
         if points.count > 1 { return (a, points[1].position) }
         guard let b = aim?.position else { return nil }
@@ -429,7 +451,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
 
     // MARK: controls
 
-    private func layOutControls() {
+    fileprivate func layOutControls() {
         let cancel = pill(labels.cancel, background: Self.shade, text: .white) { [weak self] in self?.close(.cancelled) }
         doneButton = pill(labels.done, background: Self.gold, text: UIColor(white: 0.07, alpha: 1)) { [weak self] in self?.doneTapped() }
         undoButton = pill(labels.undo, background: Self.shade, text: .white) { [weak self] in self?.undoTapped() }
@@ -473,7 +495,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         ])
     }
 
-    private func style(_ label: UILabel, _ font: UIFont) {
+    fileprivate func style(_ label: UILabel, _ font: UIFont) {
         label.font = font
         label.adjustsFontForContentSizeCategory = true
         label.textColor = .white
@@ -481,7 +503,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         label.numberOfLines = 0
     }
 
-    private func boxed(_ label: UILabel) -> UIView {
+    fileprivate func boxed(_ label: UILabel) -> UIView {
         let box = UIStackView(arrangedSubviews: [label])
         box.isLayoutMarginsRelativeArrangement = true
         box.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
@@ -491,7 +513,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         return box
     }
 
-    private func pill(_ title: String, background: UIColor, text: UIColor, action: @escaping () -> Void) -> UIButton {
+    fileprivate func pill(_ title: String, background: UIColor, text: UIColor, action: @escaping () -> Void) -> UIButton {
         var c = UIButton.Configuration.filled()
         c.title = title
         c.baseBackgroundColor = background
@@ -502,7 +524,7 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     }
 
     /// Runs on every frame, so it only touches what changed.
-    private func refresh(warning: String?) {
+    fileprivate func refresh(warning: String?) {
         // While Apple's coaching is up it has the screen to itself, unless both points are placed: then Done must show.
         let full = points.count >= Self.needed
         let coached = coaching.isActive && !full
@@ -537,22 +559,22 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     }
 
     /// What to do next while the crosshair is on something. For a height it also says what that is.
-    private var aimHint: String {
+    fileprivate var aimHint: String {
         guard mode == .height, let aim = aim else { return points.isEmpty ? labels.first : labels.second }
         guard let base = points.first?.position else { return aim.on == "floor" ? labels.floorFound : labels.first }
         if aim.on == "ceiling" { return labels.ceilingFound }
         return aim.position.y - base.y > 1.9 ? labels.noCeiling : labels.second
     }
 
-    private func show(_ v: UIView, _ on: Bool) {
+    fileprivate func show(_ v: UIView, _ on: Bool) {
         if v.isHidden == on { v.isHidden = !on }
     }
 
-    private func enable(_ button: UIButton, _ on: Bool) {
+    fileprivate func enable(_ button: UIButton, _ on: Bool) {
         if button.isEnabled != on { button.isEnabled = on }
     }
 
-    private func addTapped() {
+    fileprivate func addTapped() {
         guard !finished, points.count < Self.needed, let spot = aim else { return }
         if fromFloor && points.isEmpty { floorY = spot.position.y }
         points.append(spot)
@@ -560,13 +582,13 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
-    private func undoTapped() {
+    fileprivate func undoTapped() {
         guard !finished, !points.isEmpty else { return }
         points.removeLast()
         if points.isEmpty { floorY = nil }
     }
 
-    private func doneTapped() {
+    fileprivate func doneTapped() {
         guard points.count >= Self.needed else { return }
         var result: [String: Any] = [
             "mode": mode.rawValue,
@@ -581,12 +603,12 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
     }
 
     /// Centimetres to a hundredth. Always finite, because NaN can't cross to JavaScript.
-    private static func cm(_ metres: Float) -> Double {
+    fileprivate static func cm(_ metres: Float) -> Double {
         let v = Double(metres) * 100
         return v.isFinite ? (v * 100).rounded() / 100 : 0
     }
 
-    private func close(_ outcome: ARMeasureOutcome) {
+    fileprivate func close(_ outcome: ARMeasureOutcome) {
         guard !finished else { return }
         finished = true
         arView.session.pause()
@@ -609,5 +631,432 @@ final class ARMeasureViewController: UIViewController, ARSessionDelegate {
         } else {
             close(.failed(error.localizedDescription))
         }
+    }
+}
+
+/// A whole room, tapped corner by corner, for phones without LiDAR. Three steps: the corners in order (one hidden by
+/// furniture is found from two taps on each wall beside it), the ceiling, then both sides of each door and window.
+/// The last two are read off the walls' known lines, so white walls and glass are no problem.
+final class ARCornersViewController: ARMeasureViewController {
+    private enum Step {
+        case corners, ceiling, openings
+    }
+
+    private struct Corner {
+        let position: simd_float3
+        let taps: [simd_float3] // on the walls beside it, when it was hidden
+    }
+
+    private struct Opening {
+        let kind: String
+        let wall: Int // from corner `wall` to the next
+        let a: simd_float3
+        let b: simd_float3
+    }
+
+    private static let near: Float = 0.2 // metres: aiming this close to the first corner means that corner
+    private static let apart: Float = 0.2 // two taps closer than this don't say which way a wall runs (as in measure.js)
+    private static let narrowest: Float = 0.3 // a door or window
+    private static let most = 40 // corners
+
+    private var step = Step.corners
+    private var corners: [Corner] = []
+    private var hidden = false // the next corner is behind something
+    private var taps: [simd_float3] = []
+    private var badCorner = false
+    private var landed = simd_float3() // where the crosshair really was when it snapped to the first corner
+    private var closedAt: simd_float3?
+    private var ceiling: Float? // metres
+    private var openings: [Opening] = []
+    private var opened: (wall: Int, at: simd_float3)? // one side of the opening being tapped
+    private var aimedWall = 0
+
+    private var rods: [SCNNode] = []
+    private var balls: [SCNNode] = []
+    private var hiddenButton: UIButton!
+    private var kindPicker: UISegmentedControl!
+
+    override fileprivate func startTracking() {
+        step = .corners
+        corners.removeAll()
+        hidden = false
+        taps.removeAll()
+        badCorner = false
+        closedAt = nil
+        ceiling = nil
+        openings.removeAll()
+        opened = nil
+        coaching.activatesAutomatically = true
+        super.startTracking()
+    }
+
+    // MARK: aiming
+
+    override fileprivate func findSpot(eye: simd_float3) -> Spot? {
+        switch step {
+        case .corners:
+            if hidden { return findWallSpot() }
+            guard corners.count < Self.most, let spot = super.findSpot(eye: eye) else {
+                return nil
+            }
+            if corners.count >= 3, let first = corners.first?.position, Self.along(first, spot.position) < Self.near {
+                landed = spot.position
+                return Spot(position: first, on: "first")
+            }
+            return spot
+        case .ceiling:
+            return findCeiling(eye: eye)
+        case .openings:
+            guard let hit = wallHit(only: opened?.wall), let floorY = floorY,
+                  hit.at.y > floorY - 0.3, hit.at.y < (ceiling ?? floorY + 4) + 0.3 else { return nil }
+            aimedWall = hit.wall
+            return Spot(position: hit.at, on: "wall")
+        }
+    }
+
+    /// A spot on a wall beside a hidden corner, at any height.
+    private func findWallSpot() -> Spot? {
+        let centre = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
+        for target in [ARRaycastQuery.Target.existingPlaneGeometry, .estimatedPlane] {
+            guard let query = arView.raycastQuery(from: centre, allowing: target, alignment: .vertical),
+                  let hit = arView.session.raycast(query).first else { continue }
+            let position = Self.position(hit.worldTransform)
+            if Self.usable(position) { return Spot(position: position, on: "wall") }
+        }
+        return nil
+    }
+
+    /// The ceiling ARKit has found, or else the height at which the crosshair meets a wall.
+    private func findCeiling(eye: simd_float3) -> Spot? {
+        guard let floorY = floorY, let ray = sight() else { return nil }
+        let hit = wallHit()
+        let under = simd_float3(hit?.at.x ?? eye.x, floorY, hit?.at.z ?? eye.z)
+        if let found = ceilingHeight(over: under, eye: eye), hit.map({ $0.at.y > found - Self.snap }) ?? (ray.direction.y > 0.5) {
+            return Spot(position: simd_float3(under.x, found, under.z), on: "ceiling")
+        }
+        guard let top = hit?.at, top.y > floorY + 1.5, top.y < floorY + 6 else { return nil }
+        return Spot(position: top, on: "above")
+    }
+
+    private func sight() -> (origin: simd_float3, direction: simd_float3)? {
+        let centre = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
+        guard let ray = arView.raycastQuery(from: centre, allowing: .estimatedPlane, alignment: .any) else { return nil }
+        return (ray.origin, simd_normalize(ray.direction))
+    }
+
+    /// Where the line of sight meets the nearest wall of the outline, or the given one (then never past its ends).
+    private func wallHit(only: Int? = nil) -> (wall: Int, at: simd_float3)? {
+        guard corners.count >= 3, let ray = sight() else { return nil }
+        var best: (wall: Int, at: simd_float3, far: Float)?
+        for i in corners.indices where only == nil || only == i {
+            let a = corners[i].position
+            let b = corners[(i + 1) % corners.count].position
+            let run = simd_float2(b.x - a.x, b.z - a.z)
+            let length = simd_length(run)
+            guard length > 0.05 else { continue }
+            let across = simd_float2(-run.y, run.x) / length
+            let toward = ray.direction.x * across.x + ray.direction.z * across.y
+            guard abs(toward) > 0.05 else { continue }
+            let far = ((a.x - ray.origin.x) * across.x + (a.z - ray.origin.z) * across.y) / toward
+            guard far > 0, far < 2 * Self.farthest else { continue }
+            let p = ray.origin + ray.direction * far
+            let part = ((p.x - a.x) * run.x + (p.z - a.z) * run.y) / (length * length)
+            guard only != nil || (part >= 0 && part <= 1) else { continue }
+            let kept = min(max(part, 0), 1)
+            let at = simd_float3(a.x + run.x * kept, p.y, a.z + run.y * kept)
+            guard Self.usable(at), far < (best?.far ?? .infinity) else { continue }
+            best = (i, at, far)
+        }
+        return best.map { ($0.wall, $0.at) }
+    }
+
+    /// The distance seen from above.
+    private static func along(_ a: simd_float3, _ b: simd_float3) -> Float {
+        return simd_length(simd_float2(b.x - a.x, b.z - a.z))
+    }
+
+    /// Where the walls through a, b and through c, d meet, to draw it. measure.js works it out again from the taps.
+    private static func crossing(_ t: [simd_float3], floor: Float) -> simd_float3? {
+        let u = simd_normalize(simd_float2(t[1].x - t[0].x, t[1].z - t[0].z))
+        let v = simd_normalize(simd_float2(t[3].x - t[2].x, t[3].z - t[2].z))
+        let cross = u.x * v.y - u.y * v.x
+        guard abs(cross) > 0.1737 else { return nil } // the sine of 10 degrees, rounded up
+        let k = ((t[2].x - t[0].x) * v.y - (t[2].z - t[0].z) * v.x) / cross
+        let p = simd_float3(t[0].x + k * u.x, floor, t[0].z + k * u.y)
+        return usable(p) && simd_distance(p, t[0]) < 2 * farthest ? p : nil
+    }
+
+    // MARK: drawing in the room
+
+    override fileprivate func draw(eye: simd_float3) {
+        var lines: [(simd_float3, simd_float3, UIColor)] = []
+        var spots = corners.map { $0.position } + taps
+        for (a, b) in zip(corners, corners.dropFirst()) { lines.append((a.position, b.position, Self.gold)) }
+        if let first = corners.first?.position, let last = corners.last?.position {
+            if step != .corners {
+                lines.append((last, first, Self.gold))
+            } else if !hidden, let aim = aim {
+                lines.append((last, aim.position, Self.gold))
+            }
+        }
+        if let floorY = floorY {
+            func onFloor(_ p: simd_float3) -> simd_float3 { return simd_float3(p.x, floorY + 0.01, p.z) }
+            for o in openings { lines.append((onFloor(o.a), onFloor(o.b), Self.found)) }
+            if let opened = opened {
+                spots.append(opened.at)
+                if let aim = aim { lines.append((onFloor(opened.at), onFloor(aim.position), Self.found)) }
+            }
+            if step == .ceiling, let aim = aim {
+                lines.append((onFloor(aim.position), aim.position, aim.on == "ceiling" ? Self.found : Self.gold))
+            }
+        }
+
+        while rods.count < lines.count {
+            let rod = Self.makeLine()
+            arView.scene.rootNode.addChildNode(rod)
+            rods.append(rod)
+        }
+        for (i, rod) in rods.enumerated() {
+            guard i < lines.count else {
+                rod.isHidden = true
+                continue
+            }
+            rod.geometry?.firstMaterial?.diffuse.contents = lines[i].2
+            lay(rod, from: lines[i].0, to: lines[i].1, eye: eye)
+        }
+
+        while balls.count < spots.count {
+            let ball = Self.makeDot()
+            arView.scene.rootNode.addChildNode(ball)
+            balls.append(ball)
+        }
+        for (i, ball) in balls.enumerated() {
+            ball.isHidden = i >= spots.count
+            if i < spots.count { put(ball, at: spots[i], eye: eye) }
+        }
+
+        let snapped = aim?.on == "ceiling" || aim?.on == "first"
+        if snapped != onCeiling {
+            onCeiling = snapped
+            aimDot.geometry?.firstMaterial?.diffuse.contents = snapped ? Self.found : Self.gold
+            if snapped { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
+        }
+        aimDot.isHidden = aim == nil
+        if let aim = aim { put(aimDot, at: aim.position, eye: eye) }
+    }
+
+    private func put(_ node: SCNNode, at p: simd_float3, eye: simd_float3) {
+        node.simdPosition = p
+        node.simdScale = simd_float3(repeating: max(0.4, simd_distance(eye, p)))
+    }
+
+    // MARK: controls
+
+    override fileprivate func layOutControls() {
+        super.layOutControls()
+        hiddenButton = pill(labels.more("cBehind", "Corner is hidden"), background: Self.shade, text: .white) { [weak self] in
+            self?.hiddenTapped()
+        }
+        kindPicker = UISegmentedControl(items: [labels.more("door", "Door"), labels.more("window", "Window")])
+        kindPicker.selectedSegmentIndex = 0
+        kindPicker.overrideUserInterfaceStyle = .dark
+        kindPicker.backgroundColor = Self.shade
+        bottom.insertArrangedSubview(hiddenButton, at: 2)
+        bottom.insertArrangedSubview(kindPicker, at: 3)
+        kindPicker.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        kindPicker.widthAnchor.constraint(greaterThanOrEqualToConstant: 220).isActive = true
+    }
+
+    override fileprivate func refresh(warning: String?) {
+        // Once there's a corner, everything stays on the screen: the coaching must never hide work already done.
+        let coached = coaching.isActive && corners.isEmpty
+        show(crosshair, !coached)
+        show(bottom, !coached)
+        show(doneButton, !coached)
+        show(hiddenButton, step == .corners && !corners.isEmpty)
+        show(kindPicker, step == .openings && opened == nil)
+        title(hiddenButton, hidden ? labels.more("cSeen", "I can see the corner") : labels.more("cBehind", "Corner is hidden"))
+
+        switch step {
+        case .corners: title(doneButton, labels.more("next", "Next"))
+        case .ceiling: title(doneButton, labels.more("skip", "Skip"))
+        case .openings: title(doneButton, labels.done)
+        }
+
+        let hint = warning ?? stepHint
+        if hintLabel.text != hint { hintLabel.text = hint }
+        let length = measured.map { metres -> String in
+            let cm = Int(((Double(metres) * 1000).rounded() / 10).rounded(.down))
+            return labels.length.replacingOccurrences(of: "{n}", with: String(cm))
+        }
+        if readoutLabel.text != length { readoutLabel.text = length }
+        show(readoutBox, length != nil)
+
+        enable(addButton, aim != nil)
+        enable(undoButton, !corners.isEmpty)
+        enable(doneButton, step == .corners ? corners.count >= 3 && !hidden : opened == nil)
+    }
+
+    private func title(_ button: UIButton, _ text: String) {
+        if button.configuration?.title != text { button.configuration?.title = text }
+    }
+
+    private var stepHint: String {
+        switch step {
+        case .corners:
+            if badCorner { return labels.more("cBad", "Those walls don't meet in a corner. Tap both walls again.") }
+            if hidden {
+                return taps.count < 2
+                    ? labels.more("cWallA", "Tap two spots, well apart, on the wall you are following.")
+                    : labels.more("cWallB", "Now tap two spots, well apart, on the wall after the hidden corner.")
+            }
+            guard let aim = aim else { return labels.noSurface }
+            if aim.on == "first" { return labels.more("cClose", "This is the first corner. Tap Add point to finish the outline.") }
+            return corners.isEmpty
+                ? labels.more("cFirst", "Start at a corner you can see. Aim where the walls meet the floor, then tap Add point.")
+                : labels.more("cNext", "Go round to the next corner, in order. After the last one, tap the first corner again.")
+        case .ceiling:
+            return aim?.on == "ceiling" ? labels.ceilingFound : labels.more("cCeiling", "Aim where a wall meets the ceiling, or tap Skip.")
+        case .openings:
+            return opened == nil
+                ? labels.more("cOpening", "Choose Door or Window, aim at one side of it, then tap Add point. Tap Done when you have them all.")
+                : labels.more("cOpeningEnd", "Now aim at its other side.")
+        }
+    }
+
+    /// What the number on the screen shows: the wall, the ceiling's height or the opening being aimed at.
+    private var measured: Float? {
+        guard let aim = aim else { return nil }
+        switch step {
+        case .corners:
+            guard !hidden, let last = corners.last?.position else { return nil }
+            return Self.along(last, aim.position)
+        case .ceiling:
+            return floorY.map { aim.position.y - $0 }
+        case .openings:
+            return opened.map { Self.along($0.at, aim.position) }
+        }
+    }
+
+    private func hiddenTapped() {
+        guard !finished, step == .corners, !corners.isEmpty else { return }
+        hidden.toggle()
+        taps.removeAll()
+        badCorner = false
+        aim = nil
+    }
+
+    override fileprivate func addTapped() {
+        guard !finished, let spot = aim else { return }
+        switch step {
+        case .corners:
+            if hidden {
+                if taps.count % 2 == 1, let last = taps.last, Self.along(last, spot.position) < Self.apart { return }
+                badCorner = false
+                taps.append(spot.position)
+                if taps.count == 4 {
+                    if let floorY = floorY, let corner = Self.crossing(taps, floor: floorY) {
+                        corners.append(Corner(position: corner, taps: taps))
+                        hidden = false
+                    } else {
+                        badCorner = true
+                    }
+                    taps.removeAll()
+                }
+            } else if spot.on == "first" {
+                closedAt = landed
+                step = .ceiling
+            } else {
+                if let last = corners.last?.position, Self.along(last, spot.position) < 0.05 { return }
+                if corners.isEmpty {
+                    floorY = spot.position.y
+                    coaching.activatesAutomatically = false // from here on the hints do its job
+                    coaching.setActive(false, animated: true)
+                }
+                corners.append(Corner(position: spot.position, taps: []))
+            }
+        case .ceiling:
+            ceiling = spot.position.y
+            step = .openings
+        case .openings:
+            if let from = opened {
+                guard Self.along(from.at, spot.position) >= Self.narrowest else { return }
+                openings.append(Opening(kind: kindPicker.selectedSegmentIndex == 1 ? "window" : "door", wall: from.wall, a: from.at, b: spot.position))
+                opened = nil
+            } else {
+                opened = (aimedWall, spot.position)
+            }
+        }
+        aim = nil
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    /// Takes back the last thing done, back through the steps.
+    override fileprivate func undoTapped() {
+        guard !finished else { return }
+        aim = nil
+        badCorner = false
+        switch step {
+        case .openings:
+            if opened != nil {
+                opened = nil
+            } else if !openings.isEmpty {
+                openings.removeLast()
+            } else {
+                ceiling = nil
+                step = .ceiling
+            }
+        case .ceiling:
+            closedAt = nil
+            step = .corners
+        case .corners:
+            if !taps.isEmpty {
+                taps.removeLast()
+            } else if hidden {
+                hidden = false
+            } else if !corners.isEmpty {
+                corners.removeLast()
+                if corners.isEmpty { floorY = nil }
+            }
+        }
+    }
+
+    /// Next, Skip or Done: on to the next step, and out after the last.
+    override fileprivate func doneTapped() {
+        guard !finished, corners.count >= 3 else { return }
+        aim = nil
+        switch step {
+        case .corners:
+            if !hidden { step = .ceiling }
+        case .ceiling:
+            step = .openings
+        case .openings:
+            if opened == nil { send() }
+        }
+    }
+
+    private func send() {
+        func point(_ p: simd_float3) -> [String: Any] {
+            return ["x": Self.cm(p.x), "y": Self.cm(p.y), "z": Self.cm(p.z)]
+        }
+        var result: [String: Any] = [
+            "mode": mode.rawValue,
+            "corners": corners.map { c -> [String: Any] in
+                var out = point(c.position)
+                if !c.taps.isEmpty { out["walls"] = c.taps.map(point) }
+                return out
+            },
+            "openings": openings.map { o -> [String: Any] in
+                ["kind": o.kind, "wall": o.wall, "a": point(o.a), "b": point(o.b)]
+            },
+            "source": "arkit",
+            "lidar": ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
+        ]
+        if let closedAt = closedAt { result["close"] = point(closedAt) }
+        if let floorY = floorY {
+            result["floorY"] = Self.cm(floorY)
+            if let ceiling = ceiling { result["height"] = Self.cm(ceiling - floorY) }
+        }
+        close(.done(result))
     }
 }

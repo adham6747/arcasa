@@ -768,6 +768,15 @@ body.scanning{overflow:hidden}
 .toggle input{accent-color:var(--ink);width:20px;height:20px}
 /* The iPhone scanner's review and rescan cards (nativescan.js): an ordinary page to scroll and type in. */
 .scanreview{touch-action:manipulation}
+.tapplan{display:block;width:100%;max-height:240px}
+.tapplan path{fill:var(--floor);stroke:var(--wall);stroke-width:calc(var(--u) * 1.6);stroke-linejoin:round}
+.tapplan line{stroke-width:calc(var(--u) * 2.6)}
+.tapplan .door{stroke:var(--bronze)}
+.tapplan .window{stroke:var(--window)}
+.tapplan text{font:500 calc(var(--u) * 6) var(--font);fill:var(--ink-2);text-anchor:middle;dominant-baseline:central}
+.drift{color:var(--tight)}
+.walllens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.walllens input{width:100%;min-width:0}
 .scanjson{width:100%;font-size:var(--fs-s);resize:vertical}
 .inspector .rescan{align-self:flex-start;min-height:44px}
 
