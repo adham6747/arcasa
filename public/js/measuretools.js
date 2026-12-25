@@ -108,7 +108,7 @@ export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, debugOn 
   });
 }
 
-/* ---------- a room, tapped corner by corner: for phones without LiDAR ---------- */
+/* ---------- a room, tapped corner by corner: on any iPhone with ARKit, with or without LiDAR ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DRIFT = 5; // cm: an outline that misses its own first corner by more is worth checking
 

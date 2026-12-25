@@ -5,7 +5,7 @@ import { api, session, LS, publicOrigin, isNativeApp } from "./api.js";
 import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cachedHome } from "./homes.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
-import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn, toggleDebug } from "./nativescan.js";
+import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn } from "./nativescan.js";
 import { canMeasure, setUpMeasure, tapRoom, reviewTapped } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
@@ -478,19 +478,6 @@ function showIdea(o) {
 $("#ideaClose").onclick = () => $("#ideaDlg").close();
 $("#ideaDlg").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $("#acctBtn").onclick = () => { $("#soundOn").checked = soundOn(); $("#acctDlg").showModal(); };
-// Hidden: seven quick taps on the Account title turn Scan details on or off (see nativescan.js). The title says
-// which for a moment, since a toast would sit under the open dialog.
-{
-  let taps = 0, reset = 0;
-  $("#acctTitle").addEventListener("click", (e) => {
-    clearTimeout(reset); reset = setTimeout(() => (taps = 0), 1500);
-    if (++taps < 7) return;
-    taps = 0;
-    const h = e.currentTarget, was = h.textContent;
-    h.textContent = t(toggleDebug() ? "nsDebugOn" : "nsDebugOff");
-    setTimeout(() => (h.textContent = was), 2000);
-  });
-}
 $("#soundOn").addEventListener("change", (e) => setSound(e.target.checked));
 $("#acctClose").onclick = () => $("#acctDlg").close();
 $("#signOut").onclick = () => { $("#acctDlg").close(); session.set(null); LS.del("arcasa.guest"); LS.del("arcasa.lastHome"); showAuth(); };
@@ -1000,8 +987,11 @@ function renderInspector() {
   $("#extraTiles").innerHTML = "";
   el.innerHTML = `<div class="roomfacts"><span class="s num">${esc(t("freeFloor", { area: `${freeArea(r).toFixed(1)} ${m2}` }))} · ${count(n, "piece")}</span><span class="a num">${AED(roomCost(r))}</span></div>
     <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>
-    ${U.canScan ? `<button class="linkbtn rescan" id="rescanBtn" type="button">${t("rescan")}</button>` : ""}`;
+    ${!U.canScan ? "" : U.canTap
+      ? `<div class="rescans"><button class="linkbtn rescan" id="rescanBtn" type="button">${t("rsLidar")}</button><button class="linkbtn rescan" id="rescanTapBtn" type="button">${t("rsCorners")}</button></div>`
+      : `<button class="linkbtn rescan" id="rescanBtn" type="button">${t("rescan")}</button>`}`;
   if (U.canScan) $("#rescanBtn").onclick = () => realScan(r);
+  if (U.canTap) $("#rescanTapBtn").onclick = () => cornerScan(r);
 }
 
 /* ---------- basket ---------- */
@@ -1388,13 +1378,12 @@ function markFresh(u) { U.fresh = u; clearTimeout(markFresh.t); markFresh.t = se
 
 /* ---------- add room ---------- */
 const dlg = $("#scanDlg");
-function openScan(m = "l") { $("#mErr").textContent = ""; mode(m); if (!dlg.open) dlg.showModal(); offerCorners(); }
-/** With Scan details on, a phone with LiDAR can tap the corners too, to try what other phones get. */
-async function offerCorners() { $("#scanCorners").hidden = !(debugOn() && (await scanWith) === "roomplan" && (await canMeasure())); }
-// How this phone scans a real room: "roomplan" (Apple's, with LiDAR), "corners" (tapped by hand), or null for the demo scanner.
-const scanWith = Promise.all([canRoomPlan(), canMeasure()]).then(([lidar, ar]) => (lidar ? "roomplan" : ar ? "corners" : null));
-/** Scans a new room, or `old` again. */
-const realScan = async (old = null) => ((await scanWith) === "corners" ? cornerScan(old) : nativeScan(old));
+function openScan(m = "l") { $("#mErr").textContent = ""; mode(m); if (!dlg.open) dlg.showModal(); }
+// How this phone can scan a real room: lidar with Apple's RoomPlan, corners by tapping them (any iPhone with ARKit).
+// Neither means the website or an old phone, which get the demo scanner. Asked once.
+const scanTools = Promise.all([canRoomPlan(), canMeasure()]).then(([lidar, corners]) => ({ lidar, corners }));
+/** Scans a new room, or `old` again: with LiDAR when the phone has it, else by tapping the corners. */
+const realScan = async (old = null) => ((await scanTools).lidar ? nativeScan(old) : cornerScan(old));
 $("#addRoomBtn").onclick = () => openScan("l");
 $("#emptyScan").onclick = () => openScan("l");
 $("#scanClose").onclick = () => dlg.close();
@@ -1402,14 +1391,17 @@ function mode(m) { $("#modeLidar").setAttribute("aria-pressed", m === "l"); $("#
 $("#modeLidar").onclick = () => mode("l");
 $("#modeManual").onclick = () => mode("m");
 $("#scanCam").onclick = () => { dlg.close(); launchScanner(); };
-// The iPhone app on a phone with LiDAR scans the real room with Apple RoomPlan, and any room can be rescanned.
-// Other iPhones tap the room's corners instead.
+// The iPhone app scans the real room, and any room can be rescanned. A phone with LiDAR can use Apple RoomPlan or tap
+// the room's corners, whichever the user picks; other iPhones tap the corners.
 $("#scanCorners").onclick = () => { dlg.close(); cornerScan(); };
-scanWith.then((how) => {
-  if (!how) return;
+scanTools.then(({ lidar, corners }) => {
+  if (!lidar && !corners) return;
   U.canScan = true;
+  U.canTap = lidar && corners; // both ways to scan, so both buttons
   const say = (from, to) => { const p = $(`#lidarPane [data-i18n="${from}"]`); if (p) { p.dataset.i18n = to; p.textContent = t(to); } };
-  if (how === "corners") { say("lidarP1", "crIntro"); say("lidarP2", "crIntro2"); say("openScanner", "crOpen"); } else say("lidarP2", "lidarNative");
+  if (!lidar) { say("lidarP1", "crIntro"); say("lidarP2", "crIntro2"); say("openScanner", "crOpen"); }
+  else { say("lidarP2", "lidarNative"); if (U.canTap) say("openScanner", "lidarScan"); }
+  $("#scanCorners").hidden = !U.canTap;
   if (U.home) renderInspector();
 });
 function addRoom(r) {
@@ -1422,7 +1414,8 @@ function addRoom(r) {
 }
 async function launchScanner() {
   if (!U.home) return;
-  if (await scanWith) return realScan();
+  const { lidar, corners } = await scanTools;
+  if (lidar || corners) return realScan();
   openScanner({ toast, onManual: () => openScan("m"), onDone: placeScannedRoom });
 }
 async function placeScannedRoom(r) {

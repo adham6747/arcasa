@@ -779,6 +779,7 @@ body.scanning{overflow:hidden}
 .walllens input{width:100%;min-width:0}
 .scanjson{width:100%;font-size:var(--fs-s);resize:vertical}
 .inspector .rescan{align-self:flex-start;min-height:44px}
+.inspector .rescans{display:flex;flex-wrap:wrap;column-gap:20px}
 
 @media (prefers-reduced-motion:reduce){
   /* Animations still run (for a moment) so their end events fire. Transitions are switched off outright: a short

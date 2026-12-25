@@ -26,7 +26,7 @@ export function canRoomPlan() {
 }
 
 /* ---------- Scan details, for debugging without Xcode ----------
-   Hidden. On with ?debug=1 in the address (off with ?debug=0), or seven taps on the Account title in the app.
+   Hidden. On with ?debug=1 in the address, off with ?debug=0.
    The review card then has a Scan details button that copies the raw scan and the room made from it. */
 const DEBUG = "arcasa.debug";
 {
@@ -35,12 +35,6 @@ const DEBUG = "arcasa.debug";
   else if (q === "0") LS.del(DEBUG);
 }
 export const debugOn = () => LS.get(DEBUG, false) === true;
-/** Turns Scan details on or off; returns whether it is now on. */
-export function toggleDebug() {
-  const on = !debugOn();
-  if (on) LS.set(DEBUG, true); else LS.del(DEBUG);
-  return on;
-}
 
 /** Names in the user's language: what the scanner recognised, and the room it guessed from that. */
 export const NAMES = {
