@@ -16,7 +16,10 @@ import Capacitor
 ///     (then the top's `on` is "ceiling").
 ///     mode "corners": a whole room, tapped corner by corner (ARCornersViewController). It resolves with
 ///     { mode, corners: [{ x, y, z, walls? }], close?, height?, openings: [{ kind, wall, a, b }], floorY, source, lidar }.
-///     resolves with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
+///     mode "box", with size: { w, d, h } in cm: "Will it fit here?", a see-through box of that size on the floor
+///     (ARBoxViewController). It resolves with { mode, box: { x, z, yaw, w, d, h }, walls: [{ a, b, door? }], floorY,
+///     source, lidar }: where the box stands, and the walls ARKit found near it, as lines on the floor.
+///     The other modes resolve with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
 @objc(ARMeasurePlugin)
 public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
@@ -41,6 +44,18 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let labels = ARMeasureLabels(call.getObject("labels") ?? [:])
+        // "Will it fit here?" shows a piece at its size: width, height and depth in metres.
+        var size = simd_float3(repeating: 1)
+        if mode == .box {
+            let given = call.getObject("size") ?? [:]
+            guard let w = ARMeasurePlugin.metres(given["w"]), let d = ARMeasurePlugin.metres(given["d"]),
+                  let h = ARMeasurePlugin.metres(given["h"]) else {
+                call.reject("That size can't be shown.")
+                return
+            }
+            size = simd_float3(w, h, d)
+        }
+        let boxSize = size
         DispatchQueue.main.async { [weak self] in
             guard let presenter = self?.bridge?.viewController, presenter.presentedViewController == nil else {
                 call.reject("The camera couldn't open.")
@@ -53,11 +68,30 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
                 case .failed(let message): call.reject(message)
                 }
             }
-            let screen: ARMeasureViewController = mode == .corners
-                ? ARCornersViewController(mode: mode, labels: labels, finish: finish)
-                : ARMeasureViewController(mode: mode, labels: labels, finish: finish)
+            let screen: ARMeasureViewController
+            switch mode {
+            case .corners: screen = ARCornersViewController(mode: mode, labels: labels, finish: finish)
+            case .box: screen = ARBoxViewController(size: boxSize, labels: labels, finish: finish)
+            default: screen = ARMeasureViewController(mode: mode, labels: labels, finish: finish)
+            }
             presenter.present(screen, animated: true)
         }
+    }
+
+    /// A size from JavaScript in cm, as metres. Nil unless it's a real size, from 1 cm to 20 m.
+    private static func metres(_ value: Any?) -> Float? {
+        let cm: Double
+        if let n = value as? NSNumber {
+            cm = n.doubleValue
+        } else if let d = value as? Double {
+            cm = d
+        } else if let i = value as? Int {
+            cm = Double(i)
+        } else {
+            return nil
+        }
+        guard cm.isFinite, cm >= 1, cm <= 2000 else { return nil }
+        return Float(cm / 100)
     }
 }
 
@@ -66,6 +100,7 @@ enum ARMeasureMode: String {
     case floor
     case height
     case corners
+    case box
 }
 
 /// The words on the screen, sent by the web app in the user's language, with English to fall back on.
@@ -1057,6 +1092,402 @@ final class ARCornersViewController: ARMeasureViewController {
             result["floorY"] = Self.cm(floorY)
             if let ceiling = ceiling { result["height"] = Self.cm(ceiling - floorY) }
         }
+        close(.done(result))
+    }
+}
+
+/// "Will it fit here?": a see-through box at a piece's size, standing on the real floor. It follows the crosshair until
+/// Place; then one finger drags it, two fingers turn it, and Turn gives it a quarter turn. Let go near a wall ARKit has
+/// found and it lines up with the wall and stands just clear of it, as furniture does. It turns red while it runs more
+/// than `give` into a found wall. measure.js checks the same thing again (placedBox), from the walls sent back.
+final class ARBoxViewController: ARMeasureViewController {
+    private struct Wall {
+        let a: simd_float3 // both ends, on the floor
+        let b: simd_float3
+        let door: Bool
+    }
+
+    private static let give: Float = 0.05 // metres a box may seem to go into a wall and still fit (GIVE in measure.js)
+    private static let lineUpWithin: Float = 10 * .pi / 180 // a turn this close to a wall's line becomes that line
+    private static let pushBack: Float = 0.2 // metres: a box less than this far into a wall moves back out of it
+    private static let narrowest: Float = 0.1 // metres: a found wall narrower than this says nothing
+    private static let reach: Float = 4 // metres: walls farther than this from the box are left out
+    private static let clash = UIColor(red: 0.93, green: 0.36, blue: 0.3, alpha: 1)
+    private static let wallColour = UIColor(white: 1, alpha: 0.75)
+
+    private let size: simd_float3 // metres: width, height, depth
+    private var placed = false
+    private var turnedByHand = false // until then the box faces the phone as it follows the crosshair
+    private var centre = simd_float3() // the middle of the box's bottom face
+    private var turn: Float = 0 // radians, as yaw in measure.js: the width runs along (cos, sin) in x and z
+    private var walls: [Wall] = []
+    private var clashing = false
+    private var dragOffset: simd_float3? // from where the finger meets the floor to the box's centre
+    private var turnFrom: Float = 0
+
+    private let box = SCNNode()
+    private let skin = SCNMaterial()
+    private let edge = ARMeasureViewController.paint()
+    private var wallRods: [SCNNode] = []
+
+    /// "200 × 90 × 80 cm": width, depth and height.
+    private lazy var sizeText: String = {
+        let n = [self.size.x, self.size.z, self.size.y].map { String(Int((Double($0) * 100).rounded())) }.joined(separator: " × ")
+        return self.labels.length.replacingOccurrences(of: "{n}", with: n)
+    }()
+
+    init(size: simd_float3, labels: ARMeasureLabels, finish: @escaping (ARMeasureOutcome) -> Void) {
+        self.size = size
+        super.init(mode: .box, labels: labels, finish: finish)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("ARBoxViewController is made in code")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        build()
+        box.isHidden = true
+        arView.scene.rootNode.addChildNode(box)
+        // On the whole screen, so Apple's coaching view can't catch the touches; the buttons still get their taps.
+        let drag = UIPanGestureRecognizer(target: self, action: #selector(dragged(_:)))
+        drag.maximumNumberOfTouches = 1
+        view.addGestureRecognizer(drag)
+        view.addGestureRecognizer(UIRotationGestureRecognizer(target: self, action: #selector(twisted(_:))))
+    }
+
+    /// The see-through box and its twelve edges, standing on the middle of its bottom face.
+    private func build() {
+        let w = size.x, h = size.y, d = size.z
+        skin.lightingModel = .constant
+        skin.diffuse.contents = Self.gold
+        skin.transparency = 0.22
+        skin.isDoubleSided = true
+        skin.writesToDepthBuffer = false
+        skin.readsFromDepthBuffer = false
+        let solid = SCNBox(width: CGFloat(w), height: CGFloat(h), length: CGFloat(d), chamferRadius: 0)
+        solid.materials = [skin]
+        let body = SCNNode(geometry: solid)
+        body.simdPosition = simd_float3(0, h / 2, 0)
+        box.addChildNode(body)
+        for (axis, length) in [(0, w), (1, h), (2, d)] {
+            for i in 0..<4 {
+                let rod = SCNCylinder(radius: 0.006, height: CGFloat(length))
+                rod.materials = [edge]
+                let node = SCNNode(geometry: rod)
+                let u: Float = i % 2 == 0 ? -0.5 : 0.5
+                let v: Float = i < 2 ? -0.5 : 0.5
+                switch axis {
+                case 0: // across: at the bottom and the top, front and back
+                    node.simdOrientation = simd_quatf(angle: .pi / 2, axis: simd_float3(0, 0, 1))
+                    node.simdPosition = simd_float3(0, h * (u + 0.5), d * v)
+                case 1: // upright, at the four corners
+                    node.simdPosition = simd_float3(w * u, h / 2, d * v)
+                default: // front to back
+                    node.simdOrientation = simd_quatf(angle: .pi / 2, axis: simd_float3(1, 0, 0))
+                    node.simdPosition = simd_float3(w * u, h * (v + 0.5), 0)
+                }
+                box.addChildNode(node)
+            }
+        }
+    }
+
+    override fileprivate func startTracking() {
+        placed = false
+        turnedByHand = false
+        walls.removeAll()
+        dragOffset = nil
+        coaching.activatesAutomatically = true
+        super.startTracking()
+    }
+
+    // MARK: aiming and drawing
+
+    override fileprivate func findSpot(eye: simd_float3) -> Spot? {
+        return placed ? nil : super.findSpot(eye: eye)
+    }
+
+    override fileprivate func draw(eye: simd_float3) {
+        if !placed, let aim = aim {
+            centre = aim.position
+            // Facing the phone, its width across the screen, until the user turns it.
+            let ahead = simd_float2(centre.x - eye.x, centre.z - eye.z)
+            if !turnedByHand, simd_length(ahead) > 0.05 { turn = atan2(-ahead.x, ahead.y) }
+        }
+        let shown = placed || aim != nil
+        box.isHidden = !shown
+        if shown {
+            box.simdPosition = centre
+            box.simdOrientation = simd_quatf(angle: -turn, axis: simd_float3(0, 1, 0))
+        }
+        walls = shown ? foundWalls() : []
+        let hit = shown && runsIntoWall()
+        if hit != clashing {
+            clashing = hit
+            let colour = hit ? Self.clash : Self.gold
+            skin.diffuse.contents = colour
+            edge.diffuse.contents = colour
+            if hit && placed { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+        }
+
+        // The walls that were found, drawn on the floor (doors in green), so it's clear what the box is checked against.
+        while wallRods.count < walls.count {
+            let rod = Self.makeLine()
+            arView.scene.rootNode.addChildNode(rod)
+            wallRods.append(rod)
+        }
+        for (i, rod) in wallRods.enumerated() {
+            guard i < walls.count else {
+                rod.isHidden = true
+                continue
+            }
+            rod.geometry?.firstMaterial?.diffuse.contents = walls[i].door ? Self.found : Self.wallColour
+            lay(rod, from: walls[i].a, to: walls[i].b, eye: eye)
+        }
+    }
+
+    /// The upright surfaces ARKit has found near the box, as lines on the floor: only those that come low enough to
+    /// meet a box this tall. One ARKit calls a door is marked, for measure.js to warn about.
+    private func foundWalls() -> [Wall] {
+        let floor = floorY ?? centre.y
+        var out: [Wall] = []
+        for case let plane as ARPlaneAnchor in arView.session.currentFrame?.anchors ?? [] where plane.alignment == .vertical {
+            let t = plane.transform
+            let up = simd_float3(t.columns.1.x, t.columns.1.y, t.columns.1.z) // a plane's own y axis is its normal
+            guard abs(up.y) < 0.3 else { continue }
+            let normal = simd_normalize(simd_float3(up.x, 0, up.z))
+            let run = simd_float3(-normal.z, 0, normal.x) // along the wall, level
+            let origin = Self.position(t)
+            var from = Float.infinity, to = -Float.infinity, lowest = Float.infinity
+            for v in plane.geometry.boundaryVertices {
+                let p4 = simd_mul(t, simd_float4(v, 1))
+                let p = simd_float3(p4.x, p4.y, p4.z)
+                let s = simd_dot(p - origin, run)
+                from = min(from, s)
+                to = max(to, s)
+                lowest = min(lowest, p.y)
+            }
+            guard to - from > Self.narrowest, lowest < floor + size.y else { continue }
+            var a = origin + run * from
+            var b = origin + run * to
+            a.y = floor
+            b.y = floor
+            guard Self.usable(a), Self.usable(b), Self.distance(centre, a, b) < Self.reach else { continue }
+            var door = false
+            if case .door = plane.classification { door = true }
+            out.append(Wall(a: a, b: b, door: door))
+        }
+        return out
+    }
+
+    /// Whether the box goes more than `give` into a found wall. Doors aren't walls here: measure.js warns about them.
+    private func runsIntoWall() -> Bool {
+        let c = cos(turn), s = sin(turn)
+        let hw = max(size.x / 2 - Self.give, 0.005), hd = max(size.z / 2 - Self.give, 0.005)
+        func local(_ p: simd_float3) -> simd_float2 {
+            let dx = p.x - centre.x, dz = p.z - centre.z
+            return simd_float2(dx * c + dz * s, dz * c - dx * s)
+        }
+        return walls.contains { !$0.door && Self.crosses(local($0.a), local($0.b), hw, hd) }
+    }
+
+    /// Whether the line from a to b passes through the rectangle from -hw to hw across and -hd to hd deep.
+    private static func crosses(_ a: simd_float2, _ b: simd_float2, _ hw: Float, _ hd: Float) -> Bool {
+        let d = b - a
+        var enter: Float = 0, leave: Float = 1
+        for (p, q) in [(-d.x, a.x + hw), (d.x, hw - a.x), (-d.y, a.y + hd), (d.y, hd - a.y)] {
+            if p == 0 {
+                if q < 0 { return false } // parallel to that side, and outside it
+            } else if p < 0 {
+                enter = max(enter, q / p)
+            } else {
+                leave = min(leave, q / p)
+            }
+            if enter > leave { return false }
+        }
+        return true
+    }
+
+    /// How far p is from the line between a and b, seen from above.
+    private static func distance(_ p: simd_float3, _ a: simd_float3, _ b: simd_float3) -> Float {
+        let ab = simd_float2(b.x - a.x, b.z - a.z), ap = simd_float2(p.x - a.x, p.z - a.z)
+        let k = min(max(simd_dot(ap, ab) / max(simd_length_squared(ab), 1e-6), 0), 1)
+        return simd_length(ap - ab * k)
+    }
+
+    // MARK: moving it
+
+    /// Where a point on the screen meets the floor.
+    private func floorPoint(_ at: CGPoint) -> simd_float3? {
+        guard let floorY = floorY, let ray = arView.raycastQuery(from: at, allowing: .estimatedPlane, alignment: .any) else { return nil }
+        let along = (floorY - ray.origin.y) / ray.direction.y
+        let p = ray.origin + ray.direction * along
+        guard along > 0, Self.usable(p), simd_distance(ray.origin, p) < Self.farthest else { return nil }
+        return p
+    }
+
+    /// One finger drags the placed box over the floor, keeping hold of it where the finger started.
+    @objc private func dragged(_ g: UIPanGestureRecognizer) {
+        guard placed, !finished else { return }
+        switch g.state {
+        case .began, .changed:
+            guard let at = floorPoint(g.location(in: arView)) else { return }
+            if let off = dragOffset {
+                centre = simd_float3(at.x + off.x, centre.y, at.z + off.z)
+            } else {
+                dragOffset = centre - at
+            }
+        default:
+            dragOffset = nil
+            settle()
+        }
+    }
+
+    /// Two fingers turn it the way they turn on the screen.
+    @objc private func twisted(_ g: UIRotationGestureRecognizer) {
+        guard placed, !finished else { return }
+        switch g.state {
+        case .began:
+            turnFrom = turn
+            turnedByHand = true
+        case .changed:
+            turn = turnFrom + Float(g.rotation)
+        default:
+            settle()
+        }
+    }
+
+    /// After a move: line up with the nearest wall when nearly square to it, then stand clear of the walls it's
+    /// slightly into, as a piece pushed against a wall would.
+    private func settle() {
+        let near = walls.filter { !$0.door }
+            .map { ($0, Self.distance(centre, $0.a, $0.b)) }
+            .filter { $0.1 < max(size.x, size.z) }
+            .sorted { $0.1 < $1.1 }
+        for (wall, _) in near {
+            let along = atan2(wall.b.z - wall.a.z, wall.b.x - wall.a.x)
+            let off = (along - turn).remainder(dividingBy: .pi / 2)
+            if abs(off) < Self.lineUpWithin {
+                turn += off
+                break
+            }
+        }
+        let c = cos(turn), s = sin(turn)
+        let across = simd_float2(c, s) * (size.x / 2), deep = simd_float2(-s, c) * (size.z / 2)
+        for (wall, _) in near {
+            let run = simd_float2(wall.b.x - wall.a.x, wall.b.z - wall.a.z)
+            let length = simd_length(run)
+            guard length > 0.05 else { continue }
+            let u = run / length
+            var n = simd_float2(-u.y, u.x)
+            let rel = simd_float2(centre.x - wall.a.x, centre.z - wall.a.z)
+            var away = simd_dot(rel, n)
+            if away < 0 {
+                n = -n
+                away = -away
+            }
+            let reaches = abs(simd_dot(across, n)) + abs(simd_dot(deep, n)) // how far the box sticks out towards it
+            let side = abs(simd_dot(across, u)) + abs(simd_dot(deep, u))
+            let at = simd_dot(rel, u)
+            guard at > -side, at < length + side else { continue } // beside the wall, not past its end
+            let into = reaches - away
+            if into > 0, into < Self.pushBack {
+                centre.x += n.x * into
+                centre.z += n.y * into
+            }
+        }
+    }
+
+    // MARK: controls
+
+    override fileprivate func layOutControls() {
+        super.layOutControls()
+        title(addButton, labels.more("place", "Place"))
+        title(undoButton, labels.more("pickUp", "Pick up"))
+    }
+
+    private func title(_ button: UIButton, _ text: String) {
+        if button.configuration?.title != text { button.configuration?.title = text }
+    }
+
+    override fileprivate func refresh(warning: String?) {
+        let coached = coaching.isActive && !placed
+        show(crosshair, !coached && !placed)
+        show(bottom, !coached)
+        show(doneButton, !coached)
+
+        let hint: String
+        if let warning = warning {
+            hint = warning
+        } else if placed {
+            hint = clashing
+                ? labels.more("bHit", "It runs into a wall. Drag it away, or turn it.")
+                : labels.more("bMove", "Drag it with one finger and turn it with two, or tap Turn. Tap Done when it stands where it would go.")
+        } else {
+            hint = aim == nil
+                ? labels.more("bAim", "Aim at the floor where it would go.")
+                : labels.more("bPut", "Tap Place to put it down here.")
+        }
+        if hintLabel.text != hint { hintLabel.text = hint }
+        if readoutLabel.text != sizeText { readoutLabel.text = sizeText }
+        let colour = clashing ? Self.clash : UIColor.white
+        if readoutLabel.textColor != colour { readoutLabel.textColor = colour }
+        show(readoutBox, true)
+
+        title(addButton, placed ? labels.more("turn", "Turn") : labels.more("place", "Place"))
+        enable(addButton, placed || aim != nil)
+        enable(undoButton, placed)
+        enable(doneButton, placed)
+    }
+
+    /// Place, and once it's placed, Turn: a quarter turn.
+    override fileprivate func addTapped() {
+        guard !finished else { return }
+        if placed {
+            turn += .pi / 2
+            turnedByHand = true
+            settle()
+        } else {
+            guard let spot = aim else { return }
+            if floorY == nil { floorY = spot.position.y }
+            centre = simd_float3(spot.position.x, floorY ?? spot.position.y, spot.position.z)
+            placed = true
+            aim = nil
+            coaching.activatesAutomatically = false // from here on the hints do its job
+            coaching.setActive(false, animated: true)
+            settle()
+        }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    /// Pick up: it follows the crosshair again, still on the same floor and turned as it was.
+    override fileprivate func undoTapped() {
+        guard !finished, placed else { return }
+        placed = false
+        dragOffset = nil
+    }
+
+    override fileprivate func doneTapped() {
+        guard !finished, placed else { return }
+        func point(_ p: simd_float3) -> [String: Any] {
+            return ["x": Self.cm(p.x), "y": Self.cm(p.y), "z": Self.cm(p.z)]
+        }
+        var result: [String: Any] = [
+            "mode": mode.rawValue,
+            "box": [
+                "x": Self.cm(centre.x), "z": Self.cm(centre.z), "yaw": turn.isFinite ? Double(turn) : 0,
+                "w": Self.cm(size.x), "d": Self.cm(size.z), "h": Self.cm(size.y)
+            ],
+            "walls": walls.map { wall -> [String: Any] in
+                var out: [String: Any] = ["a": point(wall.a), "b": point(wall.b)]
+                if wall.door { out["door"] = true }
+                return out
+            },
+            "source": "arkit",
+            "lidar": ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
+        ]
+        if let floorY = floorY { result["floorY"] = Self.cm(floorY) }
         close(.done(result))
     }
 }

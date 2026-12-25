@@ -157,6 +157,24 @@ export function boxHits(box, walls) {
   return hits;
 }
 
+/* ---------- "Will it fit here?": a box placed on the real floor ---------- */
+/** cm: how far a box may seem to go into a wall and still fit. Measuring with a phone can be that far out. */
+export const GIVE = 5;
+/**
+ * The box the phone placed, checked against the walls it found near it: { box, hits, walls, fits }.
+ * box is { x, z, yaw, w, d, h }, with h null when it wasn't sent. hits is boxHits() with GIVE taken off every side, so a
+ * piece can stand against a wall. walls is how many walls were found. fits is false when the box runs into one. A door
+ * it stands in front of is in hits.doors: a warning, not a reason it doesn't fit. Null when there's no usable box.
+ */
+export function placedBox(raw) {
+  const b = raw && raw.box;
+  if (!b || ![b.x, b.z, b.yaw, b.w, b.d].every(fin) || !(b.w > 0 && b.d > 0)) return null;
+  const box = { x: b.x, z: b.z, yaw: b.yaw, w: b.w, d: b.d, h: fin(b.h) && b.h > 0 ? b.h : null };
+  const walls = (Array.isArray(raw.walls) ? raw.walls : []).filter((wl) => wl && real(wl.a) && real(wl.b));
+  const hits = boxHits({ ...box, w: Math.max(box.w - 2 * GIVE, 1), d: Math.max(box.d - 2 * GIVE, 1) }, walls);
+  return { box, hits, walls: walls.length, fits: !hits.walls.length };
+}
+
 /* ---------- a room from its corners ---------- */
 /** True when two walls of the outline cross: corners tapped out of order. */
 function crossesItself(P) {

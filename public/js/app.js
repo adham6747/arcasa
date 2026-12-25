@@ -6,7 +6,7 @@ import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cac
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn } from "./nativescan.js";
-import { canMeasure, setUpMeasure, tapRoom, reviewTapped } from "./measuretools.js";
+import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -870,7 +870,7 @@ function renderCatalog() {
     <div class="tile">${footprint(q, { tile: true })}${previewImg(q)}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}<span class="dims num">${sizeText(p)}</span></div>
     <div class="body"><h3 class="nm">${esc(pName(p))}</h3><p class="meta">${esc(retailer(p.retailer))} · ${styleName(p.style, STYLES[p.style])}${shapeOf(p) !== "box" ? ` · ${shapeName(p)}` : ""}</p>
     ${p.colors ? swatches(p, hex, "data-pick") : ""}
-    <div class="foot"><span class="price">${AED(p.price)}</span><button class="add" type="button" data-add="${p.id}" ${!r || fit === "big" ? "disabled" : ""} aria-label="${esc(t("placeIn", { name: pName(p), room: r ? r.name : t("aRoom") }))}">${icon("plus")}</button></div></div>
+    <div class="foot"><span class="price">${AED(p.price)}</span><span class="btns">${U.canBox ? `<button class="ar" type="button" data-ar="${p.id}" aria-label="${esc(t("bxTry", { name: pName(p) }))}" title="${esc(t("bxTitle"))}">${icon("ar")}</button>` : ""}<button class="add" type="button" data-add="${p.id}" ${!r || fit === "big" ? "disabled" : ""} aria-label="${esc(t("placeIn", { name: pName(p), room: r ? r.name : t("aRoom") }))}">${icon("plus")}</button></span></div></div>
   </article>`; };
   // With every category showing, the catalog reads as sections (Sofas, Chairs...), each with its count.
   const order = balcony ? ["outdoor", ...Object.keys(CATS).filter((c) => c !== "outdoor")] : Object.keys(CATS);
@@ -897,9 +897,37 @@ canMeasure().then((ok) => {
   setUpMeasure({
     toast, debugOn, room, onGap: find("gap"), onHeight: find("high"),
     onCeiling: (r, h) => { r.h = h; commit(); toast(t("msCeilingSaved", { room: r.name, size: cm(h) })); },
+    onBox: (size) => fitHere(size),
   });
   $("#measureBtn").hidden = false;
+  U.canBox = true; // "Will it fit here?" on catalog cards and on a selected piece
+  if (U.home) { renderCatalog(); renderInspector(); }
 });
+
+/* ---------- "Will it fit here?" ---------- */
+/** Piece `p` at its own size. A catalog piece can then go into the open room, unless it's in the plan already. */
+function fitPiece(p, inPlan = false) {
+  fitHere({ w: p.w, d: p.d, h: p.h }, { name: pName(p), size: sizeText(p), price: p.own ? null : AED(p.price) }, inPlan || p.own ? null : p);
+}
+/** Shows a box of `size` (cm) on the real floor, then says whether it fits there. `piece` is null for a typed size. */
+async function fitHere(size, piece = null, product = null) {
+  let res;
+  try { res = await tryBox(size); }
+  catch (e) { sfx.warn(); toast(t("msFailed", { msg: e.message })); return; }
+  if (!res) return; // cancelled
+  if (!res.placed) { sfx.warn(); toast(t("bxBad")); return; }
+  if (res.placed.fits) sfx.place(); else sfx.warn();
+  const r = room();
+  reviewBox({
+    ...res, debug: debugOn(), toast, onAgain: () => fitHere(size, piece, product),
+    piece: piece || { name: t("bxTyped"), size: `${size.w} × ${size.d} × ${cm(size.h)}` },
+    add: product && r && catFit(r, product) !== "big" ? { label: t("placeIn", { name: pName(product), room: r.name }), run: () => placeProduct(r, product) } : null,
+    // A typed size, once it fits: the furniture no wider and no taller than it.
+    find: piece ? null : { label: t("bxFind", { w: size.w, h: size.h }), run: () => {
+      U.filters.gap = size.w; U.filters.high = size.h; saveFilters(); renderFilters(); renderCatalog(); setMTab("cat"); window.scrollTo(0, 0);
+    } },
+  });
+}
 $("#catList").addEventListener("click", (e) => {
   const sw = e.target.closest("[data-pick]");
   if (sw) {
@@ -908,8 +936,13 @@ $("#catList").addEventListener("click", (e) => {
     const again = $(`#catList [data-pick="${id}|${hex}"]`); if (again) again.focus();
     return;
   }
+  const ar = e.target.closest("[data-ar]");
+  if (ar) { fitPiece(CAT[ar.dataset.ar]); return; }
   const b = e.target.closest("[data-add]"); const r = room(); if (!b || !r) return;
-  const p = CAT[b.dataset.add];
+  placeProduct(r, CAT[b.dataset.add]);
+});
+/** Puts catalog piece `p` in room `r`: in a free spot, in the colour picked on its card, and selected. */
+function placeProduct(r, p) {
   const spot = freeSpot(r, p) || { x: Math.max(0, Math.round((r.w - p.w) / 10) * 5), y: Math.max(0, Math.round((r.d - p.d) / 10) * 5), rot: 0 };
   const it = { u: uid("i"), sku: p.id, x: spot.x, y: spot.y, rot: spot.rot };
   // A colour picked on the card is kept as the piece's finish colour; the catalog colour needs none.
@@ -921,7 +954,7 @@ $("#catList").addEventListener("click", (e) => {
   const iss = issues(r, it).length;
   if (iss) sfx.warn(); else sfx.place();
   toast(iss ? t("placedWarn") : it.finish ? t("placedColour", { name: pName(p), colour: colourName(opt.name) }) : t("placed", { name: pName(p) }));
-});
+}
 
 /* ---------- inspector ---------- */
 function renderInspector() {
@@ -947,7 +980,7 @@ function renderInspector() {
     const deg = normRot(it.rot);
     const turn = `<div class="turnctl" role="group" aria-label="${esc(t("turnGroup"))}">${ib("turnL", "turnl", t("turnLeft"))}<output class="num" id="turnDeg" aria-live="polite">${deg}°</output>${ib("turnR", "turnr", t("turnRight"))}</div>`;
     const acts = turn + ib("rotBtn", "rotate", t("rotate")) + (isL ? ib("flipBtn", "flip", t("flipAria")) : "")
-      + (p.own ? ib("ownEdit", "ruler2", t("ownChange")) : ib("finBtn", "photo", t("matchPhoto"))) + altBtn + ib("delBtn", "trash", t("remove"), " danger");
+      + (p.own ? ib("ownEdit", "ruler2", t("ownChange")) : ib("finBtn", "photo", t("matchPhoto"))) + altBtn + (U.canBox ? ib("arBtn", "ar", t("bxTry", { name: pName(p) })) : "") + ib("delBtn", "trash", t("remove"), " danger");
     el.innerHTML = `<div class="ins-head">${fpSwatch(lookOf(it))}
         <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${shapeOf(p) !== "box" ? `<span>${shapeName(p)}</span> · ` : ""}<span>${sizeFoot(p)}</span>${p.own ? ` · <span>${t("ownPiece")}</span>` : ""} ${fitWord}</p></div>
         ${p.own ? "" : `<span class="price">${AED(p.price)}</span>`}</div>
@@ -960,6 +993,7 @@ function renderInspector() {
     $("#turnL").onclick = () => { turnBy(it, -15); commit(); $("#turnL").focus(); };
     $("#turnR").onclick = () => { turnBy(it, 15); commit(); $("#turnR").focus(); };
     $("#delBtn").onclick = () => removeItem(it.u);
+    if (U.canBox) $("#arBtn").onclick = () => fitPiece(p, true);
     if (isL) $("#flipBtn").onclick = () => { it.flip = !it.flip; if (!it.flip) delete it.flip; sfx.turn(doesntFit(it)); commit(); };
     if (p.own) $("#ownEdit").onclick = () => openOwn(p.shape, it);
     if (!p.own) $("#finBtn").onclick = () => openFinish({

@@ -1,7 +1,7 @@
 // The maths behind the AR measuring tools (public/js/measure.js). Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, toRoom, sizeBetween, tappedRoom, openingEnds, setWall } from "../public/js/measure.js";
+import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, placedBox, toRoom, sizeBetween, tappedRoom, openingEnds, setWall } from "../public/js/measure.js";
 import { issues, isShaped, fitsGap, fitsUnder } from "../public/js/geometry.js";
 import { CATALOG } from "../public/js/catalog.js";
 import { validateHome } from "../server/validate.mjs";
@@ -136,6 +136,33 @@ test("a box against the walls and doors that were measured", () => {
   assert.deepEqual(boxHits(box(0, 150, -30), post), { walls: [0], doors: [] });
   // A door opens into the room the box is in, on either side of the wall.
   assert.deepEqual(boxHits(box(145, -60), walls), { walls: [], doors: [2] });
+});
+
+test("a box placed with the camera fits unless it runs into a wall the phone found, with 5 cm to spare", () => {
+  const walls = [{ a: at(0, 0), b: at(400, 0) }, { a: at(400, 0), b: at(400, 300) }, { a: at(100, 0), b: at(190, 0), door: true }];
+  const sent = (x, z, yaw = 0) => ({ mode: "box", box: { x, z, yaw: (yaw * Math.PI) / 180, w: 200, d: 90, h: 80 }, walls, floorY: FLOOR });
+  const fits = (x, z, yaw) => placedBox(sent(x, z, yaw)).fits;
+  assert.deepEqual(placedBox(sent(250, 200)), { box: { x: 250, z: 200, yaw: 0, w: 200, d: 90, h: 80 }, hits: { walls: [], doors: [] }, walls: 3, fits: true });
+  assert.equal(fits(300, 200), true, "standing against the wall");
+  assert.equal(fits(304, 200), true, "4 cm into it: the camera can be that far out");
+  assert.equal(fits(306, 200), false, "6 cm into it");
+  assert.deepEqual(placedBox(sent(320, 200)).hits, { walls: [1], doors: [] });
+  // Square on it runs into the side wall; turned a quarter, its short side faces the wall and it fits.
+  assert.equal(fits(330, 200), false);
+  assert.equal(fits(330, 200, 90), true);
+  assert.equal(fits(330, 200, 45), false);
+  // In front of the door it still fits, with the door to warn about.
+  assert.deepEqual(placedBox(sent(145, 60)).hits, { walls: [], doors: [2] });
+  assert.equal(fits(145, 60), true);
+});
+
+test("a placed box with no walls found, or junk around it, still gets an answer; a junk box gets none", () => {
+  const box = { x: 10, z: -20, yaw: 0.3, w: 8, d: 6 };
+  assert.deepEqual(placedBox({ box }), { box: { ...box, h: null }, hits: { walls: [], doors: [] }, walls: 0, fits: true }, "smaller than 10 cm");
+  assert.equal(placedBox({ box, walls: [null, { a: at(0, 0) }, { a: at(NaN, 0), b: at(1, 1) }] }).walls, 0);
+  for (const raw of [null, {}, { box: null }, { box: { ...box, x: NaN } }, { box: { ...box, w: 0 } }, { box: { ...box, yaw: "0" } }]) {
+    assert.equal(placedBox(raw), null, JSON.stringify(raw));
+  }
 });
 
 test("tapped corners become a room, turned square, with its doors, window and ceiling", () => {

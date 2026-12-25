@@ -69,7 +69,8 @@
   <symbol id="i-round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
   <symbol id="i-lshape" viewBox="0 0 24 24"><path d="M5.5 4.5h4a1 1 0 0 1 1 1v8h8a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z"/></symbol>
   <symbol id="i-ruler2" viewBox="0 0 24 24"><path d="M4 16.5L16.5 4 20 7.5 7.5 20zM8 12.5l1.6 1.6M10.5 10l2.4 2.4M13 7.5l1.6 1.6"/></symbol>
-  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l4.8-4.3 3.6 3.1 2.9-2.4L20 17.2"/></symbol>
+  <symbol id="i-ar" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M12 7.5l4 2.2v4.6l-4 2.2-4-2.2V9.7zM8 9.7l4 2.2 4-2.2M12 11.9v4.6"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l4.8-4.3 3.6 3.1 2.9-2.4L20 17.2"/></symbol>
 </svg>
 
 <!-- Welcome and sign in -->
@@ -341,6 +342,7 @@
       <button type="button" data-measure="distance"><b data-i18n="msGap">Measure a gap</b><span data-i18n="msGapNote">The straight line between two points, such as two walls.</span></button>
       <button type="button" data-measure="floor"><b data-i18n="msFloor">Measure a gap along the floor</b><span data-i18n="msFloorNote">For when furniture is in the way. The line stays on the floor.</span></button>
       <button type="button" data-measure="height"><b data-i18n="msHigh">Measure a height</b><span data-i18n="msHighNote">From the floor up to a ceiling, a shelf or a window sill.</span></button>
+      <button type="button" data-measure="box"><b data-i18n="bxTitle">Will it fit here?</b><span data-i18n="bxToolNote">See a piece at its real size on your floor, through the camera.</span></button>
     </div>
     <form id="msResult" class="stack" novalidate hidden>
       <label class="field"><span id="msSizeLabel" data-i18n="msWidth">Gap width (cm)</span><input id="msSize" class="num" type="number" inputmode="numeric" min="1"></label>
@@ -349,6 +351,15 @@
       <button class="btn big" id="msCeiling" type="button" hidden></button>
       <button class="btn big" id="msAgain" type="button" data-i18n="msAgain">Measure again</button>
       <button class="linkbtn" id="msDetails" type="button" data-i18n="nsDetails" hidden>Scan details</button>
+    </form>
+    <form id="msBox" class="stack" novalidate hidden>
+      <p class="fine" data-i18n="bxSizeNote">Type the size of the piece, or of the space you want to fill.</p>
+      <div class="boxsize">
+        <label class="field"><span data-i18n="widthCm">Width (cm)</span><input id="bxW" class="num" type="number" inputmode="numeric" min="10" max="600"></label>
+        <label class="field"><span data-i18n="depthCm">Depth (cm)</span><input id="bxD" class="num" type="number" inputmode="numeric" min="10" max="600"></label>
+        <label class="field"><span data-i18n="heightCm">Height (cm)</span><input id="bxH" class="num" type="number" inputmode="numeric" min="1" max="300"></label>
+      </div>
+      <button class="btn primary big" type="submit" data-i18n="bxOpen">Open the camera</button>
     </form>
     <p class="err" id="msErr" role="alert"></p>
   </div>

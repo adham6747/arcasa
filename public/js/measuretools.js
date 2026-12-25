@@ -2,14 +2,15 @@
 // (ios/App/App/ARMeasurePlugin.swift). It works on any iPhone with ARKit, with or without LiDAR. The phone sends the
 // points that were tapped; measure.js does the maths. This file runs the camera and the Measure sheet. On the website,
 // and in an app without the plugin, the Measure button stays hidden.
-import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom } from "./measure.js";
+import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom, placedBox } from "./measure.js";
+import { OWN_LIMITS } from "./catalog.js";
 import { ROOM_LIMITS, floorArea } from "./geometry.js";
 import { copyDetails, sheet, NAMES } from "./nativescan.js";
 import { t, cm, m2 } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
 const MAX = { gap: ROOM_LIMITS.w[1], height: ROOM_LIMITS.h[1] }; // cm: as long, or as high, as a room can be
-const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"] };
+const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"], box: ["bxAim", "bxPut"] };
 
 /** The plugin, when this is the iPhone app. There's no bundler, so it's reached through the bridge's global. */
 function plugin() {
@@ -27,8 +28,10 @@ export async function canMeasure() {
 /** The words on the camera screen, in the user's language. "{n}" is filled in by the phone. */
 const HINT_KEYS = { cFirst: "crFirst", cNext: "crNext", cClose: "crClose", cBehind: "crBehind", cSeen: "crSeen", cWallA: "crWallA", cWallB: "crWallB",
   cBad: "crBad", cCeiling: "crCeiling", cOpening: "crOpening", cOpeningEnd: "crOpeningEnd", next: "crNextStep", skip: "crSkip", door: "crDoor", window: "crWindow" };
+const BOX_KEYS = { place: "bxPlace", pickUp: "bxPickUp", turn: "bxTurn", bAim: "bxAim", bPut: "bxPut", bMove: "bxMove", bHit: "bxHit" };
+const MORE = { corners: HINT_KEYS, box: BOX_KEYS }; // words only one tool uses
 const labels = (mode) => ({
-  ...(mode === "corners" && Object.fromEntries(Object.entries(HINT_KEYS).map(([k, v]) => [k, t(v)]))),
+  ...Object.fromEntries(Object.entries(MORE[mode] || {}).map(([k, v]) => [k, t(v)])),
   add: t("msAdd"), undo: t("msUndo"), done: t("nsDone"), cancel: t("scCancel"), length: cm("{n}"),
   first: t(HINTS[mode][0]), second: t(HINTS[mode][1]), ready: t("msReady"),
   starting: t("msStarting"), noSurface: t("msNoSurface"), noTop: t("msNoTop"),
@@ -37,11 +40,11 @@ const labels = (mode) => ({
 });
 
 /** Opens the camera. Resolves with what the phone sent, or null when the user cancels. Rejects with a sentence to show. */
-async function openCamera(mode) {
+async function openCamera(mode, extra = {}) {
   const p = plugin();
   if (!p) throw new Error(t("msUnavailable"));
   try {
-    return await p.measure({ mode, labels: labels(mode) });
+    return await p.measure({ mode, labels: labels(mode), ...extra });
   } catch (e) {
     const msg = e && typeof e === "object" ? e.message : String(e ?? "");
     if (msg === "cancelled" || (e && e.code === "cancelled")) return null;
@@ -59,7 +62,7 @@ async function measure(mode) {
  * find furniture for. A height a ceiling can have can also go to the open room (`room()`, or null) through `onCeiling`.
  * The size can be typed over, for anyone who checks it with a tape.
  */
-export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, debugOn }) {
+export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, onBox, debugOn }) {
   const dlg = $("#measureDlg"), size = $("#msSize"), err = $("#msErr"), ceiling = $("#msCeiling");
   let last = null, busy = false; // the last measurement, and whether the camera is open
   const high = () => last.mode === "height";
@@ -71,7 +74,7 @@ export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, debugOn 
     if (r) ceiling.textContent = t("msCeiling", { room: r.name });
   };
   const pane = (result) => {
-    $("#msTools").hidden = result; $("#msResult").hidden = !result; err.textContent = "";
+    $("#msTools").hidden = result; $("#msResult").hidden = !result; $("#msBox").hidden = true; err.textContent = "";
     $("#measureTitle").textContent = t(!result ? "msTitle" : toCeiling() ? "msToCeiling" : high() ? "msHighTitle" : "msGapTitle");
     $("#msDetails").hidden = !(result && debugOn());
     if (!result) return;
@@ -94,11 +97,31 @@ export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, debugOn 
   };
   $("#measureBtn").onclick = () => { pane(false); dlg.showModal(); };
   $("#measureClose").onclick = () => dlg.close();
-  $("#msTools").addEventListener("click", (e) => { const b = e.target.closest("[data-measure]"); if (b) run(b.dataset.measure); });
+  $("#msTools").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-measure]");
+    if (b) { if (b.dataset.measure === "box") boxPane(); else run(b.dataset.measure); }
+  });
   $("#msAgain").onclick = () => run(last.mode);
   $("#msDetails").onclick = () => copyDetails($("#msResult"), last, toast);
   size.addEventListener("input", offerCeiling);
   ceiling.onclick = () => { dlg.close(); onCeiling(room(), typed()); };
+  // "Will it fit here?" with a size typed in: a piece's, or the space's.
+  const boxPane = () => {
+    $("#msTools").hidden = true; $("#msResult").hidden = true; $("#msBox").hidden = false; err.textContent = "";
+    $("#measureTitle").textContent = t("bxTitle");
+    $("#bxW").focus();
+  };
+  $("#msBox").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const [w, d, h] = ["#bxW", "#bxD", "#bxH"].map((s) => Math.round(+$(s).value));
+    const ok = (v, [low, top]) => v >= low && v <= top;
+    if (!(ok(w, OWN_LIMITS.w) && ok(d, OWN_LIMITS.d) && ok(h, OWN_LIMITS.h))) {
+      err.textContent = t("bxBadSize", { wMin: OWN_LIMITS.w[0], wMax: OWN_LIMITS.w[1], hMin: OWN_LIMITS.h[0], hMax: OWN_LIMITS.h[1] });
+      return;
+    }
+    dlg.close();
+    onBox({ w, d, h });
+  });
   $("#msResult").addEventListener("submit", (e) => {
     e.preventDefault();
     const cms = typed(), max = high() ? MAX.height : MAX.gap;
@@ -190,4 +213,38 @@ export function reviewTapped({ raw, tapped, old = null, debug = false, toast = (
   $("[data-again]").onclick = () => { close(); onAgain(); };
   $("[data-cancel]").onclick = () => close();
   if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, room }, toast);
+}
+
+/* ---------- "Will it fit here?": a see-through box at a piece's size, on the real floor ---------- */
+/** Opens the camera with a box of `size` ({ w, d, h } in cm). Resolves with { raw, placed }, or null when cancelled. */
+export async function tryBox(size) {
+  const raw = await openCamera("box", { size });
+  return raw && { raw, placed: placedBox(raw) };
+}
+
+/**
+ * The answer: fits here, doesn't fit here, or fits but stands where a door opens. `piece` is { name, size, price? }.
+ * `add` ({ label, run }) puts the piece in the open room, and `find` shows furniture no bigger than the box; each is
+ * offered only when it applies and the box fits.
+ */
+export function reviewBox({ raw, placed, piece, add = null, find = null, debug = false, toast = () => {}, onAgain }) {
+  const { hits, walls, fits } = placed;
+  const door = fits && hits.doors.length > 0;
+  const [cls, word, note] = !fits ? ["big", "bxNoFit", "bxNoFitNote"] : door ? ["tight", "bxDoor", "bxDoorNote"] : ["", "bxFits", walls ? "bxFitsNote" : "bxNoWalls"];
+  const { card, close } = sheet(t("bxTitle"), `<h2>${t("bxTitle")}</h2>
+    <p class="bx-piece"><b dir="auto">${esc(piece.name)}</b><span class="num">${esc(piece.size)}</span>${piece.price ? `<span class="price num">${esc(piece.price)}</span>` : ""}</p>
+    <p class="bx-answer"><span class="fit ${cls}">${t(word)}</span></p>
+    <p class="fine">${t(note)}</p>
+    ${fits && add ? `<button class="btn primary big" type="button" data-add>${esc(add.label)}</button>` : ""}
+    ${fits && find ? `<button class="btn primary big" type="button" data-find>${esc(find.label)}</button>` : ""}
+    <button class="btn big" type="button" data-again>${t("bxAgain")}</button>
+    <button class="linkbtn" type="button" data-cancel>${t("close")}</button>
+    ${debug ? `<button class="linkbtn" type="button" data-details>${t("nsDetails")}</button>` : ""}`, () => close());
+  const $ = (s) => card.querySelector(s);
+  if ($("[data-add]")) $("[data-add]").onclick = () => { close(); add.run(); };
+  if ($("[data-find]")) $("[data-find]").onclick = () => { close(); find.run(); };
+  $("[data-again]").onclick = () => { close(); onAgain(); };
+  $("[data-cancel]").onclick = () => close();
+  if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, placed }, toast);
+  ($("[data-add]") || $("[data-find]") || $("[data-again]")).focus();
 }
