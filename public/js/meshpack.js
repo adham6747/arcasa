@@ -1,9 +1,10 @@
-// The planned room's furniture as plain meshes, for the iPhone's camera walk-through (ARWalkViewController): SceneKit
-// can't read three.js, so each piece's meshes go across as arrays, merged per piece and material, with the materials
-// and textures they use. Positions stay in the room's 3D frame (plan cm: x across, y up, z down the plan).
+// The planned room as plain meshes, for "Step inside" in the iPhone app (ARWalkViewController): SceneKit can't read
+// three.js, so the room's meshes go across as arrays, merged per piece (or part: "floor", "ground") and material, with
+// the materials and textures they use. Only what's shown goes. Positions stay in the room's 3D frame (plan cm: x
+// across, y up, z down the plan).
 //
 // { meshes: [{ u, m, p, n, t, i }], materials: [{ c, o, r, mt, e, t, flat, two, blend, depth }], textures: [base64], stats }
-//   u: the piece's u (null for what isn't a piece); m: index into materials; p, n, t: base64 Float32 positions,
+//   u: the piece's u, or the part's name (userData.part), or null; m: index into materials; p, n, t: base64 Float32 positions,
 //   normals and texture coordinates (SceneKit's way up: v runs down the picture); i: base64 Uint32 triangles.
 //   c and e: sRGB colour and glow, 0 to 1; o: opacity; r and mt: roughness and metalness; t: index into textures or -1;
 //   flat: not lit (shadows, outlines); two: both sides drawn; blend: see-through; depth: writes depth.
@@ -60,8 +61,9 @@ export function packRoom(parts, { maxTexture = 512 } = {}) {
 
   for (const { u, object } of parts) {
     object.updateMatrixWorld(true);
-    object.traverse((o) => {
-      if (!o.isMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return;
+    object.traverseVisible((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      const name = o.userData.part || u;
       const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, mw = o.matrixWorld;
       const mats = [].concat(o.material);
       if (mats.some((m) => !m || m.visible === false)) return; // the invisible box a tap picks
@@ -72,7 +74,7 @@ export function packRoom(parts, { maxTexture = 512 } = {}) {
       for (const [start, count, mIndex] of ranges) {
         const m = mats[mIndex] || mats[0];
         if (!m || m.visible === false) continue;
-        const b = bucket(u, material(m)), remap = new Map();
+        const b = bucket(name, material(m)), remap = new Map();
         const tm = m.map ? (m.map.updateMatrix(), m.map.matrix.elements) : null, flip = !m.map || m.map.flipY !== false;
         const end = Math.min(total, start + count);
         for (let k = start; k + 2 < end; k += 3) {

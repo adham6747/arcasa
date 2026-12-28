@@ -279,18 +279,18 @@ The owner sees them in the inspector and can mark them done. Store them under sh
 Netlify Blobs with validation in server/validate.mjs and tests.
 ```
 
-### 10. A first-person walk-through (built: the camera walk-through, with the 3D Walk as its fallback)
+### 10. A first-person walk-through (built: "Step inside", with the 3D Walk as its fallback)
 
 ```
-"See it in your room": stand in the real room and see the planned furniture through the camera, at its
-real size and where the plan puts it, and walk round it. A sheet shows which wall's two floor corners to
-tap (another wall if one is hidden); two taps line the plan up (arwalk.js does the sums); pointing at a
-piece shows its name, size and fit; arrows move it all 2 cm or turn it half a degree if the taps were a
-little off; it says so when the wall measured more than 10 cm off the plan. View only for now: moving a
-piece in the camera is a later step. iPhone app: ARWalkViewController (the furniture goes across as plain
-meshes from meshpack.js; people, and on LiDAR phones real things, hide what's behind them). Android:
-walkxr.js through WebXR in Chrome. Without a camera tool (Safari, a computer), the 3D view's Walk mode
-(walk.js) is the walk-through: eye height (160 cm), drag to look, tap the floor to walk there.
+"Step inside": walk through the planned room with the phone, as in VR. The phone's motion tracking moves you
+through the room at its real size; the camera's picture isn't shown and nothing is tapped to line it up: the
+room is laid round the phone at the start (roomwalk.js), you a step in from its door, looking into it. The floor's
+height is found by itself (or taken as 145 cm under the phone until then). Tapping the floor on screen jumps
+there and turn buttons turn on the spot, for when the real room runs out; "Back to the door" starts again. A
+small map shows where you are; pointing at a piece shows its name, size and fit; walking out through a wall is
+noticed. iPhone app: ARWalkViewController (the room goes across as plain meshes from meshpack.js). Android:
+walkxr.js through WebXR in Chrome. Without them (Safari, a computer), the 3D view's Walk mode (walk.js) is the
+walk-through: eye height (160 cm), drag to look, tap the floor to walk there.
 ```
 
 ### 11. Native-only features for the iOS app

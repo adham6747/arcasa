@@ -1,145 +1,138 @@
-// The camera walk-through in Chrome on Android, through WebXR (docs/NEXT-MODELS-AND-FEATURES.md, item 10). The plan is
-// lined up with the real room by two taps on the floor, at the two ends of one wall (the floor tool's taps, from
-// xrtool.js; the sums are arwalk.js's). Then the room's furniture (room3d.js) stands where the plan puts it, at its real
-// size, and stays there as you walk round it. Pointing at a piece shows what it is; arrows move or turn it all a step
-// at a time. The iPhone app does the same in ARWalkViewController, with the same words.
-import { makeTool } from "./xrtool.js";
+// "Step inside" in Chrome on Android, through WebXR (docs/NEXT-MODELS-AND-FEATURES.md, item 10): the planned room all
+// round you at its real size, moving as you walk with the phone, as in VR. The camera's picture isn't shown: the room
+// is drawn over all of it. It's laid round the phone at the start (roomwalk.js), you standing at its door. Tapping the
+// floor on screen jumps there; the turn buttons turn on the spot; pointing at a piece says what it is. The iPhone app
+// does the same in ARWalkViewController, with the same words.
 import { openXR, esc } from "./xrsession.js";
-import { drawer } from "./measurexr.js";
-import { alignment, wallsDisagree, arrow, nudge, turn, TURN } from "./arwalk.js";
-import { roomPieces, floorLines } from "./room3d.js";
-import { addLights, prepareRenderer, lin } from "./look.js";
+import { placeRoom, inRoom, jumpTo, turnOnSpot, onFloor, outside, mapCard, onMap, SNAP } from "./roomwalk.js";
+import { roomPieces, roomShell } from "./room3d.js";
+import { addLights, prepareRenderer, environmentFor, lin } from "./look.js";
 
-const APART = 30; // cm: a wall's two ends can't be closer than this
-// The arrows: which way, the icon on it (app.css turns i-arrow to point), and the words a screen reader says (the iPhone's too).
-const NUDGES = [["left", "i-arrow", "wLeft"], ["right", "i-arrow", "wRight"], ["away", "i-arrow", "wAway"], ["near", "i-arrow", "wNear"], ["ccw", "i-turnl", "wCcw"], ["cw", "i-turnr", "wCw"]];
+const BELOW = 80; // cm: a flat surface found at least this far under the phone is taken for the floor
+const cm = (v) => ({ x: v.x * 100, y: v.y * 100, z: v.z * 100 });
 
-/** The words and buttons over the camera, with the small plan of which corners to tap. */
-function overlay(L, card) {
+/** The words and buttons over the room, with the small map of where you are. */
+function overlay(L, map) {
   const root = document.createElement("div");
   root.className = "xr-ui xr-walk";
-  root.innerHTML = `<button class="xr-x" type="button" data-xr="cancel" aria-label="${esc(L.cancel || "Cancel")}"><svg class="ic"><use href="#i-close"/></svg></button>
+  root.innerHTML = `<button class="xr-x" type="button" data-xr="cancel" aria-label="${esc(L.cancel || "Close")}"><svg class="ic"><use href="#i-close"/></svg></button>
     <p class="xr-hint" role="status"></p>
-    <div class="xr-plan" aria-hidden="true">${card || ""}</div>
+    <div class="xr-map" aria-hidden="true">${map}</div>
     <i class="xr-cross" aria-hidden="true"></i>
     <p class="xr-read" hidden></p>
     <div class="xr-foot">
-      <div class="xr-nudge" role="group" hidden>${NUDGES.map(([k, icon, said]) => `<button type="button" data-nudge="${k}" aria-label="${esc(L[said] || k)}"><svg class="ic" aria-hidden="true"><use href="#${icon}"/></svg></button>`).join("")}</div>
-      <div class="xr-bar"><button type="button" data-xr="undo"></button><button type="button" data-xr="add"></button><button type="button" data-xr="done"></button></div>
+      <div class="xr-bar"><button type="button" data-xr="left" aria-label="${esc(L.wTurnL || "Turn left")}"><svg class="ic" aria-hidden="true"><use href="#i-turnl"/></svg></button><button type="button" data-xr="back">${esc(L.wBack || "Back to the door")}</button><button type="button" data-xr="right" aria-label="${esc(L.wTurnR || "Turn right")}"><svg class="ic" aria-hidden="true"><use href="#i-turnr"/></svg></button></div>
     </div>`;
-  root.addEventListener("beforexrselect", (e) => e.preventDefault()); // a tap on the buttons isn't also a tap in the scene
+  root.addEventListener("beforexrselect", (e) => e.preventDefault()); // a tap here isn't also a tap in the scene
   return root;
 }
 
 /**
- * Opens the camera on `room`, lined up by `wall` (one of arwalk.js's alignWalls), with `pieces` ({ u: [name, line] })
- * to say what the phone points at and `card` (arwalk.js's planCard) to show which corners to tap. colours: the CSS
- * bronze and brick. Resolves with { mode: "walk" } on Done; rejects with { code: "cancelled" } or a sentence to show.
- * Call it straight from a tap.
+ * Walks through `room` with the phone. pieces: { u: [name, line] }, said when the phone points at one. colours:
+ * { accent, bad, ink, ground, sky }, the CSS bronze, brick, wall ink, ground and the sky past the windows.
+ * Closing it rejects with { code: "cancelled" }, as the measuring tools do; anything else rejects with a sentence. Call it straight from a tap.
  */
-export function xrWalk({ room, wall, pieces = {}, card = "", colours = {}, labels = {} } = {}) {
-  const L = labels, tool = makeTool("floor"), root = overlay(L, card);
+export function xrWalk({ room, pieces = {}, colours = {}, labels = {} } = {}) {
+  const L = labels, map = mapCard(room, 112), root = overlay(L, map.svg);
   const $ = (s) => root.querySelector(s), set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-  const st = { at: null, pivot: null, adjust: false, warn: false, pointed: null, dir: { x: 0, y: 0, z: -1 }, tracking: false };
-  let draw = null, holder = null, ray = null, T = null;
-  const pick = [];
+  const you = $(".xr-map .you");
+  // t: where the room is laid (roomwalk.js), once tracking has started. floorY: the floor's height, once known.
+  const st = { t: null, floorY: null, eye: null, dir: null, view: null, tracking: false, pointed: null, out: false, mark: "" };
+  let T = null, holder = null, ray = null;
+  const pick = [], solid = [];
 
   const apply = () => {
-    const t = st.at;
+    const t = st.t;
     holder.position.set(t.x / 100, t.y / 100, t.z / 100);
     holder.rotation.set(0, t.yaw, 0);
     holder.visible = true;
     holder.updateMatrixWorld(true);
   };
-  const lineUpAgain = () => {
-    st.at = null; st.adjust = false; st.warn = false; st.pointed = null;
-    if (holder) holder.visible = false;
-    while (tool.count) tool.undo();
-  };
-  const add = () => {
-    if (st.at) { st.adjust = !st.adjust; return; } // after lining up, this button is Adjust
-    tool.add();
-    if (tool.count < 2) return;
-    const [a, b] = tool.next().points;
-    if (Math.hypot(b.x - a.x, b.z - a.z) < APART) { tool.undo(); return; } // both ends in one spot
-    st.at = alignment(wall, a, b); st.pivot = a; st.warn = wallsDisagree(st.at);
-    apply();
-  };
-  const move = (which) => {
-    if (!st.at) return;
-    if (which === "ccw" || which === "cw") st.at = turn(st.at, which === "ccw" ? TURN : -TURN, st.pivot.x, st.pivot.z);
-    else { const d = arrow(which, st.dir); st.at = nudge(st.at, d.dx, d.dz); }
-    st.warn = false;
-    apply();
+  const act = (fn) => { if (st.t && st.eye) { st.t = fn(st.t); apply(); } };
+
+  /** A tap on the screen: if it's on the floor, jump there. */
+  const tap = (e) => {
+    const v = st.view;
+    if (!st.t || !v || !v.proj || !v.pose) return;
+    const u = (e.clientX / innerWidth) * 2 - 1, w = 1 - (e.clientY / innerHeight) * 2, p = v.proj, m = v.pose;
+    // The line of sight through the tap: in the phone's own frame, then turned as the phone is.
+    const x = (u + p[8]) / p[0], y = (w + p[9]) / p[5], z = -1;
+    const dir = new T.Vector3(m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z).normalize();
+    ray.set(new T.Vector3(m[12], m[13], m[14]), dir);
+    const hit = ray.intersectObjects(solid, false)[0];
+    if (!hit || hit.object.userData.part !== "floor") return;
+    const at = holder.worldToLocal(hit.point.clone());
+    act((t) => jumpTo(room, t, st.eye, at.x, at.z));
   };
 
   /** Shows where it's up to. Runs every frame, so it only touches what changed. */
   const show = () => {
-    const placed = !!st.at, piece = placed && st.pointed && pieces[st.pointed];
-    let hint;
-    if (!st.tracking) hint = L[tool.hint()] || L.starting || "";
-    else if (!placed) { const h = tool.hint(); hint = h === "first" ? L.wFirst : h === "second" ? L.wSecond : L[h]; }
-    else if (piece) hint = piece[1];
-    else if (st.warn) hint = (L.wOff || "").replace("{m}", st.at.measured).replace("{p}", st.at.planned);
-    else hint = L.wWalk;
+    const placed = !!st.t, piece = placed && st.pointed && pieces[st.pointed];
+    const hint = !st.tracking || !placed ? L.starting : st.out ? L.wOut : piece ? piece[1] : L.wWalk;
     set($(".xr-hint"), hint || "");
     set($(".xr-read"), piece ? piece[0] : "");
     $(".xr-read").hidden = !piece;
-    $(".xr-plan").hidden = placed || !card;
-    $(".xr-cross").classList.toggle("on", placed ? !!piece : !!tool.aim);
-    $(".xr-nudge").hidden = !(placed && st.adjust);
-    const undo = $('[data-xr="undo"]'), adj = $('[data-xr="add"]'), done = $('[data-xr="done"]');
-    set(undo, placed ? L.wAgain || "Line up again" : L.undo || "Undo");
-    set(adj, placed ? L.wAdjust || "Adjust" : L.wMark || "Mark corner");
-    set(done, L.done || "Done");
-    undo.disabled = !placed && !tool.count;
-    adj.disabled = !placed && !tool.aim;
-    done.disabled = !placed;
-    adj.classList.toggle("xr-add", !placed); done.classList.toggle("xr-add", placed);
-    if (placed) adj.setAttribute("aria-pressed", String(st.adjust)); else adj.removeAttribute("aria-pressed");
+    $(".xr-cross").classList.toggle("on", !!piece);
+    $(".xr-map").hidden = !placed;
+    for (const b of root.querySelectorAll(".xr-bar button")) b.disabled = !placed;
   };
 
   return openXR({
-    root, L,
-    wire: ({ done, cancel }) => root.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-xr],[data-nudge]");
-      if (!b || b.disabled) return;
-      if (b.dataset.nudge) return move(b.dataset.nudge);
-      const act = b.dataset.xr;
-      if (act === "cancel") cancel();
-      else if (act === "undo") { if (st.at) lineUpAgain(); else tool.undo(); }
-      else if (act === "add") add();
-      else if (act === "done" && st.at) done({ mode: "walk", source: "webxr" });
+    root, L, hitTest: "optional", floor: true,
+    wire: ({ cancel }) => root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-xr]");
+      if (!b) return tap(e);
+      if (b.disabled) return;
+      const k = b.dataset.xr;
+      if (k === "cancel") cancel();
+      else if (k === "left") act((t) => turnOnSpot(t, st.eye, SNAP));
+      else if (k === "right") act((t) => turnOnSpot(t, st.eye, -SNAP));
+      else if (k === "back") act(() => placeRoom(room, st.eye, st.dir, st.floorY));
     }),
     begin: (ctx) => {
       T = ctx.T;
+      if (ctx.floor) st.floorY = 0; // "local-floor": the phone's frame starts on the floor
       prepareRenderer(ctx.renderer); // the 3D view's colours and exposure
+      // The 3D view's reflections. Made with WebXR off for a moment: on, three.js would draw it from the phone's view.
+      ctx.renderer.xr.enabled = false;
+      ctx.scene.environment = environmentFor(ctx.renderer);
+      ctx.renderer.xr.enabled = true;
+      // The room is drawn over the whole camera picture: past its doorways, land and sky.
+      ctx.scene.background = lin(colours.sky || "#e9e5de");
       const { sun } = addLights(ctx.scene);
       sun.position.set(-0.6, 2, 0.9); sun.castShadow = false;
-      ctx.scene.add(new T.HemisphereLight(lin(0xffffff), lin(0x8d877d), 0.5)); // no studio reflections here: a little more soft light instead
-      draw = drawer(T, ctx.scene);
       holder = new T.Group();
-      holder.scale.setScalar(0.01); // the room is built in cm; the AR works in metres
-      holder.visible = false;
+      holder.scale.setScalar(0.01); // the room is built in cm; WebXR works in metres
+      const shell = roomShell(room, { ink: colours.ink, ground: colours.ground || "#d9d3c9" });
+      shell.ceiling.visible = true; // you're inside it
+      holder.add(shell.group);
       for (const { group, hit } of roomPieces(room, { accent: colours.accent, bad: colours.bad })) { holder.add(group); pick.push(hit); }
-      holder.add(floorLines(room, colours.accent));
+      // What a tap on the screen can land on: everything shown, and the pieces' boxes. (Before the room is hidden.)
+      holder.traverseVisible((o) => { if (o.isMesh) solid.push(o); });
+      holder.visible = false; // until tracking starts
       ctx.scene.add(holder);
       ray = new T.Raycaster();
     },
     each: (view) => {
+      st.view = view;
       st.tracking = !!view.tracking;
-      if (!st.at) {
-        tool.look(view);
-        draw(tool.marks(), view.eye || null);
-      } else {
-        draw({ dots: [], lines: [], aim: null }, null);
-        st.pointed = null;
-        if (view.tracking) {
-          st.dir = view.dir;
-          ray.set(new T.Vector3(view.eye.x, view.eye.y, view.eye.z), new T.Vector3(view.dir.x, view.dir.y, view.dir.z).normalize());
-          const hit = ray.intersectObjects(pick, false)[0];
-          st.pointed = hit ? hit.object.userData.u : null;
+      if (view.tracking) {
+        st.eye = cm(view.eye); st.dir = view.dir;
+        // The floor, where the phone's own frame doesn't start on it: the lowest flat surface found well below it.
+        const h = view.hit;
+        if (!view.floor && h && h.normal.y > 0.9 && h.position.y * 100 < st.eye.y - BELOW && (st.floorY == null || h.position.y * 100 < st.floorY - 2)) {
+          st.floorY = h.position.y * 100;
+          if (st.t) { st.t = onFloor(st.t, st.floorY); apply(); }
         }
+        if (!st.t) { st.t = placeRoom(room, st.eye, st.dir, st.floorY); apply(); }
+        const p = inRoom(st.t, st.eye, st.dir);
+        st.out = outside(room, p.x, p.y);
+        const mark = onMap(map.frame, p.x, p.y, p.yaw).transform;
+        if (you && mark !== st.mark) { you.setAttribute("transform", mark); st.mark = mark; }
+        // What the phone points at.
+        ray.set(new T.Vector3(view.eye.x, view.eye.y, view.eye.z), new T.Vector3(view.dir.x, view.dir.y, view.dir.z).normalize());
+        const hit = ray.intersectObjects(pick, false)[0];
+        st.pointed = hit ? hit.object.userData.u : null;
       }
       show();
     },

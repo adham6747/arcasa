@@ -2,21 +2,22 @@
 // (ios/App/App/ARMeasurePlugin.swift), on any iPhone with ARKit, with or without LiDAR; or, on the website in Chrome on
 // Android, through WebXR (measurexr.js), with a few of the tools. Either sends the points that were tapped; measure.js
 // does the maths. This file runs the camera and the Measure sheet. Anywhere else the Measure sheet has only the level,
-// on a phone or tablet, and is hidden on a computer. It also opens the camera walk-through (walkThrough), on either.
+// on a phone or tablet, and is hidden on a computer. It also opens "Step inside" (stepInside), on either.
 import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom, placedBox, doorSizes, roundThing, tilt, LEVEL } from "./measure.js";
 import { OWN_LIMITS } from "./catalog.js";
-import { ROOM_LIMITS, floorArea } from "./geometry.js";
+import { ROOM_LIMITS, floorArea, roomPoly } from "./geometry.js";
 import { copyDetails, sheet, NAMES } from "./nativescan.js";
 import { xrSupported, xrMeasure, XR_MODES } from "./measurexr.js";
 import { xrWalk } from "./walkxr.js";
-import { alignWalls, planCard } from "./arwalk.js";
-import { roomPieces, floorLines } from "./room3d.js";
+import { startSpot } from "./walk.js";
+import { mapCard, HOLD } from "./roomwalk.js";
+import { roomPieces, roomShell } from "./room3d.js";
 import { packRoom } from "./meshpack.js";
 import { t, cm, m2 } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
 const MAX = { gap: ROOM_LIMITS.w[1], height: ROOM_LIMITS.h[1] }; // cm: as long, or as high, as a room can be
-const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"], box: ["bxAim", "bxPut"], door: ["dmFirst", "dmSecond"], circle: ["rdFirst", "rdNext"], walk: ["wFirst", "wSecond"] };
+const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"], box: ["bxAim", "bxPut"], door: ["dmFirst", "dmSecond"], circle: ["rdFirst", "rdNext"], walk: ["wWalk", "wWalk"] };
 
 /** The plugin, when this is the iPhone app. There's no bundler, so it's reached through the bridge's global. */
 function plugin() {
@@ -55,8 +56,7 @@ const HINT_KEYS = { cFirst: "crFirst", cNext: "crNext", cClose: "crClose", cBehi
 const BOX_KEYS = { place: "bxPlace", pickUp: "bxPickUp", turn: "bxTurn", bAim: "bxAim", bPut: "bxPut", bMove: "bxMove", bHit: "bxHit" };
 const DOOR_KEYS = { dFirst: "dmFirst", dLiftFirst: "dmLiftFirst", dSecond: "dmSecond", dTop: "dmTop", dBack: "dmBack" };
 const ROUND_KEYS = { rFirst: "rdFirst", rNext: "rdNext", rLast: "rdLast", rLine: "rdLine", rAcross: "rdAcross" };
-const WALK_KEYS = { wFirst: "wFirst", wSecond: "wSecond", wMark: "wMark", wAgain: "wAgain", wAdjust: "wAdjust", wWalk: "wWalk", wOff: "wOff",
-  wLeft: "wLeft", wRight: "wRight", wAway: "wAway", wNear: "wNear", wCcw: "wCcw", wCw: "wCw" };
+const WALK_KEYS = { wWalk: "wWalk", wOut: "wOut", wTurnL: "wTurnL", wTurnR: "wTurnR", wBack: "wBack" };
 const MORE = { corners: HINT_KEYS, box: BOX_KEYS, door: DOOR_KEYS, circle: ROUND_KEYS, walk: WALK_KEYS }; // words only one tool uses
 const labels = (mode) => ({
   ...Object.fromEntries(Object.entries(MORE[mode] || {}).map(([k, v]) => [k, t(v)])),
@@ -357,7 +357,7 @@ export function reviewBox({ raw, placed, piece, add = null, find = null, debug =
   ($("[data-add]") || $("[data-find]") || $("[data-again]")).focus();
 }
 
-/* ---------- the camera walk-through (docs/NEXT-MODELS-AND-FEATURES.md, item 10) ---------- */
+/* ---------- "Step inside": walking through the room with the phone (docs/NEXT-MODELS-AND-FEATURES.md, item 10) ---------- */
 
 /** An SVG as a PNG, base64 without the data: prefix, or null if it can't be drawn. */
 async function pngOf(svg) {
@@ -366,71 +366,65 @@ async function pngOf(svg) {
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     await img.decode();
     const c = document.createElement("canvas");
-    c.width = img.naturalWidth; c.height = img.naturalHeight;
-    c.getContext("2d").drawImage(img, 0, 0);
+    c.width = img.naturalWidth * 2; c.height = img.naturalHeight * 2; // sharp on a phone's screen
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL("image/png").split(",")[1];
   } catch { return null; }
 }
 
-/** Opens the camera on the lined-up plan. Resolves true at Done, false when cancelled; rejects with a sentence to show. */
-async function walkCamera({ room, wall, pieces, colours }) {
-  // No waiting before the camera opens: Chrome only starts AR straight from a tap. The button only shows once
+/** A CSS colour as sRGB 0 to 1, for the iPhone. */
+const rgb = (css) => { const c = new THREE.Color(css || "#e9e5de"); return [c.r, c.g, c.b].map((v) => Math.round(v * 1000) / 1000); };
+
+/** Opens the walk. Resolves when it's closed; rejects with a sentence to show. */
+async function walkIn({ room, pieces, colours }) {
+  // No waiting before it opens: Chrome only starts AR straight from a tap. The button only shows once
   // measureModes() has found the camera, so the engine is known by now.
   if (!engine) throw new Error(t("msUnavailable"));
-  const L = labels("walk");
+  const L = { ...labels("walk"), cancel: t("wClose") };
   try {
     if (engine.web) {
-      await xrWalk({ room, wall, pieces, colours, labels: L, card: planCard(room, wall, 112) });
+      await xrWalk({ room, pieces, colours, labels: L });
     } else {
-      // SceneKit can't read three.js: the furniture goes across as plain meshes (meshpack.js).
-      const parts = roomPieces(room, colours).map(({ it, group }) => ({ u: it.u, object: group }));
-      parts.push({ u: null, object: floorLines(room, colours.accent) });
+      // SceneKit can't read three.js: the room goes across as plain meshes (meshpack.js).
+      const shell = roomShell(room, { ink: colours.ink, ground: colours.ground });
+      shell.ceiling.visible = true; // you're inside it
+      const parts = [{ u: null, object: shell.group }, ...roomPieces(room, colours).map(({ it, group }) => ({ u: it.u, object: group }))];
       const packed = packRoom(parts);
       for (const { object } of parts) object.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => m.dispose()); });
-      const plan = await pngOf(planCard(room, wall, 240));
-      await engine.measure({ mode: "walk", labels: L, room: { ...packed, pieces, wall: { a: wall.a, b: wall.b }, ...(plan && { plan }) } });
+      const map = mapCard(room, 112), mapPng = await pngOf(map.svg);
+      await engine.measure({ mode: "walk", labels: L, room: {
+        ...packed, pieces, start: startSpot(room), outline: roomPoly(room), hold: HOLD, sky: rgb(colours.sky),
+        ...(mapPng && { map: mapPng, mapFrame: map.frame }),
+      } });
     }
-    return true;
   } catch (e) {
     const msg = e && typeof e === "object" ? e.message : String(e ?? "");
-    if (msg === "cancelled" || (e && e.code === "cancelled")) return false;
+    if (msg === "cancelled" || (e && e.code === "cancelled")) return; // closing it is how it ends
     throw new Error(msg || t("msUnknown"));
   }
 }
 
 /**
- * "See it in your room": a sheet that says which wall's two corners to tap (another wall if one is hidden), then the
- * camera, where the planned furniture stands in the real room. pieces: { u: [name, line] } for pointing at them;
- * colours: { accent, bad }, the CSS bronze and brick.
+ * "Step inside": walk through the planned room with the phone, as in VR. A sheet says what happens and to find a
+ * clear space; then the room is all round you at its real size, starting at its door. pieces: { u: [name, line] },
+ * said when the phone points at one; colours: { accent, bad, ink, ground, sky } from the CSS.
  */
-export function walkThrough({ room, pieces, colours, toast = () => {} }) {
-  const walls = alignWalls(room);
-  if (!walls.length) return;
-  let k = 0;
+export function stepInside({ room, pieces, colours, toast = () => {} }) {
   const { card, close } = sheet(t("wTitle"), `<h2>${t("wTitle")}</h2>
     <p>${t("wIntro")}</p>
-    <div class="walkcard" data-card></div>
-    <p class="fine" data-which></p>
-    ${walls.length > 1 ? `<button class="btn small" type="button" data-other>${t("wOther")}</button>` : ""}
-    <p class="err" data-err role="alert"></p>
-    <button class="btn primary big" type="button" data-open>${t("wOpen")}</button>
+    <p class="fine">${t("wSpace")}</p>
+    <p class="fine">${t("wShort")}</p>
+    <button class="btn primary big" type="button" data-open>${t("wStart")}</button>
     <button class="linkbtn" type="button" data-cancel>${t("scCancel")}</button>`, () => close());
   const $ = (s) => card.querySelector(s);
-  const render = () => {
-    const w = walls[k];
-    $("[data-card]").innerHTML = planCard(room, w, 220);
-    $("[data-which]").textContent = t("wWhich", { size: cm(w.length) });
-  };
-  render();
-  if (walls.length > 1) $("[data-other]").onclick = () => { k = (k + 1) % walls.length; render(); };
   $("[data-cancel]").onclick = () => close();
   let busy = false;
-  // The camera has to open from this tap: Chrome only starts AR from one.
+  // It has to open from this tap: Chrome only starts AR from one.
   $("[data-open]").onclick = async () => {
     if (busy) return;
     busy = true;
     try {
-      const run = walkCamera({ room, wall: walls[k], pieces, colours });
+      const run = walkIn({ room, pieces, colours });
       close();
       await run;
     } catch (e) { toast(t("wFailed", { msg: e.message })); } finally { busy = false; }

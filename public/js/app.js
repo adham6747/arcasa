@@ -7,7 +7,7 @@ import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cac
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn } from "./nativescan.js";
-import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound, measureModes, measuringInBrowser, walkThrough } from "./measuretools.js";
+import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound, measureModes, measuringInBrowser, stepInside } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -15,9 +15,9 @@ import { MAX_PHOTO } from "./finish.js";
 import { sfx, soundOn, setSound } from "./sounds.js";
 import { previewImg } from "./preview.js";
 import { IDEAS, ideaRoom } from "./ideas.js";
-import { lin, prepareRenderer, addLights, environmentFor, oakFloor } from "./look.js";
+import { lin, prepareRenderer, addLights, environmentFor } from "./look.js";
 import { startSpot, keepInside, walkPath, lookDir, lookBy, walkFov, walkTime, ease, eyeHeight } from "./walk.js";
-import { roomPieces, placePiece } from "./room3d.js";
+import { roomPieces, placePiece, roomShell } from "./room3d.js";
 
 const $ = (s) => document.querySelector(s);
 // The iPhone app never zooms the page itself. The website keeps pinch to zoom, for anyone who needs bigger text.
@@ -37,7 +37,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const U = {
   home: null, active: null, sel: null, mode: "2d", mtab: "rooms",
   walk: false, // in 3D: walking through the room at eye height, instead of turning it from above
-  canWalk: false, // this phone can show the planned room through its camera (the iPhone app, or Chrome on Android)
+  canWalk: false, // this phone can walk you through the room as you walk with it ("Step inside": the iPhone app, or Chrome on Android)
   filters: { shape: "all", ...LS.get("arcasa.filters", { style: "all", cat: "all", budget: 0, fitOnly: false }) },
   save: { timer: null, edited: false, lost: false }, // edited: the open home has unsaved edits; lost: nor could this device keep them
   confirm: null,
@@ -959,7 +959,7 @@ $("#highChip").onclick = () => { setSize("high", 0); $("#catSel").focus(); };
 const hasMotion = () => "DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches;
 measureModes().then((modes) => {
   const ok = modes.length > 0;
-  // The camera walk-through: wherever the camera tools are, from the room's row under the plan.
+  // "Step inside": wherever the camera tools are (they track the phone the same way), from the room's row under the plan.
   U.canWalk = ok;
   if (ok && U.home) renderInspector();
   if (!ok && !hasMotion()) return;
@@ -1116,11 +1116,12 @@ function renderInspector() {
       : `<button class="linkbtn rescan" id="rescanBtn" type="button">${t("rescan")}</button>`}
     ${U.canWalk && n ? `<button class="btn small walkhere" id="walkHereBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-ar"/></svg>${t("wSee")}</button>` : ""}`;
   if (U.canScan) $("#rescanBtn").onclick = () => realScan(r);
-  if (U.canWalk && n) $("#walkHereBtn").onclick = () => walkThrough({ room: r, pieces: walkPieces(r), colours: { accent: tok("--bronze"), bad: tok("--big") }, toast });
+  if (U.canWalk && n) $("#walkHereBtn").onclick = () => stepInside({ room: r, pieces: walkPieces(r), toast,
+    colours: { accent: tok("--bronze"), bad: tok("--big"), ink: tok("--wall"), ground: "#d3ccbf", sky: "#e4e9ec" } }); // daylight outside, in either theme
   if (U.canTap) $("#rescanTapBtn").onclick = () => cornerScan(r);
 }
 
-/** What the camera walk-through says about each piece the phone points at: its name, then its size and fit. */
+/** What "Step inside" says about each piece the phone points at: its name, then its size and fit. */
 function walkPieces(r) {
   const out = {};
   for (const it of r.items) {
@@ -1284,27 +1285,15 @@ function build3D() {
   g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => m.dispose()); });
   while (g.children.length) g.remove(g.children[0]);
   T.groups = {}; T.pick = [];
-  // Oak floorboards, with the plan's dots every 50 cm from the room's top-left corner still faintly on them.
-  const tex = oakFloor().clone(); tex.needsUpdate = true;
-  // A shaped room's floor is its own outline (plan x, y on the ground's x, z); its texture is laid in centimetres.
-  const shaped = isShaped(r), v2 = (P) => P.map(([x, y]) => new THREE.Vector2(x, -y));
-  if (shaped) { tex.repeat.set(1 / 100, 1 / 100); tex.offset.set(0.25, 0.25); }
-  else { tex.repeat.set(r.w / 100, r.d / 100); tex.offset.set(0.25, 0.25 - r.d / 100); }
-  const floor = new THREE.Mesh(shaped ? new THREE.ShapeGeometry(new THREE.Shape(v2(r.outline))) : new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.58, envMapIntensity: 0.8 }));
-  floor.rotation.x = -Math.PI / 2; if (!shaped) floor.position.set(r.w / 2, 0, r.d / 2); floor.receiveShadow = true; g.add(floor);
-  T.ground = floor;
-  // A ceiling, shown only when walking through the room: from outside it would hide the room.
-  const H = r.h || 260;
-  T.ceiling = new THREE.Mesh(shaped ? new THREE.ShapeGeometry(new THREE.Shape(r.outline.map(([x, y]) => new THREE.Vector2(x, y)))) : new THREE.PlaneGeometry(r.w, r.d),
-    // The lights all come from above, so a ceiling would be near black: it gives off its own soft plaster glow.
-    new THREE.MeshStandardMaterial({ color: lin(0xf6f3ee), emissive: lin(0xd9d5ce), roughness: 0.95, envMapIntensity: 0.6 }));
-  T.ceiling.rotation.x = Math.PI / 2; T.ceiling.position.set(shaped ? 0 : r.w / 2, H, shaped ? 0 : r.d / 2); T.ceiling.visible = U.walk; g.add(T.ceiling);
+  // The floor, walls and ceiling (room3d.js). The ceiling shows only when walking through the room: from outside it would hide it.
+  const shell = roomShell(r, { ink: tok("--wall") });
+  g.add(shell.group);
+  T.ground = shell.floor; T.ceiling = shell.ceiling; T.walls = shell.walls;
+  T.ceiling.visible = U.walk;
   const S = Math.max(r.w, r.d), sc = T.sun.shadow.camera;
   T.sun.position.set(r.w / 2 - S * 0.45, S * 1.3, r.d / 2 + S * 0.6); T.sun.target.position.set(r.w / 2, 0, r.d / 2);
   sc.left = sc.bottom = -S * 0.85; sc.right = sc.top = S * 0.85; sc.near = 1; sc.far = S * 4; sc.updateProjectionMatrix();
-  // Walls rise to the scanned ceiling when the room has one.
-  buildWalls(r, g, H);
-  // The furniture: the same models the camera walk-through shows (room3d.js).
+  // The furniture: the same models "Step inside" shows (room3d.js).
   for (const { it, group, hit } of roomPieces(r, { sel: U.sel, accent: tok("--bronze"), bad: tok("--big") })) { g.add(group); T.groups[it.u] = group; T.pick.push(hit); }
   T.r.setClearColor(tok("--ground"));
   // A room made smaller under you while walking: you step back inside it.
@@ -1312,64 +1301,6 @@ function build3D() {
   draw3D();
 }
 onTextureLoad(() => draw3D()); // a photo finish's texture has loaded: show it
-/* The room's walls: solid slabs outside its outline, mitred at every corner, with doorways and windows cut
-   through them. Each wall has a full-height version and a low stub; the walls between the camera and the room
-   drop to their stubs (draw3D), so you always look in. Their cut tops are drawn in the wall ink, like a plan's section. */
-const WALL_T = 10, DOOR_H = 210, SILL = 90, STUB = 14;
-function buildWalls(r, g, H) {
-  T.walls = [];
-  const P = roomPoly(r), O = offsetPoly(P, WALL_T), walls = wallsOf(r), winTop = Math.min(H - 15, 215);
-  const side = new THREE.MeshStandardMaterial({ color: lin(0xf1ece4), roughness: 0.92, envMapIntensity: 0.5 });
-  const cap = new THREE.MeshStandardMaterial({ color: lin(tok("--wall")), roughness: 0.8 });
-  const trim = new THREE.MeshStandardMaterial({ color: lin(0xfaf8f4), roughness: 0.45 });
-  const glass = new THREE.MeshStandardMaterial({ color: lin(0xd6e6ef), roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 1.6, depthWrite: false });
-  // Every opening, as a span along the wall it is on.
-  const ops = [...r.doors.map((o) => [o, true]), ...r.windows.map((o) => [o, false])].map(([o, door]) => ({ door, s: openingSeg(r, o) })).filter((o) => o.s);
-  // A prism standing on y0, y1 tall, over a quad on the plan; caps get the section colour.
-  const prism = (quad, y0, y1, mats) => {
-    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(quad.map(([x, y]) => new THREE.Vector2(x, -y))), { depth: y1 - y0, bevelEnabled: false }), mats);
-    m.rotation.x = -Math.PI / 2; m.position.y = y0; m.castShadow = m.receiveShadow = true; return m;
-  };
-  walls.forEach((wl, i) => {
-    const A = P[i], OA = O[i], OB = O[(i + 1) % O.length], at = (a, k = 0) => [A[0] + wl.ux * a - wl.nx * k, A[1] + wl.uy * a - wl.ny * k];
-    const quad = (a, b) => [at(a), at(b), b >= wl.len - 0.01 ? OB : at(b, WALL_T), a <= 0.01 ? OA : at(a, WALL_T)];
-    const mine = ops.filter(({ s: o }) => Math.abs(o.ux * wl.ux + o.uy * wl.uy) > 0.999 && Math.abs((o.x1 - wl.x1) * wl.nx + (o.y1 - wl.y1) * wl.ny) < 3)
-      .map(({ door, s: o }) => { const a = (o.x1 - wl.x1) * wl.ux + (o.y1 - wl.y1) * wl.uy, b = (o.x2 - wl.x1) * wl.ux + (o.y2 - wl.y1) * wl.uy; return { door, from: Math.max(0, Math.min(a, b)), to: Math.min(wl.len, Math.max(a, b)) }; })
-      .filter((o) => o.to - o.from > 1).sort((a, b) => a.from - b.from);
-    // The solid parts: [from, to, bottom, top].
-    const parts = []; let x = 0;
-    for (const o of mine) {
-      if (o.from > x) parts.push([x, o.from, 0, H]);
-      if (o.door) parts.push([o.from, o.to, Math.min(DOOR_H, H - 5), H]);
-      else parts.push([o.from, o.to, 0, SILL], [o.from, o.to, winTop, H]);
-      x = Math.max(x, o.to);
-    }
-    if (x < wl.len) parts.push([x, wl.len, 0, H]);
-    const full = new THREE.Group(), stub = new THREE.Group();
-    for (const [a, b, y0, y1] of parts) {
-      if (y1 - y0 > 0.5) full.add(prism(quad(a, b), y0, y1, [cap, side]));
-      if (y0 < STUB) stub.add(prism(quad(a, b), y0, Math.min(y1, STUB), [cap, side]));
-      // Skirting along the room side of every stretch that reaches the floor.
-      if (y0 === 0) full.add(prism([at(a), at(b), at(b, -1.4), at(a, -1.4)], 0, 8, trim));
-    }
-    for (const o of mine) {
-      // A frame round each opening on the room side; a window also gets its glass, halfway through the wall.
-      const f = (a, b, y0, y1) => full.add(prism([at(a), at(b), at(b, -1.6), at(a, -1.6)], y0, y1, trim));
-      const top = o.door ? Math.min(DOOR_H, H - 5) : winTop, bot = o.door ? 0 : SILL;
-      f(o.from - 5, o.from, bot, top + 5); f(o.to, o.to + 5, bot, top + 5); f(o.from - 5, o.to + 5, top, top + 5);
-      if (!o.door) {
-        f(o.from - 5, o.to + 5, SILL - 4, SILL);
-        const pane = prism([at(o.from, WALL_T / 2 - 0.3), at(o.to, WALL_T / 2 - 0.3), at(o.to, WALL_T / 2 + 0.3), at(o.from, WALL_T / 2 + 0.3)], SILL, winTop, glass);
-        pane.castShadow = false; full.add(pane);
-        const bar = prism([at((o.from + o.to) / 2 - 1.5, WALL_T / 2 - 1), at((o.from + o.to) / 2 + 1.5, WALL_T / 2 - 1), at((o.from + o.to) / 2 + 1.5, WALL_T / 2 + 1), at((o.from + o.to) / 2 - 1.5, WALL_T / 2 + 1)], SILL, winTop, trim);
-        full.add(bar);
-      }
-    }
-    stub.visible = false;
-    g.add(full, stub);
-    T.walls.push({ x: A[0], y: A[1], nx: wl.nx, ny: wl.ny, full, stub });
-  });
-}
 function draw3D() {
   if (!T.ok || U.mode !== "3d") return;
   const box = $("#three"), w = box.clientWidth, h = box.clientHeight, r = room(); if (!w || !h || !r) return;

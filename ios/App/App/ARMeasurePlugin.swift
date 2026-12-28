@@ -1,7 +1,6 @@
 import UIKit
 import ARKit
 import SceneKit
-import Metal
 import simd
 import Capacitor
 
@@ -25,9 +24,9 @@ import Capacitor
 ///     top of the opening, and for a lift the back wall at the floor.
 ///     mode "circle": a round table or pillar, by three taps round its edge (ARCircleViewController). It resolves with
 ///     { mode, points: [{ x, y, z, on }], ground?, source, lidar }: ground is the floor's height, when the phone found it.
-///     mode "walk", with room (public/js/meshpack.js's packed furniture, plus pieces, wall and plan): the camera
-///     walk-through (ARWalkViewController). The planned furniture stands in the real room once two taps have lined the
-///     plan up with it. It resolves with { mode, source, lidar } at Done.
+///     mode "walk", with room (public/js/meshpack.js's packed room, plus pieces, start, outline, hold, sky and map):
+///     "Step inside" (ARWalkViewController), walking through the planned room with the phone, as in VR. It ends by
+///     being closed, so it rejects as cancelled.
 ///     The other modes resolve with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
 @objc(ARMeasurePlugin)
@@ -1898,24 +1897,35 @@ final class ARCircleViewController: ARMeasureViewController {
     }
 }
 
-// MARK: - the camera walk-through
+// MARK: - Step inside
 
-/// The planned room's furniture, as public/js/meshpack.js packs it: plain meshes in the room's 3D frame (plan cm:
-/// x across, y up, z down the plan), merged per piece and material. With it come what to say about each piece, the
-/// wall to line up with (its left and right ends on the plan, facing it from inside) and a small plan to show.
+/// The planned room, as public/js/meshpack.js packs it: plain meshes in the room's 3D frame (plan cm: x across, y up,
+/// z down the plan), merged per piece (or part: the walkable "floor", the "ground" outside) and material. With it come
+/// what to say about each piece, where to start (a step in from the door, as public/js/walk.js's startSpot), the
+/// room's outline, and a small map of it with where on the map plan (x, y) is.
 struct ARWalkRoom {
     let nodes: [SCNNode]
     let pieces: [String: (name: String, line: String)]
-    let left: simd_float2 // cm, on the plan
-    let right: simd_float2
-    let plan: UIImage?
+    let start: simd_float3 // plan x, plan y (cm), and which way you face: walk.js's yaw
+    let outline: [simd_float2] // cm, on the plan
+    let hold: Float // cm: how high the phone is taken to be held until the floor is found
+    let sky: UIColor
+    let map: UIImage?
+    let mapFrame: simd_float4 // scale, ox, oy, size: plan (x, y) is at (ox + x·scale, oy + y·scale) on the map
 
     init?(_ given: JSObject) {
-        guard let wall = given["wall"] as? JSObject, let a = Self.point(wall["a"]), let b = Self.point(wall["b"]),
-              simd_distance(a, b) > 10 else { return nil }
-        left = a
-        right = b
-        plan = Self.bytes(given["plan"]).flatMap { UIImage(data: $0) }
+        guard let start = given["start"] as? JSObject, let x = Self.number(start["x"]), let y = Self.number(start["y"]),
+              let yaw = Self.number(start["yaw"]) else { return nil }
+        self.start = simd_float3(Float(x), Float(y), Float(yaw))
+        let corners = ((given["outline"] as? JSArray) ?? []).compactMap { Self.point($0) }
+        guard corners.count >= 3 else { return nil }
+        outline = corners
+        hold = Float(Self.number(given["hold"]) ?? 145)
+        sky = Self.colour(given["sky"]) ?? UIColor(white: 0.9, alpha: 1)
+        map = Self.bytes(given["map"]).flatMap { UIImage(data: $0, scale: 2) }
+        let frame = (given["mapFrame"] as? JSObject) ?? [:]
+        mapFrame = simd_float4(Float(Self.number(frame["scale"]) ?? 0), Float(Self.number(frame["ox"]) ?? 0),
+                               Float(Self.number(frame["oy"]) ?? 0), Float(Self.number(frame["size"]) ?? 0))
         var said: [String: (name: String, line: String)] = [:]
         for (u, value) in (given["pieces"] as? JSObject) ?? [:] {
             if let pair = value as? JSArray, pair.count == 2, let name = pair[0] as? String, let line = pair[1] as? String {
@@ -2005,32 +2015,88 @@ struct ARWalkRoom {
         m.isDoubleSided = (given["two"] as? Bool) ?? false
         return (m, blend)
     }
+
+    /// Whether a spot on the plan is inside the room's walls.
+    func inside(_ p: simd_float2) -> Bool {
+        var inside = false
+        var j = outline.count - 1
+        for i in 0..<outline.count {
+            let a = outline[i], b = outline[j]
+            if (a.y > p.y) != (b.y > p.y), p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { inside.toggle() }
+            j = i
+        }
+        return inside
+    }
+
+    /// A spot moved clear of the walls, as walk.js's keepInside does for a spot inside the room.
+    func keepInside(_ p: simd_float2, clear: Float = 30) -> simd_float2 {
+        var q = p
+        for _ in 0..<12 {
+            var moved = false
+            for i in 0..<outline.count {
+                let a = outline[i], b = outline[(i + 1) % outline.count], ab = b - a
+                let k = simd_length_squared(ab) > 0 ? max(0, min(1, simd_dot(q - a, ab) / simd_length_squared(ab))) : 0
+                let near = a + ab * k, d = simd_distance(q, near)
+                if d < clear - 0.01, d > 0.01 {
+                    q = near + (q - near) / d * clear
+                    moved = true
+                }
+            }
+            if !moved { break }
+        }
+        return q
+    }
 }
 
-/// The planned room through the camera, in the real room. Two taps line the plan up with it: the two ends of one wall
-/// where they meet the floor, its left end first, facing it. Then the furniture stands where the plan puts it, at its
-/// real size, and stays there as you walk round it; pointing at a piece shows its name, size and fit. Arrows move it
-/// all a step at a time (by the way the phone faces) or turn it about the first corner, if the taps were a little off.
-/// People in front of it hide it, and on a LiDAR phone so do real things. The sums are those of public/js/arwalk.js.
+/// Where the room is laid in the phone's frame, in cm: phone = R(yaw)·room + (x, y, z), R turning about the upright;
+/// y is the floor's height. The sums of public/js/roomwalk.js, where they're tested.
+struct ARWalkPlacing {
+    var yaw: Float
+    var x: Float
+    var y: Float
+    var z: Float
+
+    /// Which way a direction points along the floor, as walk.js's yaw: 0 down -z, positive anticlockwise from above.
+    static func heading(_ dx: Float, _ dz: Float) -> Float {
+        return atan2(-dx, -dz)
+    }
+
+    /// The placing, turned by yaw, that puts plan spot `at` under the phone at `eye`, with the floor at `floor`.
+    static func anchor(yaw: Float, eye: simd_float3, at p: simd_float2, floor: Float) -> ARWalkPlacing {
+        let c = cos(yaw), s = sin(yaw)
+        return ARWalkPlacing(yaw: atan2(sin(yaw), cos(yaw)), x: eye.x - (p.x * c + p.y * s), y: floor, z: eye.z - (-p.x * s + p.y * c))
+    }
+
+    /// Where the phone at `eye` is on the plan.
+    func inRoom(_ eye: simd_float3) -> simd_float2 {
+        let c = cos(yaw), s = sin(yaw), dx = eye.x - x, dz = eye.z - z
+        return simd_float2(dx * c - dz * s, dx * s + dz * c)
+    }
+}
+
+/// "Step inside": the planned room all round you at its real size, moving as you walk with the phone, as in VR.
+/// ARKit tracks the phone; the room is laid round it at the start (you standing a step in from its door, looking where
+/// the phone looks) and drawn in its own SceneKit view, so the camera's picture is never seen. Tapping the floor jumps
+/// there, the turn buttons turn on the spot, and pointing at a piece shows its name, size and fit. Nothing is tapped
+/// to line it up. Closing it is how it ends: it resolves as cancelled. Chrome on Android does the same in
+/// public/js/walkxr.js.
 final class ARWalkViewController: ARMeasureViewController {
     private let room: ARWalkRoom
-    private let occluders = ARWalkOccluders() // the view holds its delegate weakly
-    private var taps: [Spot] = []
+    private let vr = SCNView(frame: .zero)
+    private let eyeNode = SCNNode()
     private let roomNode = SCNNode()
-    private var placed = false
-    private var yaw: Float = 0
-    private var origin = simd_float3(repeating: 0) // metres: where the room's frame starts
-    private var off: String? // what to say when the wall measured far from the plan, until the user does something
+    private var placing: ARWalkPlacing?
+    private var ground: Float? // cm: the floor's height in the phone's frame, once ARKit has found it
+    private var eye = simd_float3(repeating: 0) // cm
+    private var facing = simd_float3(0, 0, -1)
     private var pointed: String?
+    private var outsideRoom = false
     private var frames = 0
-    private var adjusting = false
-    private var adjustButton: UIButton?
-    private var arrows: UIStackView?
-    private var planView: UIImageView?
-    private static let apart: Float = 0.3 // metres: a wall's two ends can't be closer
-    private static let step: Float = 0.02 // metres, one nudge
-    private static let turnBy: Float = 0.5 * .pi / 180 // one turn
-    private static let check: Float = 10 // cm: a wall this far from the plan's length is worth saying so
+    private var turnRight: UIButton?
+    private var mapView: UIImageView?
+    private let marker = UIView(frame: CGRect(x: 0, y: 0, width: 28, height: 28))
+    private static let snap: Float = 45 // degrees: one turn
+    private static let below: Float = 80 // cm: a flat surface at least this far under the phone is taken for the floor
 
     init(room: ARWalkRoom, labels: ARMeasureLabels, finish: @escaping (ARMeasureOutcome) -> Void) {
         self.room = room
@@ -2043,314 +2109,257 @@ final class ARWalkViewController: ARMeasureViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        arView.delegate = occluders
-        arView.automaticallyUpdatesLighting = true
-        arView.autoenablesDefaultLighting = true
-        arView.antialiasingMode = .multisampling4X
+        coaching.goal = .tracking // nothing to find: the phone only has to know where it is
+        arView.isHidden = true // the session runs on; the room is drawn in its own view instead of over the camera
+
+        let scene = SCNScene()
+        scene.background.contents = room.sky
+        scene.lightingEnvironment.contents = Self.sky(room.sky)
+        scene.lightingEnvironment.intensity = 1.2
+        let camera = SCNCamera()
+        camera.zNear = 0.02
+        camera.zFar = 80
+        eyeNode.camera = camera
+        scene.rootNode.addChildNode(eyeNode)
+        let soft = SCNNode()
+        soft.light = SCNLight()
+        soft.light?.type = .ambient
+        soft.light?.intensity = 420
+        scene.rootNode.addChildNode(soft)
+        let sun = SCNNode()
+        sun.light = SCNLight()
+        sun.light?.type = .directional
+        sun.light?.intensity = 850
+        sun.simdEulerAngles = simd_float3(-1.0, -0.6, 0)
+        scene.rootNode.addChildNode(sun)
         roomNode.simdScale = simd_float3(repeating: 0.01) // the room comes in cm
         roomNode.isHidden = true
         for node in room.nodes { roomNode.addChildNode(node) }
-        arView.scene.rootNode.addChildNode(roomNode)
+        scene.rootNode.addChildNode(roomNode)
 
-        retitle(addButton, labels.more("wMark", "Mark corner"))
+        vr.scene = scene
+        vr.pointOfView = eyeNode
+        vr.backgroundColor = room.sky
+        vr.antialiasingMode = .multisampling4X
+        vr.rendersContinuously = true
+        vr.isPlaying = true
+        vr.frame = view.bounds
+        vr.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        vr.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+        view.insertSubview(vr, aboveSubview: arView)
+
+        // The buttons: Turn left and Turn right (round icons, named for VoiceOver) round Back to the door.
+        // (Undo and Add point, given new jobs.)
+        let lightText = UIColor.white
+        var left = undoButton.configuration
+        left?.title = nil
+        left?.image = UIImage(systemName: "arrow.counterclockwise")
+        left?.cornerStyle = .capsule
+        undoButton.configuration = left
+        undoButton.accessibilityLabel = labels.more("wTurnL", "Turn left")
+        var back = addButton.configuration
+        back?.title = labels.more("wBack", "Back to the door")
+        back?.baseBackgroundColor = Self.shade
+        back?.baseForegroundColor = lightText
+        addButton.configuration = back
+        let right = pill("", background: Self.shade, text: lightText) { [weak self] in self?.turn(-Self.snap) }
+        right.configuration?.title = nil
+        right.configuration?.image = UIImage(systemName: "arrow.clockwise")
+        right.configuration?.cornerStyle = .capsule
+        right.accessibilityLabel = labels.more("wTurnR", "Turn right")
+        right.setContentHuggingPriority(.required, for: .horizontal)
+        right.setContentCompressionResistancePriority(.required, for: .horizontal)
+        (addButton.superview as? UIStackView)?.addArrangedSubview(right)
+        turnRight = right
         readoutLabel.font = UIFontMetrics.default.scaledFont(for: .systemFont(ofSize: 22, weight: .semibold)) // a name, not a number
-        let adjust = pill(labels.more("wAdjust", "Adjust"), background: Self.shade, text: .white) { [weak self] in self?.adjustTapped() }
-        adjust.isHidden = true
-        (addButton.superview as? UIStackView)?.addArrangedSubview(adjust)
-        adjustButton = adjust
 
-        let moves: [(String, String, String, () -> Void)] = [
-            ("arrow.left", "wLeft", "Move left", { [weak self] in self?.nudge(-1, 0) }),
-            ("arrow.right", "wRight", "Move right", { [weak self] in self?.nudge(1, 0) }),
-            ("arrow.up", "wAway", "Move away", { [weak self] in self?.nudge(0, 1) }),
-            ("arrow.down", "wNear", "Move closer", { [weak self] in self?.nudge(0, -1) }),
-            ("arrow.counterclockwise", "wCcw", "Turn anticlockwise", { [weak self] in self?.turn(1) }),
-            ("arrow.clockwise", "wCw", "Turn clockwise", { [weak self] in self?.turn(-1) })
-        ]
-        let row = UIStackView(arrangedSubviews: moves.map { move -> UIButton in
-            let (symbol, key, fallback, act) = move
-            var c = UIButton.Configuration.filled()
-            c.image = UIImage(systemName: symbol)
-            c.baseBackgroundColor = Self.shade
-            c.baseForegroundColor = .white
-            c.cornerStyle = .medium
-            c.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 6, bottom: 12, trailing: 6)
-            let b = UIButton(configuration: c, primaryAction: UIAction { _ in act() })
-            b.accessibilityLabel = labels.more(key, fallback)
-            return b
-        })
-        row.axis = .horizontal
-        row.distribution = .fillEqually
-        row.spacing = 6
-        row.isHidden = true
-        bottom.insertArrangedSubview(row, at: max(0, bottom.arrangedSubviews.count - 1))
-        row.widthAnchor.constraint(equalTo: bottom.widthAnchor).isActive = true
-        arrows = row
-
-        if let image = room.plan, image.size.width > 0 {
-            let plan = UIImageView(image: image)
-            plan.contentMode = .scaleAspectFit
-            plan.layer.cornerRadius = 12
-            plan.clipsToBounds = true
-            plan.isUserInteractionEnabled = false
-            plan.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(plan)
+        // The small map of where you are.
+        if let image = room.map, room.mapFrame.w > 0 {
+            let map = UIImageView(image: image)
+            map.frame = CGRect(x: 0, y: 0, width: CGFloat(room.mapFrame.w), height: CGFloat(room.mapFrame.w))
+            map.layer.cornerRadius = 12
+            map.clipsToBounds = true
+            map.isUserInteractionEnabled = false
+            map.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(map)
             NSLayoutConstraint.activate([
-                plan.topAnchor.constraint(equalTo: doneButton.bottomAnchor, constant: 12),
-                plan.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -14),
-                plan.widthAnchor.constraint(equalToConstant: 112),
-                plan.heightAnchor.constraint(equalTo: plan.widthAnchor, multiplier: image.size.height / image.size.width)
+                map.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
+                map.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -14),
+                map.widthAnchor.constraint(equalToConstant: CGFloat(room.mapFrame.w)),
+                map.heightAnchor.constraint(equalToConstant: CGFloat(room.mapFrame.w))
             ])
-            planView = plan
+            let wedge = CAShapeLayer()
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: 14, y: 14))
+            path.addLine(to: CGPoint(x: 7, y: 2))
+            path.addArc(withCenter: CGPoint(x: 14, y: 14), radius: 14, startAngle: -2.09, endAngle: -1.05, clockwise: true)
+            path.close()
+            wedge.path = path.cgPath
+            wedge.fillColor = Self.gold.withAlphaComponent(0.55).cgColor
+            let dot = CAShapeLayer()
+            dot.path = UIBezierPath(ovalIn: CGRect(x: 10, y: 10, width: 8, height: 8)).cgPath
+            dot.fillColor = Self.gold.cgColor
+            dot.strokeColor = UIColor(white: 0.1, alpha: 1).cgColor
+            dot.lineWidth = 1.5
+            marker.layer.addSublayer(wedge)
+            marker.layer.addSublayer(dot)
+            marker.isHidden = true
+            map.addSubview(marker)
+            mapView = map
         }
         refresh(warning: labels.starting)
     }
 
-    /// Starts from nothing, as after an interruption: the plan has to be lined up again in the new map of the room.
+    /// Starts from nothing, as after an interruption: the room is laid round the phone again, at its door.
     override fileprivate func startTracking() {
-        taps.removeAll()
-        aim = nil
-        floorY = nil
-        placed = false
-        adjusting = false
-        off = nil
+        placing = nil
+        ground = nil
+        pointed = nil
+        outsideRoom = false
         roomNode.isHidden = true
-        coaching.activatesAutomatically = true
         let configuration = ARWorldTrackingConfiguration()
-        configuration.planeDetection = [.horizontal, .vertical]
-        configuration.environmentTexturing = .automatic // reflections from the real room
-        if ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth) {
-            configuration.frameSemantics.insert(.personSegmentationWithDepth) // people in front hide the furniture
-        }
-        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) {
-            configuration.sceneReconstruction = .meshWithClassification // and on a LiDAR phone, so do real things
-        } else if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
-            configuration.sceneReconstruction = .mesh
-        }
+        configuration.planeDetection = [.horizontal] // only to find the floor's height
         arView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
     }
 
-    // MARK: lining up
+    // MARK: following the phone
 
-    override fileprivate func findSpot(eye: simd_float3) -> Spot? {
-        return placed || taps.count >= 2 ? nil : super.findSpot(eye: eye)
-    }
-
-    override fileprivate func addTapped() {
-        guard !finished, !placed, taps.count < 2, let spot = aim else { return }
-        if let first = taps.first, simd_distance(simd_float2(first.position.x, first.position.z), simd_float2(spot.position.x, spot.position.z)) < Self.apart { return }
-        if taps.isEmpty {
-            floorY = spot.position.y // the second end lands at this height, through anything in the way
-            coaching.activatesAutomatically = false
-            coaching.setActive(false, animated: true)
+    override func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        guard !finished else { return }
+        let warning = trackingWarning(frame)
+        // The view is the phone's, as the screen is turned.
+        let orientation = view.window?.windowScene?.interfaceOrientation ?? .portrait
+        eyeNode.simdTransform = frame.camera.viewMatrix(for: orientation).inverse
+        let size = vr.bounds.size
+        if size.width > 0, size.height > 0 {
+            eyeNode.camera?.projectionTransform = SCNMatrix4(frame.camera.projectionMatrix(for: orientation, viewportSize: size, zNear: 0.02, zFar: 80))
         }
-        taps.append(spot)
-        aim = nil
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        if taps.count == 2 { place() }
+        let t = frame.camera.transform
+        eye = simd_float3(t.columns.3.x, t.columns.3.y, t.columns.3.z) * 100
+        facing = simd_float3(-t.columns.2.x, -t.columns.2.y, -t.columns.2.z)
+        if warning == nil {
+            findFloor(frame)
+            if placing == nil {
+                placing = startPlacing()
+                apply()
+            }
+        }
+        if let p = placing {
+            let at = p.inRoom(eye)
+            outsideRoom = !room.inside(at)
+            let yaw = ARWalkPlacing.heading(facing.x, facing.z) - p.yaw
+            let f = room.mapFrame
+            marker.center = CGPoint(x: CGFloat(f.y + at.x * f.x), y: CGFloat(f.z + at.y * f.x))
+            marker.transform = CGAffineTransform(rotationAngle: CGFloat(-yaw))
+            frames += 1
+            if frames % 5 == 0 { pointed = pieceAhead() }
+        }
+        refresh(warning: warning)
     }
 
-    /// Turns and moves the room so the plan's wall ends land on the two taps (alignment() in arwalk.js).
-    private func place() {
-        let a = taps[0].position, b = taps[1].position, p = room.left / 100, q = room.right / 100
-        func heading(_ x: Float, _ z: Float) -> Float { return atan2(-z, x) }
-        yaw = heading(b.x - a.x, b.z - a.z) - heading(q.x - p.x, q.y - p.y)
-        let c = cos(yaw), s = sin(yaw)
-        origin = simd_float3(a.x - (p.x * c + p.y * s), a.y, a.z - (-p.x * s + p.y * c))
-        apply()
-        let measured = simd_distance(simd_float2(a.x, a.z), simd_float2(b.x, b.z)) * 100, planned = simd_distance(room.left, room.right)
-        off = abs(measured - planned) > Self.check ? labels.more("wOff", "That wall measured {m} cm, but the plan says {p} cm. Line up again, or check the room's size.")
-            .replacingOccurrences(of: "{m}", with: String(Int(measured.rounded())))
-            .replacingOccurrences(of: "{p}", with: String(Int(planned.rounded()))) : nil
-        placed = true
-        roomNode.isHidden = false
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    /// The floor's height: the lowest flat surface ARKit has found well under the phone. Until then the phone is
+    /// taken to be held `hold` cm up.
+    private func findFloor(_ frame: ARFrame) {
+        var lowest = ground
+        for case let plane as ARPlaneAnchor in frame.anchors where plane.alignment == .horizontal {
+            let y = simd_mul(plane.transform, simd_float4(plane.center, 1)).y * 100
+            guard y < eye.y - Self.below else { continue }
+            if lowest == nil || y < lowest! - 2 { lowest = y }
+        }
+        guard let floor = lowest, floor != ground else { return }
+        ground = floor
+        if placing != nil {
+            placing?.y = floor
+            apply()
+        }
+    }
+
+    private func startPlacing() -> ARWalkPlacing {
+        let yaw = ARWalkPlacing.heading(facing.x, facing.z) - room.start.z
+        return ARWalkPlacing.anchor(yaw: yaw, eye: eye, at: simd_float2(room.start.x, room.start.y), floor: ground ?? eye.y - room.hold)
     }
 
     private func apply() {
-        roomNode.simdPosition = origin
-        roomNode.simdEulerAngles = simd_float3(0, yaw, 0)
+        guard let p = placing else { return }
+        roomNode.simdPosition = simd_float3(p.x, p.y, p.z) / 100
+        roomNode.simdEulerAngles = simd_float3(0, p.yaw, 0)
+        roomNode.isHidden = false
     }
 
-    private func lineUpAgain() {
-        placed = false
-        adjusting = false
-        off = nil
-        pointed = nil
-        roomNode.isHidden = true
-        taps.removeAll()
-        floorY = nil
-        aim = nil
-    }
-
-    /// One nudge, by the way the phone faces along the floor: right and away are +1.
-    private func nudge(_ sideways: Float, _ ahead: Float) {
-        guard placed, let camera = arView.session.currentFrame?.camera else { return }
-        let z = camera.transform.columns.2
-        var f = simd_float3(-z.x, 0, -z.z)
-        f = simd_length(f) > 1e-4 ? simd_normalize(f) : simd_float3(0, 0, -1)
-        let right = simd_float3(-f.z, 0, f.x)
-        origin += (right * sideways + f * ahead) * Self.step
-        off = nil
+    /// A turn on the spot: positive turns you left, as a step-turn in VR does.
+    private func turn(_ deg: Float) {
+        guard let p = placing, !finished else { return }
+        placing = ARWalkPlacing.anchor(yaw: p.yaw - deg * .pi / 180, eye: eye, at: p.inRoom(eye), floor: p.y)
         apply()
-    }
-
-    /// One turn about the first corner: +1 is anticlockwise, seen from above.
-    private func turn(_ way: Float) {
-        guard placed, let pivot = taps.first?.position else { return }
-        let d = way * Self.turnBy, c = cos(d), s = sin(d), x = origin.x - pivot.x, z = origin.z - pivot.z
-        origin.x = pivot.x + x * c + z * s
-        origin.z = pivot.z - x * s + z * c
-        yaw += d
-        off = nil
-        apply()
-    }
-
-    private func adjustTapped() {
-        guard placed else { return }
-        adjusting.toggle()
-        off = nil
     }
 
     override fileprivate func undoTapped() {
-        guard !finished else { return }
-        if placed {
-            lineUpAgain()
-            return
-        }
-        guard !taps.isEmpty else { return }
-        taps.removeLast()
-        aim = nil
-        if taps.isEmpty { floorY = nil }
+        turn(Self.snap)
     }
 
-    override fileprivate func doneTapped() {
-        guard !finished, placed else { return }
-        close(.done(["mode": mode.rawValue, "source": "arkit", "lidar": ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)]))
+    override fileprivate func addTapped() {
+        guard placing != nil, !finished else { return }
+        placing = startPlacing()
+        apply()
     }
 
-    // MARK: drawing
-
-    override fileprivate func draw(eye: simd_float3) {
-        while dots.count < taps.count {
-            let node = Self.makeDot()
-            arView.scene.rootNode.addChildNode(node)
-            dots.append(node)
-        }
-        for (i, node) in dots.enumerated() {
-            node.isHidden = placed || i >= taps.count
-            if i < taps.count {
-                node.simdPosition = taps[i].position
-                node.simdScale = simd_float3(repeating: max(0.4, simd_distance(eye, taps[i].position)))
-            }
-        }
-        aimDot.isHidden = aim == nil
-        if let aim = aim {
-            aimDot.simdPosition = aim.position
-            aimDot.simdScale = simd_float3(repeating: max(0.4, simd_distance(eye, aim.position)))
-        }
-        if !placed, let a = taps.first?.position, let b = taps.count > 1 ? taps[1].position : aim?.position {
-            lay(line, from: a, to: b, eye: eye)
-        } else {
-            line.isHidden = true
-        }
-        // What the phone points at, a few times a second.
-        frames += 1
-        if placed, frames % 5 == 0 { pointed = pieceAhead() }
-        if !placed { pointed = nil }
+    /// A tap on the floor jumps there: you stay where you are in the real room and the room moves under you.
+    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        guard let p = placing, !finished else { return }
+        let hits = vr.hitTest(gesture.location(in: vr), options: [.rootNode: roomNode, .searchMode: SCNHitTestSearchMode.closest.rawValue])
+        guard let hit = hits.first, hit.node.name == "floor" else { return }
+        let local = roomNode.simdConvertPosition(hit.simdWorldCoordinates, from: nil) // cm, on the plan as (x, z)
+        placing = ARWalkPlacing.anchor(yaw: p.yaw, eye: eye, at: room.keepInside(simd_float2(local.x, local.z)), floor: p.y)
+        apply()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     private func pieceAhead() -> String? {
-        let centre = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
-        let hits = arView.hitTest(centre, options: [.rootNode: roomNode, .searchMode: SCNHitTestSearchMode.closest.rawValue])
+        let centre = CGPoint(x: vr.bounds.midX, y: vr.bounds.midY)
+        let hits = vr.hitTest(centre, options: [.rootNode: roomNode, .searchMode: SCNHitTestSearchMode.closest.rawValue])
         guard let name = hits.first?.node.name, room.pieces[name] != nil else { return nil }
         return name
     }
 
-    private func retitle(_ button: UIButton?, _ text: String) {
-        guard let button = button, button.configuration?.title != text else { return }
-        button.configuration?.title = text
-    }
+    override fileprivate func draw(eye: simd_float3) {}
 
     override fileprivate func refresh(warning: String?) {
-        let coached = coaching.isActive && taps.isEmpty
-        show(crosshair, !coached)
+        let placed = placing != nil
+        let coached = coaching.isActive
+        show(doneButton, false) // closing is how it ends
+        show(crosshair, placed && !coached)
         show(bottom, !coached)
-        show(doneButton, !coached)
-        if let plan = planView { show(plan, !coached && !placed) }
+        if let map = mapView { show(map, placed && !coached) }
+        show(marker, placed)
 
         let piece = placed ? pointed.flatMap { room.pieces[$0] } : nil
         let hint: String
         if let warning = warning {
             hint = warning
-        } else if placed {
-            hint = piece?.line ?? off ?? labels.more("wWalk", "Walk round the room. Point at a piece to see what it is.")
-        } else if aim == nil {
-            hint = labels.noSurface
+        } else if !placed {
+            hint = labels.starting
+        } else if outsideRoom {
+            hint = labels.more("wOut", "You've walked out through a wall. Turn round, or tap the floor to jump back in.")
         } else {
-            hint = taps.isEmpty ? labels.more("wFirst", "Aim at corner 1, where the bronze wall's left end meets the floor, then tap Mark corner.")
-                : labels.more("wSecond", "Now aim at corner 2, at the wall's right end.")
+            hint = piece?.line ?? labels.more("wWalk", "Walk to move round the room. Tap the floor to jump there.")
         }
         if hintLabel.text != hint { hintLabel.text = hint }
         let name = piece?.name
         if readoutLabel.text != name { readoutLabel.text = name }
         show(readoutBox, name != nil)
+        enable(undoButton, placed)
+        enable(addButton, placed)
+        if let right = turnRight { enable(right, placed) }
+    }
 
-        show(addButton, !placed)
-        enable(addButton, !placed && aim != nil && taps.count < 2)
-        retitle(undoButton, placed ? labels.more("wAgain", "Line up again") : labels.undo)
-        enable(undoButton, placed || !taps.isEmpty)
-        if let adjust = adjustButton {
-            show(adjust, placed)
-            if adjust.configuration?.baseBackgroundColor != (adjusting ? .white : Self.shade) {
-                adjust.configuration?.baseBackgroundColor = adjusting ? .white : Self.shade
-                adjust.configuration?.baseForegroundColor = adjusting ? UIColor(white: 0.07, alpha: 1) : .white
+    /// A soft sky over warm ground, for what shiny things reflect.
+    private static func sky(_ top: UIColor) -> UIImage {
+        let size = CGSize(width: 64, height: 32)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            let colours = [top.cgColor, UIColor(white: 0.96, alpha: 1).cgColor, UIColor(red: 0.62, green: 0.55, blue: 0.47, alpha: 1).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: [0, 0.5, 0.56]) {
+                context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
             }
         }
-        if let row = arrows { show(row, placed && adjusting) }
-        enable(doneButton, placed)
-    }
-}
-
-/// ARKit's mesh of the real room (on a LiDAR phone), drawn into depth only: anything real nearer than a piece of the
-/// planned furniture hides that part of it. The floor is left out: the furniture all stands on it, and its lines and
-/// soft shadows lie a few millimetres above it, where the scanned floor would make them flicker.
-final class ARWalkOccluders: NSObject, ARSCNViewDelegate {
-    func renderer(_ renderer: SCNSceneRenderer, nodeFor anchor: ARAnchor) -> SCNNode? {
-        guard let mesh = anchor as? ARMeshAnchor else { return nil }
-        let node = SCNNode(geometry: Self.occluder(mesh.geometry))
-        node.renderingOrder = -1 // before anything is drawn
-        return node
-    }
-
-    func renderer(_ renderer: SCNSceneRenderer, didUpdate node: SCNNode, for anchor: ARAnchor) {
-        guard let mesh = anchor as? ARMeshAnchor else { return }
-        node.geometry = Self.occluder(mesh.geometry)
-    }
-
-    private static let floor = UInt8(ARMeshClassification.floor.rawValue)
-
-    private static func occluder(_ mesh: ARMeshGeometry) -> SCNGeometry {
-        let v = mesh.vertices, f = mesh.faces
-        let vertices = SCNGeometrySource(buffer: v.buffer, vertexFormat: v.format, semantic: .vertex,
-                                         vertexCount: v.count, dataOffset: v.offset, dataStride: v.stride)
-        let perFace = f.indexCountPerPrimitive * f.bytesPerIndex
-        let all = f.buffer.contents()
-        var kept = Data(capacity: f.count * perFace)
-        var count = 0
-        let kinds = mesh.classification
-        for i in 0..<f.count {
-            if let kinds = kinds, i < kinds.count,
-               kinds.buffer.contents().load(fromByteOffset: kinds.offset + kinds.stride * i, as: UInt8.self) == floor { continue }
-            kept.append(all.advanced(by: i * perFace).assumingMemoryBound(to: UInt8.self), count: perFace)
-            count += 1
-        }
-        let faces = SCNGeometryElement(data: kept, primitiveType: .triangles, primitiveCount: count, bytesPerIndex: f.bytesPerIndex)
-        let geometry = SCNGeometry(sources: [vertices], elements: [faces])
-        let hidden = SCNMaterial()
-        hidden.colorBufferWriteMask = []
-        hidden.isDoubleSided = true
-        geometry.materials = [hidden]
-        return geometry
     }
 }

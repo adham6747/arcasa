@@ -1,9 +1,12 @@
-// A room's furniture in three.js, as the 3D view, the 3D Walk and the camera walk-through all show it: each piece's
-// real-looking model at its catalog size, a soft shadow under it, and its outline on the floor when it's selected
-// (bronze) or doesn't fit (brick). Plan cm, in the room's 3D frame: x across, y up, z down the plan.
-import { prodOf, rectOf, issues, sideOf, shapeOf, footprintOf, lCorners, turnPoint, roomPoly } from "./geometry.js";
+// A room in three.js, as the 3D view, its Walk and "Step inside" (walking through it with the phone) all show it:
+// the floor, walls and ceiling (roomShell), and each piece's real-looking model at its catalog size with a soft
+// shadow under it, outlined on the floor when it's selected (bronze) or doesn't fit (brick) (roomPieces).
+// Plan cm, in the room's 3D frame: x across, y up, z down the plan.
+import { prodOf, rectOf, issues, sideOf, shapeOf, footprintOf, lCorners, turnPoint, roomPoly, wallsOf, openingSeg, offsetPoly, isShaped } from "./geometry.js";
 import { furnitureModel } from "./models.js";
-import { lin, contactShadow, FRINGE } from "./look.js";
+import { lin, contactShadow, FRINGE, oakFloor } from "./look.js";
+
+export const WALL_T = 10, DOOR_H = 210, SILL = 90, STUB = 14; // cm: wall thickness, doorway and sill heights, a dropped wall's stub
 
 /** Puts a piece's group where the piece stands: groups are centred on the piece's box. */
 export function placePiece(group, it) {
@@ -73,16 +76,88 @@ export function roomPieces(r, { sel = null, accent = "#d3a96c", bad = "#b4533c" 
   return out;
 }
 
-/** The plan's walls as thin strips on the floor along them: in the camera they show how well the plan lines up with the real walls. */
-export function floorLines(r, colour = "#d3a96c") {
-  const P = roomPoly(r), group = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: lin(colour), toneMapped: false });
-  P.forEach(([x1, y1], i) => {
-    const [x2, y2] = P[(i + 1) % P.length], len = Math.hypot(x2 - x1, y2 - y1);
-    if (len < 1) return;
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(len, 2).rotateX(-Math.PI / 2), m);
-    strip.position.set((x1 + x2) / 2, 0.5, (y1 + y2) / 2);
-    strip.rotation.y = -Math.atan2(y2 - y1, x2 - x1);
-    group.add(strip);
+/**
+ * The room itself: oak floorboards (with the plan's dots every 50 cm still faintly on them), the walls as solid slabs
+ * outside the outline, mitred at every corner, with doorways and windows cut through them, and a ceiling.
+ * Each wall has a full-height version and a low stub (hidden): the 3D view drops the walls between the camera and the
+ * room to their stubs, so you always look in. Their cut tops are drawn in `ink`, like a plan's section.
+ * ground: a colour for the land outside, seen through the doorways (walking through it with the phone).
+ * Returns { group, floor, ceiling, walls: [{ x, y, nx, ny, full, stub }], H }. The ceiling starts hidden.
+ */
+export function roomShell(r, { ink = "#d8d1c5", ground = null } = {}) {
+  const group = new THREE.Group(), H = r.h || 260;
+  const tex = oakFloor().clone(); tex.needsUpdate = true;
+  // A shaped room's floor is its own outline (plan x, y on the ground's x, z); its texture is laid in centimetres.
+  const shaped = isShaped(r), v2 = (P) => P.map(([x, y]) => new THREE.Vector2(x, -y));
+  if (shaped) { tex.repeat.set(1 / 100, 1 / 100); tex.offset.set(0.25, 0.25); }
+  else { tex.repeat.set(r.w / 100, r.d / 100); tex.offset.set(0.25, 0.25 - r.d / 100); }
+  const floor = new THREE.Mesh(shaped ? new THREE.ShapeGeometry(new THREE.Shape(v2(r.outline))) : new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.58, envMapIntensity: 0.8 }));
+  floor.rotation.x = -Math.PI / 2; if (!shaped) floor.position.set(r.w / 2, 0, r.d / 2); floor.receiveShadow = true;
+  floor.userData.part = "floor"; group.add(floor); // walkable: "Step inside" jumps where it's tapped
+  // The ceiling: the lights all come from above, so it would be near black; it gives off its own soft plaster glow.
+  const ceiling = new THREE.Mesh(shaped ? new THREE.ShapeGeometry(new THREE.Shape(r.outline.map(([x, y]) => new THREE.Vector2(x, y)))) : new THREE.PlaneGeometry(r.w, r.d),
+    new THREE.MeshStandardMaterial({ color: lin(0xf6f3ee), emissive: lin(0xd9d5ce), roughness: 0.95, envMapIntensity: 0.6 }));
+  ceiling.rotation.x = Math.PI / 2; ceiling.position.set(shaped ? 0 : r.w / 2, H, shaped ? 0 : r.d / 2); ceiling.visible = false; group.add(ceiling);
+  if (ground) {
+    // Land all round, a little under the floor, so a doorway doesn't open onto nothing.
+    const land = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: lin(ground), roughness: 1 }));
+    land.rotation.x = -Math.PI / 2; land.position.set(r.w / 2, -1, r.d / 2); land.userData.part = "ground"; group.add(land);
+  }
+  return { group, floor, ceiling, walls: walls(r, group, H, ink), H };
+}
+
+function walls(r, g, H, ink) {
+  const out = [];
+  const P = roomPoly(r), O = offsetPoly(P, WALL_T), winTop = Math.min(H - 15, 215);
+  const side = new THREE.MeshStandardMaterial({ color: lin(0xf1ece4), roughness: 0.92, envMapIntensity: 0.5 });
+  const cap = new THREE.MeshStandardMaterial({ color: lin(ink), roughness: 0.8 });
+  const trim = new THREE.MeshStandardMaterial({ color: lin(0xfaf8f4), roughness: 0.45 });
+  const glass = new THREE.MeshStandardMaterial({ color: lin(0xd6e6ef), roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 1.6, depthWrite: false });
+  // Every opening, as a span along the wall it is on.
+  const ops = [...r.doors.map((o) => [o, true]), ...r.windows.map((o) => [o, false])].map(([o, door]) => ({ door, s: openingSeg(r, o) })).filter((o) => o.s);
+  // A prism standing on y0, y1 tall, over a quad on the plan; caps get the section colour.
+  const prism = (quad, y0, y1, mats) => {
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(quad.map(([x, y]) => new THREE.Vector2(x, -y))), { depth: y1 - y0, bevelEnabled: false }), mats);
+    m.rotation.x = -Math.PI / 2; m.position.y = y0; m.castShadow = m.receiveShadow = true; return m;
+  };
+  wallsOf(r).forEach((wl, i) => {
+    const A = P[i], OA = O[i], OB = O[(i + 1) % O.length], at = (a, k = 0) => [A[0] + wl.ux * a - wl.nx * k, A[1] + wl.uy * a - wl.ny * k];
+    const quad = (a, b) => [at(a), at(b), b >= wl.len - 0.01 ? OB : at(b, WALL_T), a <= 0.01 ? OA : at(a, WALL_T)];
+    const mine = ops.filter(({ s: o }) => Math.abs(o.ux * wl.ux + o.uy * wl.uy) > 0.999 && Math.abs((o.x1 - wl.x1) * wl.nx + (o.y1 - wl.y1) * wl.ny) < 3)
+      .map(({ door, s: o }) => { const a = (o.x1 - wl.x1) * wl.ux + (o.y1 - wl.y1) * wl.uy, b = (o.x2 - wl.x1) * wl.ux + (o.y2 - wl.y1) * wl.uy; return { door, from: Math.max(0, Math.min(a, b)), to: Math.min(wl.len, Math.max(a, b)) }; })
+      .filter((o) => o.to - o.from > 1).sort((a, b) => a.from - b.from);
+    // The solid parts: [from, to, bottom, top].
+    const parts = []; let x = 0;
+    for (const o of mine) {
+      if (o.from > x) parts.push([x, o.from, 0, H]);
+      if (o.door) parts.push([o.from, o.to, Math.min(DOOR_H, H - 5), H]);
+      else parts.push([o.from, o.to, 0, SILL], [o.from, o.to, winTop, H]);
+      x = Math.max(x, o.to);
+    }
+    if (x < wl.len) parts.push([x, wl.len, 0, H]);
+    const full = new THREE.Group(), stub = new THREE.Group();
+    for (const [a, b, y0, y1] of parts) {
+      if (y1 - y0 > 0.5) full.add(prism(quad(a, b), y0, y1, [cap, side]));
+      if (y0 < STUB) stub.add(prism(quad(a, b), y0, Math.min(y1, STUB), [cap, side]));
+      // Skirting along the room side of every stretch that reaches the floor.
+      if (y0 === 0) full.add(prism([at(a), at(b), at(b, -1.4), at(a, -1.4)], 0, 8, trim));
+    }
+    for (const o of mine) {
+      // A frame round each opening on the room side; a window also gets its glass, halfway through the wall.
+      const f = (a, b, y0, y1) => full.add(prism([at(a), at(b), at(b, -1.6), at(a, -1.6)], y0, y1, trim));
+      const top = o.door ? Math.min(DOOR_H, H - 5) : winTop, bot = o.door ? 0 : SILL;
+      f(o.from - 5, o.from, bot, top + 5); f(o.to, o.to + 5, bot, top + 5); f(o.from - 5, o.to + 5, top, top + 5);
+      if (!o.door) {
+        f(o.from - 5, o.to + 5, SILL - 4, SILL);
+        const pane = prism([at(o.from, WALL_T / 2 - 0.3), at(o.to, WALL_T / 2 - 0.3), at(o.to, WALL_T / 2 + 0.3), at(o.from, WALL_T / 2 + 0.3)], SILL, winTop, glass);
+        pane.castShadow = false; full.add(pane);
+        const bar = prism([at((o.from + o.to) / 2 - 1.5, WALL_T / 2 - 1), at((o.from + o.to) / 2 + 1.5, WALL_T / 2 - 1), at((o.from + o.to) / 2 + 1.5, WALL_T / 2 + 1), at((o.from + o.to) / 2 - 1.5, WALL_T / 2 + 1)], SILL, winTop, trim);
+        full.add(bar);
+      }
+    }
+    stub.visible = false;
+    g.add(full, stub);
+    out.push({ x: A[0], y: A[1], nx: wl.nx, ny: wl.ny, full, stub });
   });
-  return group;
+  return out;
 }
