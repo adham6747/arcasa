@@ -1,7 +1,7 @@
 // The maths behind the AR measuring tools (public/js/measure.js). Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, placedBox, doorSizes, toRoom, sizeBetween, tappedRoom, openingEnds, setWall } from "../public/js/measure.js";
+import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, placedBox, doorSizes, roundThing, tilt, toRoom, sizeBetween, tappedRoom, openingEnds, setWall } from "../public/js/measure.js";
 import { issues, isShaped, fitsGap, fitsUnder } from "../public/js/geometry.js";
 import { CATALOG } from "../public/js/catalog.js";
 import { validateHome } from "../server/validate.mjs";
@@ -136,6 +136,47 @@ test("a box against the walls and doors that were measured", () => {
   assert.deepEqual(boxHits(box(0, 150, -30), post), { walls: [0], doors: [] });
   // A door opens into the room the box is in, on either side of the wall.
   assert.deepEqual(boxHits(box(145, -60), walls), { walls: [], doors: [2] });
+});
+
+test("a round table from the camera: its diameter rounded up, and how high it is when the floor was found", () => {
+  // Three taps round a table 91.4 cm across, its top 74.6 cm above the floor.
+  const R = 45.7, top = FLOOR + 74.6, edge = (deg) => at(30 + R * Math.cos(deg * Math.PI / 180), -20 + R * Math.sin(deg * Math.PI / 180), top);
+  const taps = [edge(10), edge(130), edge(250)];
+  assert.deepEqual(roundThing({ mode: "circle", points: taps, ground: FLOOR }), { d: 92, h: 75, onFloor: false });
+  assert.deepEqual(roundThing({ points: taps }), { d: 92, h: null, onFloor: null }, "without the floor, no height");
+  // Round a pillar's foot, 40 cm across.
+  const foot = (deg) => at(20 * Math.cos(deg * Math.PI / 180), 20 * Math.sin(deg * Math.PI / 180), FLOOR + 1);
+  assert.deepEqual(roundThing({ points: [foot(0), foot(100), foot(220)], ground: FLOOR }), { d: 40, h: null, onFloor: true });
+});
+
+test("a round thing from junk, bunched or lined-up taps, or one out of range, gives nothing", () => {
+  const ring = (R) => [0, 120, 240].map((deg) => at(R * Math.cos(deg * Math.PI / 180), R * Math.sin(deg * Math.PI / 180)));
+  for (const raw of [null, {}, { points: ring(40).slice(0, 2) }, { points: [at(0, 0), at(50, 0), at(100, 0)] },
+    { points: [at(0, 0), at(1, 0), at(0, 80)] }, { points: [at(0, 0), at(50, 0), at(0, NaN)] }, { points: ring(4) }, { points: ring(400) }]) {
+    assert.equal(roundThing(raw), null, JSON.stringify(raw));
+  }
+});
+
+test("the level reads a phone lying flat as a bubble that floats to the high side", () => {
+  const is = (got, want) => { assert.equal(got.flat, want.flat, JSON.stringify(got)); for (const k of ["angle", "x", "y", "turn"]) if (k in want) near(got[k], want[k], 0.01, k); };
+  is(tilt(0, 0), { flat: true, angle: 0, x: 0, y: 0 });
+  is(tilt(2, 0), { flat: true, angle: 2, x: 0, y: -2 }); // the top edge raised 2°: the bubble goes up
+  is(tilt(0, 3), { flat: true, angle: 3, x: -3, y: 0 }); // the right edge lowered 3°: the bubble goes left
+  // With the screen turned a quarter (landscape), the phone's top is the screen's left: the bubble goes left.
+  is(tilt(2, 0, 90), { flat: true, x: -2, y: 0 });
+  assert.equal(tilt(NaN, 0), null);
+  assert.equal(tilt(null, 4), null);
+});
+
+test("the level reads a phone stood on an edge as a line, on whichever edge it stands", () => {
+  const is = (got, want) => { assert.equal(got.flat, want.flat, JSON.stringify(got)); for (const k of ["angle", "turn"]) if (k in want) near(got[k], want[k], 0.01, k); };
+  is(tilt(90, 0), { flat: false, angle: 0, turn: 0 });
+  // Upright and turned 4° clockwise, so its right side is low: the world's level line turns 4° anticlockwise.
+  is(tilt(86, 90), { flat: false, angle: 4, turn: -4 });
+  // Stood on its right edge (top pointing left), 1.5° off.
+  const side = tilt(1.5, 90);
+  is(side, { flat: false, angle: 1.5 });
+  near(Math.abs(side.turn), 88.5, 0.01, "turn");
 });
 
 test("a door from the camera: its width along the floor, its height, and a lift's depth from the door's line", () => {

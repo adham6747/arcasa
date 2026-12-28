@@ -22,6 +22,8 @@ import Capacitor
 ///     mode "door", with kind "door" or "lift": a doorway's width and height, and a lift's depth (ARDoorViewController).
 ///     It resolves with { mode, kind, points: [{ x, y, z, on }], floorY, source, lidar }: both sides at the floor, the
 ///     top of the opening, and for a lift the back wall at the floor.
+///     mode "circle": a round table or pillar, by three taps round its edge (ARCircleViewController). It resolves with
+///     { mode, points: [{ x, y, z, on }], ground?, source, lidar }: ground is the floor's height, when the phone found it.
 ///     The other modes resolve with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
 @objc(ARMeasurePlugin)
@@ -77,6 +79,7 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
             case .corners: screen = ARCornersViewController(mode: mode, labels: labels, finish: finish)
             case .box: screen = ARBoxViewController(size: boxSize, labels: labels, finish: finish)
             case .door: screen = ARDoorViewController(lift: lift, labels: labels, finish: finish)
+            case .circle: screen = ARCircleViewController(labels: labels, finish: finish)
             default: screen = ARMeasureViewController(mode: mode, labels: labels, finish: finish)
             }
             presenter.present(screen, animated: true)
@@ -107,6 +110,7 @@ enum ARMeasureMode: String {
     case corners
     case box
     case door
+    case circle
 }
 
 /// The words on the screen, sent by the web app in the user's language, with English to fall back on.
@@ -1683,6 +1687,192 @@ final class ARDoorViewController: ARMeasureViewController {
             "lidar": ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
         ]
         if let floorY = floorY { result["floorY"] = Self.cm(floorY) }
+        close(.done(result))
+    }
+}
+
+/// A round table or a pillar, by three taps round its edge: on the table top's edge, or where the pillar meets the
+/// floor. The first tap fixes the height; the other two land at that height wherever the phone points, through
+/// anything in the way. A ring through the taps shows the circle as it's found. measure.js works out the size
+/// (roundThing); this only draws it.
+final class ARCircleViewController: ARMeasureViewController {
+    private var taps: [Spot] = []
+    private var rods: [SCNNode] = [] // the ring, in short straight pieces
+    private var balls: [SCNNode] = []
+    private static let pieces = 48
+
+    init(labels: ARMeasureLabels, finish: @escaping (ARMeasureOutcome) -> Void) {
+        super.init(mode: .circle, labels: labels, finish: finish)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("ARCircleViewController is made in code")
+    }
+
+    override fileprivate func startTracking() {
+        taps.removeAll()
+        coaching.activatesAutomatically = true
+        super.startTracking()
+    }
+
+    // MARK: aiming
+
+    override fileprivate func findSpot(eye: simd_float3) -> Spot? {
+        return taps.count < 3 ? super.findSpot(eye: eye) : nil
+    }
+
+    /// The taps so far, then the spot being aimed at while there are more to add.
+    private var reached: [simd_float3] {
+        var all = taps.map { $0.position }
+        if taps.count < 3, let aim = aim { all.append(aim.position) }
+        return all
+    }
+
+    /// The circle through three points, seen from above, at the first one's height: its middle and radius.
+    /// The same sum as circleFrom3() in measure.js. Nil when they're nearly in a line.
+    private static func circle(_ a: simd_float3, _ b: simd_float3, _ c: simd_float3) -> (centre: simd_float3, radius: Float)? {
+        let bx = b.x - a.x, bz = b.z - a.z, cx = c.x - a.x, cz = c.z - a.z
+        let k = 2 * (bx * cz - bz * cx)
+        guard abs(k) > 1e-6 else { return nil }
+        let bb = bx * bx + bz * bz, cc = cx * cx + cz * cz
+        let x = (cz * bb - bz * cc) / k, z = (bx * cc - cx * bb) / k
+        let radius = (x * x + z * z).squareRoot()
+        guard radius > 0.02, radius < 4 else { return nil }
+        return (simd_float3(a.x + x, a.y, a.z + z), radius)
+    }
+
+    private var found: (centre: simd_float3, radius: Float)? {
+        let all = reached
+        return all.count == 3 ? Self.circle(all[0], all[1], all[2]) : nil
+    }
+
+    /// The floor's height: the lowest floor ARKit has found, or, on a phone that can't tell a floor from a table,
+    /// the lowest level surface. Nil when it has found none.
+    private func groundY() -> Float? {
+        guard let anchors = arView.session.currentFrame?.anchors else { return nil }
+        let level = anchors.compactMap { $0 as? ARPlaneAnchor }.filter { $0.alignment == .horizontal }
+        let floors = ARPlaneAnchor.isClassificationSupported ? level.filter { plane in
+            if case .floor = plane.classification { return true }
+            return false
+        } : level
+        return floors.map { $0.transform.columns.3.y }.min()
+    }
+
+    // MARK: drawing in the room
+
+    override fileprivate func draw(eye: simd_float3) {
+        var lines: [(simd_float3, simd_float3)] = []
+        if let circle = found {
+            let ring = (0...Self.pieces).map { i -> simd_float3 in
+                let a = Float(i) / Float(Self.pieces) * 2 * Float.pi
+                return circle.centre + simd_float3(cos(a) * circle.radius, 0, sin(a) * circle.radius)
+            }
+            for i in 0..<Self.pieces { lines.append((ring[i], ring[i + 1])) }
+        } else {
+            let all = reached
+            if all.count >= 2 { lines.append((all[0], all[1])) }
+        }
+
+        while rods.count < lines.count {
+            let rod = Self.makeLine()
+            arView.scene.rootNode.addChildNode(rod)
+            rods.append(rod)
+        }
+        for (i, rod) in rods.enumerated() {
+            guard i < lines.count else {
+                rod.isHidden = true
+                continue
+            }
+            lay(rod, from: lines[i].0, to: lines[i].1, eye: eye)
+        }
+
+        while balls.count < taps.count {
+            let ball = Self.makeDot()
+            arView.scene.rootNode.addChildNode(ball)
+            balls.append(ball)
+        }
+        for (i, ball) in balls.enumerated() {
+            ball.isHidden = i >= taps.count
+            if i < taps.count { place(ball, at: taps[i].position, eye: eye) }
+        }
+        aimDot.isHidden = aim == nil
+        if let aim = aim { place(aimDot, at: aim.position, eye: eye) }
+    }
+
+    private func place(_ node: SCNNode, at p: simd_float3, eye: simd_float3) {
+        node.simdPosition = p
+        node.simdScale = simd_float3(repeating: max(0.4, simd_distance(eye, p)))
+    }
+
+    // MARK: controls
+
+    override fileprivate func refresh(warning: String?) {
+        let full = taps.count >= 3
+        let coached = coaching.isActive && taps.isEmpty
+        show(crosshair, !coached && !full)
+        show(bottom, !coached)
+        show(doneButton, !coached)
+
+        let hint: String
+        if full {
+            hint = found == nil ? labels.more("rLine", "Those points are almost in a line. Undo, and spread them round the edge.") : labels.ready
+        } else if let warning = warning {
+            hint = warning
+        } else if aim == nil {
+            hint = labels.noSurface
+        } else {
+            switch taps.count {
+            case 0: hint = labels.more("rFirst", "Aim at the edge of the table top, or where the pillar meets the floor, then tap Add point.")
+            case 1: hint = labels.more("rNext", "Now another point on the edge, about a third of the way round.")
+            default: hint = labels.more("rLast", "And one more, another third of the way round.")
+            }
+        }
+        if hintLabel.text != hint { hintLabel.text = hint }
+        // "92 cm across", rounded up as measure.js does.
+        var text: String? = nil
+        if let circle = found {
+            let across = String(Int(((Double(circle.radius) * 2000).rounded() / 10).rounded(.up)))
+            text = labels.more("rAcross", "{n} cm across").replacingOccurrences(of: "{n}", with: across)
+        }
+        if readoutLabel.text != text { readoutLabel.text = text }
+        show(readoutBox, text != nil)
+
+        enable(addButton, aim != nil && !full)
+        enable(undoButton, !taps.isEmpty)
+        enable(doneButton, full && found != nil)
+    }
+
+    override fileprivate func addTapped() {
+        guard !finished, taps.count < 3, let spot = aim else { return }
+        if let last = taps.last, simd_distance(last.position, spot.position) < 0.02 { return } // the same spot twice
+        if taps.isEmpty {
+            floorY = spot.position.y // the other taps land at this height
+            coaching.activatesAutomatically = false
+            coaching.setActive(false, animated: true)
+        }
+        taps.append(spot)
+        aim = nil
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    override fileprivate func undoTapped() {
+        guard !finished, !taps.isEmpty else { return }
+        taps.removeLast()
+        aim = nil
+        if taps.isEmpty { floorY = nil }
+    }
+
+    override fileprivate func doneTapped() {
+        guard !finished, taps.count >= 3, found != nil else { return }
+        var result: [String: Any] = [
+            "mode": mode.rawValue,
+            "points": taps.map { p -> [String: Any] in
+                ["x": Self.cm(p.position.x), "y": Self.cm(p.position.y), "z": Self.cm(p.position.z), "on": p.on]
+            },
+            "source": "arkit",
+            "lidar": ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
+        ]
+        if let ground = groundY() { result["ground"] = Self.cm(ground) }
         close(.done(result))
     }
 }

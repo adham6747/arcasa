@@ -1,8 +1,8 @@
 // The AR measuring tools (docs/SCANNER-PLAN.md, Phase 2), through the ARMeasure plugin in the iPhone app
 // (ios/App/App/ARMeasurePlugin.swift). It works on any iPhone with ARKit, with or without LiDAR. The phone sends the
 // points that were tapped; measure.js does the maths. This file runs the camera and the Measure sheet. On the website,
-// and in an app without the plugin, the Measure button stays hidden.
-import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom, placedBox, doorSizes } from "./measure.js";
+// and in an app without the plugin, the Measure sheet has only the level, on a phone or tablet, and is hidden elsewhere.
+import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom, placedBox, doorSizes, roundThing, tilt, LEVEL } from "./measure.js";
 import { OWN_LIMITS } from "./catalog.js";
 import { ROOM_LIMITS, floorArea } from "./geometry.js";
 import { copyDetails, sheet, NAMES } from "./nativescan.js";
@@ -10,7 +10,7 @@ import { t, cm, m2 } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
 const MAX = { gap: ROOM_LIMITS.w[1], height: ROOM_LIMITS.h[1] }; // cm: as long, or as high, as a room can be
-const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"], box: ["bxAim", "bxPut"], door: ["dmFirst", "dmSecond"] };
+const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"], box: ["bxAim", "bxPut"], door: ["dmFirst", "dmSecond"], circle: ["rdFirst", "rdNext"] };
 
 /** The plugin, when this is the iPhone app. There's no bundler, so it's reached through the bridge's global. */
 function plugin() {
@@ -30,7 +30,8 @@ const HINT_KEYS = { cFirst: "crFirst", cNext: "crNext", cClose: "crClose", cBehi
   cBad: "crBad", cCeiling: "crCeiling", cOpening: "crOpening", cOpeningEnd: "crOpeningEnd", next: "crNextStep", skip: "crSkip", door: "crDoor", window: "crWindow" };
 const BOX_KEYS = { place: "bxPlace", pickUp: "bxPickUp", turn: "bxTurn", bAim: "bxAim", bPut: "bxPut", bMove: "bxMove", bHit: "bxHit" };
 const DOOR_KEYS = { dFirst: "dmFirst", dLiftFirst: "dmLiftFirst", dSecond: "dmSecond", dTop: "dmTop", dBack: "dmBack" };
-const MORE = { corners: HINT_KEYS, box: BOX_KEYS, door: DOOR_KEYS }; // words only one tool uses
+const ROUND_KEYS = { rFirst: "rdFirst", rNext: "rdNext", rLast: "rdLast", rLine: "rdLine", rAcross: "rdAcross" };
+const MORE = { corners: HINT_KEYS, box: BOX_KEYS, door: DOOR_KEYS, circle: ROUND_KEYS }; // words only one tool uses
 const labels = (mode) => ({
   ...Object.fromEntries(Object.entries(MORE[mode] || {}).map(([k, v]) => [k, t(v)])),
   add: t("msAdd"), undo: t("msUndo"), done: t("nsDone"), cancel: t("scCancel"), length: cm("{n}"),
@@ -63,7 +64,7 @@ async function measure(mode) {
  * find furniture for. A height a ceiling can have can also go to the open room (`room()`, or null) through `onCeiling`.
  * The size can be typed over, for anyone who checks it with a tape.
  */
-export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, onBox, onWay, debugOn }) {
+export function setUpMeasure({ camera = true, toast, room, onGap, onHeight, onCeiling, onBox, onWay, onRound, debugOn }) {
   const dlg = $("#measureDlg"), size = $("#msSize"), err = $("#msErr"), ceiling = $("#msCeiling");
   let last = null, busy = false; // the last measurement, and whether the camera is open
   const high = () => last.mode === "height";
@@ -76,7 +77,7 @@ export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, onBox, o
   };
   const pane = (result) => {
     $("#msTools").hidden = result; $("#msResult").hidden = !result; $("#msBox").hidden = true; err.textContent = "";
-    $("#measureTitle").textContent = t(!result ? "msTitle" : toCeiling() ? "msToCeiling" : high() ? "msHighTitle" : "msGapTitle");
+    $("#measureTitle").textContent = t(!result ? (camera ? "msTitle" : "measure") : toCeiling() ? "msToCeiling" : high() ? "msHighTitle" : "msGapTitle");
     $("#msDetails").hidden = !(result && debugOn());
     if (!result) return;
     $("#msSizeLabel").textContent = t(high() ? "heightCm" : "msWidth");
@@ -104,8 +105,12 @@ export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, onBox, o
     const m = b.dataset.measure;
     if (m === "box") boxPane();
     else if (m === "door" || m === "lift") { dlg.close(); onWay(m); } // saved on the home: the Rooms tab shows it
+    else if (m === "circle") { dlg.close(); onRound(); }
+    else if (m === "level") { dlg.close(); openLevel(); } // straight from the tap: asking for the motion sensor needs one
     else run(m);
   });
+  // Without the camera tools, only the level is left.
+  if (!camera) document.querySelectorAll("#msTools [data-measure]").forEach((b) => { b.hidden = b.dataset.measure !== "level"; });
   $("#msAgain").onclick = () => run(last.mode);
   $("#msDetails").onclick = () => copyDetails($("#msResult"), last, toast);
   size.addEventListener("input", offerCeiling);
@@ -225,6 +230,66 @@ export function reviewTapped({ raw, tapped, old = null, debug = false, toast = (
 export async function measureDoor(kind) {
   const raw = await openCamera("door", { kind });
   return raw && { raw, sizes: doorSizes(raw) };
+}
+
+/* ---------- a round table or pillar ---------- */
+/** Opens the camera to tap three points round a round thing's edge. Resolves with { raw, round }, or null when cancelled. */
+export async function measureRound() {
+  const raw = await openCamera("circle");
+  return raw && { raw, round: roundThing(raw) };
+}
+
+/* ---------- the level: from the motion sensor, so it works on any phone, the website included ---------- */
+/** Which way the screen is turned, in degrees, as the level needs it. */
+const screenTurn = () => {
+  const a = screen.orientation ? screen.orientation.angle : window.orientation;
+  return Number.isFinite(+a) ? +a : 0;
+};
+const PX = 9; // px the bubble moves for each degree off level
+/** Opens the level. Call it straight from a tap: on an iPhone, the motion sensor may only be asked for then. */
+export function openLevel() {
+  let seen = false, show = null, wasLevel = false, timer = 0;
+  const { card, close } = sheet(t("lvTitle"), `<h2>${t("lvTitle")}</h2>
+    <div class="lv" data-mode="wait" aria-hidden="true"><i class="lv-cross"></i><i class="lv-line"></i><i class="lv-bubble"></i></div>
+    <p class="lv-angle num" role="status"></p>
+    <p class="fine lv-note">${t("lvNote")}</p>
+    <button class="btn big" type="button" data-cancel>${t("close")}</button>`, () => done());
+  const $ = (s) => card.querySelector(s), face = $(".lv"), angle = $(".lv-angle"), note = $(".lv-note");
+  const say = (key) => { face.dataset.mode = "none"; angle.textContent = ""; note.textContent = t(key); };
+  const read = (e) => {
+    const now = tilt(e.beta, e.gamma, screenTurn());
+    if (!now) return; // a computer without the sensor sends an empty reading
+    seen = true;
+    // Smoothed, so the bubble doesn't shiver. A new way of holding the phone starts afresh.
+    const keep = show && show.flat === now.flat && (now.flat || Math.abs(now.turn - show.turn) < 90);
+    const k = keep ? 0.25 : 1, mix = (a, b) => a + (b - a) * k;
+    show = now.flat ? { flat: true, angle: keep ? mix(show.angle, now.angle) : now.angle, x: keep ? mix(show.x, now.x) : now.x, y: keep ? mix(show.y, now.y) : now.y }
+      : { flat: false, angle: keep ? mix(show.angle, now.angle) : now.angle, turn: keep ? mix(show.turn, now.turn) : now.turn };
+    const level = show.angle < LEVEL;
+    face.dataset.mode = show.flat ? "flat" : "edge";
+    face.classList.toggle("on", level);
+    angle.classList.toggle("on", level);
+    if (show.flat) {
+      const far = Math.hypot(show.x, show.y) * PX, most = face.clientWidth / 2 - 22, cut = far > most ? most / far : 1;
+      face.style.setProperty("--bx", `${(show.x * PX * cut).toFixed(1)}px`);
+      face.style.setProperty("--by", `${(show.y * PX * cut).toFixed(1)}px`);
+    } else face.style.setProperty("--turn", `${show.turn.toFixed(2)}deg`);
+    const text = level ? `${t("lvOn")} · 0.0°` : `${show.angle.toFixed(1)}°`;
+    if (angle.textContent !== text) angle.textContent = text;
+    if (level && !wasLevel && navigator.vibrate) navigator.vibrate(15);
+    wasLevel = level;
+  };
+  const done = () => { removeEventListener("deviceorientation", read); clearTimeout(timer); close(); };
+  $("[data-cancel]").onclick = done;
+  $("[data-cancel]").focus();
+  const start = () => {
+    addEventListener("deviceorientation", read);
+    timer = setTimeout(() => { if (!seen) say("lvNone"); }, 2500);
+  };
+  const D = window.DeviceOrientationEvent;
+  if (!D) { say("lvNone"); return; }
+  if (typeof D.requestPermission !== "function") { start(); return; }
+  D.requestPermission().then((answer) => (answer === "granted" ? start() : say("lvDenied")), () => say("lvDenied"));
 }
 
 /* ---------- "Will it fit here?": a see-through box at a piece's size, on the real floor ---------- */

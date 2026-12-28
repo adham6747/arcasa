@@ -153,6 +153,59 @@ export function circleFrom3(a, b, c) {
   return closest >= d / 10 ? { x: a.x + x, y: (a.y + b.y + c.y) / 3, z: a.z + z, d } : null;
 }
 
+/** cm: taps this close to the floor were on it, round a pillar's foot, not on a table top. */
+export const ON_FLOOR = 5;
+/** cm: the smallest and largest round thing worth measuring, as for a piece of one's own (catalog.js, OWN_LIMITS). */
+const ROUND = [10, 600];
+/**
+ * A round table or pillar measured with the camera (mode "circle"): { d, h, onFloor }. The points are three taps round
+ * its edge, at the height of the first. d is the diameter in whole cm, rounded up: a thing in the way, so a fit check
+ * never comes out too kind. When the phone found the floor (raw.ground), h is how high above it the taps were, and
+ * onFloor says they were round a pillar's foot (h is then null); without the floor both are null. Null when the taps
+ * are junk, too close together or nearly in a line, or the size is out of range.
+ */
+export function roundThing(raw) {
+  const P = raw && Array.isArray(raw.points) ? raw.points.slice(0, 3) : [];
+  if (P.length < 3) return null;
+  const c = circleFrom3(...P);
+  if (!c) return null;
+  const d = Math.ceil(Math.round(c.d * 10) / 10);
+  if (!(d >= ROUND[0] && d <= ROUND[1])) return null;
+  const up = raw && fin(raw.ground) ? c.y - raw.ground : null;
+  if (up === null) return { d, h: null, onFloor: null };
+  return up < ON_FLOOR ? { d, h: null, onFloor: true } : { d, h: Math.round(up), onFloor: false };
+}
+
+/* ---------- the level: the phone's tilt, from its motion sensor ---------- */
+/** Degrees off level that still count as level: about what a phone's sensor can tell apart. */
+export const LEVEL = 0.3;
+/**
+ * What the level shows, from a deviceorientation event's beta and gamma (degrees) and how far the screen is turned
+ * (screen.orientation.angle). Lying on its back the phone is a bubble level: { flat: true, angle, x, y }, where x and y
+ * are how far the bubble sits from the middle, in degrees towards the screen's right and bottom (the high side).
+ * Stood on any edge it's a line level: { flat: false, angle, turn }, where turn is how far to turn a line across the
+ * screen, clockwise in degrees, so it stays level with the world. angle is how far off level it is either way.
+ * beta and gamma come from one rotation that's the same on every phone, so the direction down is worked out from
+ * them: unlike the angles themselves, it has no gaps, even with the phone upright.
+ */
+export function tilt(beta, gamma, screen = 0) {
+  if (!fin(beta) || !fin(gamma)) return null;
+  const r = Math.PI / 180, b = beta * r, g = gamma * r, s = (fin(screen) ? screen : 0) * r;
+  // Down, seen from the phone: x to its right edge, y to its top, z out of the screen.
+  const dx = Math.sin(g) * Math.cos(b), dy = -Math.sin(b), dz = -Math.cos(b) * Math.cos(g);
+  // The same, seen from the screen (x right, y up). A screen turned 90° means the phone was turned anticlockwise, so its
+  // top points to the screen's left and its right edge up.
+  const x = dx * Math.cos(s) - dy * Math.sin(s), y = dx * Math.sin(s) + dy * Math.cos(s);
+  const deg = (v) => Math.asin(Math.max(-1, Math.min(1, v))) / r;
+  if (Math.abs(dz) >= Math.SQRT1_2) {
+    // Within 45° of lying flat. The bubble floats away from down: left when the right side is low, and so on.
+    return { flat: true, angle: Math.acos(Math.min(1, Math.abs(dz))) / r, x: -deg(x) || 0, y: deg(y) || 0 };
+  }
+  // On an edge: how far down is turned from the nearest edge's straight down.
+  const roll = Math.atan2(x, -y) / r, off = roll - 90 * Math.round(roll / 90);
+  return { flat: false, angle: Math.abs(off), turn: -roll || 0 };
+}
+
 /* ---------- will it fit here? ---------- */
 /**
  * What a placed box runs into: the indexes of the walls it goes through and of the doors it's in the way of. Touching is fine.

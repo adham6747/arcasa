@@ -269,6 +269,19 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
 .entrance legend{padding:0;margin-bottom:8px;font-weight:500}
 .entrance summary .fit{font-size:var(--fs-s);font-weight:500;letter-spacing:.08em;text-transform:uppercase}
 .waywarn{display:block;color:var(--tight)}
+/* the level: a bubble when the phone lies flat, a line when it stands on an edge */
+.lv{position:relative;width:min(240px,64vw);aspect-ratio:1;margin:4px auto 0;border-radius:50%;border:1.5px solid var(--piece);background:var(--floor);overflow:hidden;transition:border-color .2s}
+.lv.on{border-color:var(--fits)}
+.lv-cross,.lv-cross::after{position:absolute;inset:50% auto auto 50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:1.5px solid var(--piece)}
+.lv-cross::after{content:"";width:2px;height:2px;margin:-1px 0 0 -1px;border:0;background:var(--piece)}
+.lv-bubble{position:absolute;inset:50% auto auto 50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--bronze);opacity:.85;transform:translate(var(--bx,0),var(--by,0))}
+.lv.on .lv-bubble{background:var(--fits)}
+.lv-line{position:absolute;inset:50% -20% auto;height:2px;margin-top:-1px;background:var(--bronze);transform:rotate(var(--turn,0deg))}
+.lv.on .lv-line{background:var(--fits)}
+.lv[data-mode="flat"] .lv-line,.lv[data-mode="edge"] .lv-bubble,.lv[data-mode="edge"] .lv-cross,.lv[data-mode="wait"] .lv-line,.lv[data-mode="none"] .lv-line,.lv[data-mode="none"] .lv-bubble{display:none}
+.lv-angle{margin:0;min-height:1.3em;text-align:center;font-size:var(--fs-l);font-weight:500}
+.lv-angle.on{color:var(--fits)}
+@media (prefers-reduced-motion:no-preference){.lv-bubble,.lv-line{transition:transform .08s linear}}
 
 /* ---------- plan ---------- */
 .plantile{display:flex;flex-direction:column;gap:14px;width:100%}

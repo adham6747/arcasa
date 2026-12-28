@@ -7,7 +7,7 @@ import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cac
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn } from "./nativescan.js";
-import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor } from "./measuretools.js";
+import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -951,19 +951,39 @@ $("#fitOnly").addEventListener("change", (e) => { U.filters.fitOnly = e.target.c
 function setSize(key, size) { U.filters[key] = size; saveFilters(); renderFilters(); renderCatalog(); }
 $("#gapChip").onclick = () => { setSize("gap", 0); $("#catSel").focus(); };
 $("#highChip").onclick = () => { setSize("high", 0); $("#catSel").focus(); };
+// Without the camera tools, a phone or tablet still gets the level, which needs only the motion sensor.
+const hasMotion = () => "DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches;
 canMeasure().then((ok) => {
-  if (!ok) return;
+  if (!ok && !hasMotion()) return;
   const find = (key) => (size) => { setSize(key, size); setMTab("cat"); window.scrollTo(0, 0); };
   setUpMeasure({
-    toast, debugOn, room, onGap: find("gap"), onHeight: find("high"),
+    camera: ok, toast, debugOn, room, onGap: find("gap"), onHeight: find("high"),
     onCeiling: (r, h) => { r.h = h; commit(); toast(t("msCeilingSaved", { room: r.name, size: cm(h) })); },
     onBox: (size) => fitHere(size),
     onWay: (kind) => measureWay(kind),
+    onRound: () => roundOne(),
   });
   $("#measureBtn").hidden = false;
+  if (!ok) return;
   U.canBox = true; // "Will it fit here?" on catalog cards and on a selected piece
   if (U.home) { renderCatalog(); renderInspector(); renderEntrance(); }
 });
+
+/* ---------- a round table or pillar, measured with the camera ---------- */
+/** Measures a round thing, then opens the form for a piece of one's own with it filled in, to check and place. */
+async function roundOne() {
+  let res;
+  try { res = await measureRound(); }
+  catch (e) { sfx.warn(); toast(t("msFailed", { msg: e.message })); return; }
+  if (!res) return; // cancelled
+  const o = res.round, r = room();
+  if (!o) { sfx.warn(); toast(t("rdBad")); return; }
+  if (!r) { toast(t("rdAcrossOnly", { size: cm(o.d) })); return; }
+  // Round a pillar's foot it goes up to the ceiling. On a table top, the height is the one measured, if the floor was found.
+  const [low, top] = OWN_LIMITS.h, h = Math.max(low, Math.min(top, o.onFloor ? r.h || 260 : o.h ?? 75)); // 260: as the 3D view's walls
+  openOwn("round", null, { name: t(o.onFloor ? "rdPillar" : "rdTable"), w: o.d, d: o.d, h, ...(!o.onFloor && { kind: "table" }) });
+  toast(t("rdFound", { size: cm(o.d) }));
+}
 
 /* ---------- "Will it fit here?" ---------- */
 /** Piece `p` at its own size. A catalog piece can then go into the open room, unless it's in the plan already. */
@@ -1396,14 +1416,16 @@ const OWN_START = { box: { w: 120, d: 60, h: 75 }, round: { w: 90, d: 90, h: 45 
 // A round piece is a circle by its diameter, unless "Oval" is on, which asks for its width and depth.
 const ownOval = () => ownState.shape === "round" && $("#oOval").checked;
 const ownDlg = $("#ownDlg");
-let ownState = { shape: "box", color: OWN_COLOURS[0][1], edit: null, touched: false };
+let ownState = { shape: "box", color: OWN_COLOURS[0][1], edit: null, touched: false, kind: null };
 const setOwnSizes = (v) => { $("#oW").value = v.w; $("#oD").value = v.d; $("#oH").value = v.h; $("#oSeat").value = v.seat || 90; };
-function openOwn(shape = "box", edit = null) {
+/** Opens the form for a piece of one's own: a new one of `shape`, or `edit` (a plan item). `start` fills in a new one
+    that was measured: { name, w, d, h, kind }. */
+function openOwn(shape = "box", edit = null, start = null) {
   const r = room();
   if (!r) { toast(t("addRoomFirst")); return; }
-  ownState = { shape: OWN_START[shape] ? shape : "box", color: OWN_COLOURS[0][1], edit, touched: !!edit };
+  ownState = { shape: OWN_START[shape] ? shape : "box", color: OWN_COLOURS[0][1], edit, touched: !!(edit || start), kind: (!edit && start && start.kind) || null };
   if (edit) { const o = edit.own; ownState.color = o.color; $("#oName").value = o.name; setOwnSizes(o); $("#oOval").checked = o.shape === "round" && o.w !== o.d; }
-  else { $("#oName").value = ""; setOwnSizes(OWN_START[ownState.shape]); $("#oOval").checked = false; }
+  else { $("#oName").value = (start && start.name) || ""; setOwnSizes({ ...OWN_START[ownState.shape], ...start }); $("#oOval").checked = !!start && start.w !== start.d; }
   $("#ownDlgTitle").textContent = t(edit ? "ownEditTitle" : "ownTitle");
   $("#oSubmit").textContent = edit ? t("ownSave") : t("ownPlace", { room: r.name });
   $("#oErr").textContent = "";
@@ -1459,7 +1481,8 @@ $("#ownForm").addEventListener("submit", (e) => {
     return;
   }
   const spot = freeSpot(r, p) || { x: Math.max(0, Math.round((r.w - p.w) / 10) * 5), y: Math.max(0, Math.round((r.d - p.d) / 10) * 5), rot: 0 };
-  const it = { u: uid("i"), sku: OWN, own: o, x: spot.x, y: spot.y, rot: spot.rot };
+  // A measured round table is drawn as one in 3D; a measured pillar stays a plain shape.
+  const it = { u: uid("i"), sku: OWN, own: ownState.kind ? { ...o, kind: ownState.kind } : o, x: spot.x, y: spot.y, rot: spot.rot };
   r.items.push(it); U.sel = it.u; markFresh(it.u);
   ownDlg.close();
   setMTab("plan");
