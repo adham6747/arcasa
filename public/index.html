@@ -167,12 +167,12 @@
             <div class="keystrip compact" id="planStrip" role="group" aria-label="Room" data-i18n-attr="aria-label:roomLabel"></div>
           </div>
           <div class="seg small viewseg" role="group" aria-label="View" data-i18n-attr="aria-label:view">
-            <button id="v2d" type="button" aria-pressed="true" data-i18n="planBtn">Plan</button><button id="v3d" type="button" aria-pressed="false" data-i18n="threeD">3D</button>
+            <button id="v2d" type="button" aria-pressed="true" data-i18n="planBtn">Plan</button><button id="v3d" type="button" aria-pressed="false" data-i18n="threeD">3D</button><button id="vWalk" type="button" aria-pressed="false" data-i18n="walkBtn">Walk</button>
           </div>
         </div>
         <div class="stage">
           <svg id="plan" tabindex="0" aria-label="Floor plan. Drag furniture to move it." data-i18n-attr="aria-label:planAria" xmlns="http://www.w3.org/2000/svg"></svg>
-          <div id="three" hidden><span class="note3d" data-i18n="note3d">Drag furniture to move it; hold it and twist a second finger to turn it. Drag empty space to turn the room, pinch to zoom.</span></div>
+          <div id="three" hidden><span class="note3d" data-note="walk" data-i18n="noteWalk" hidden>Drag to look around. Tap the floor to walk there, or a piece to pick it.</span><span class="note3d" data-note="turn" data-i18n="note3d">Drag furniture to move it; hold it and twist a second finger to turn it. Drag empty space to turn the room, pinch to zoom.</span></div>
           <div id="emptyRoom" class="emptyroom" hidden>
             <h2 data-i18n="addFirstRoom">Add your first room</h2>
             <p data-i18n="addFirstRoomShort">Scan it with your camera, or type in the measurements.</p>

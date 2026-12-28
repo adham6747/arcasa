@@ -314,6 +314,8 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
 .keystrip.compact{gap:10px}
 .keystrip.compact .kl{display:none}
 .viewseg{flex:none}
+/* Plan, 3D and Walk leave the room strip enough of a phone's width: narrower sides, every button still 44px wide. */
+@media (max-width:420px){.seg.small.viewseg button{padding:0 8px;min-width:44px;flex:1 0 auto}}
 .stage{position:relative;display:flex;flex-direction:column}
 #plan:focus{outline:none}
 #plan:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}

@@ -16,6 +16,7 @@ import { sfx, soundOn, setSound } from "./sounds.js";
 import { previewImg } from "./preview.js";
 import { IDEAS, ideaRoom } from "./ideas.js";
 import { lin, prepareRenderer, addLights, environmentFor, oakFloor, contactShadow, FRINGE } from "./look.js";
+import { startSpot, keepInside, walkPath, lookDir, lookBy, walkFov, walkTime, ease, eyeHeight } from "./walk.js";
 
 const $ = (s) => document.querySelector(s);
 // The iPhone app never zooms the page itself. The website keeps pinch to zoom, for anyone who needs bigger text.
@@ -34,6 +35,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 /* ============ state ============ */
 const U = {
   home: null, active: null, sel: null, mode: "2d", mtab: "rooms",
+  walk: false, // in 3D: walking through the room at eye height, instead of turning it from above
   filters: { shape: "all", ...LS.get("arcasa.filters", { style: "all", cat: "all", budget: 0, fitOnly: false }) },
   save: { timer: null, edited: false, lost: false }, // edited: the open home has unsaved edits; lost: nor could this device keep them
   confirm: null,
@@ -1154,7 +1156,7 @@ function setMTab(tab) {
 }
 document.querySelector(".tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-mtab]"); if (b) { setMTab(b.dataset.mtab); window.scrollTo(0, 0); } });
 
-/* ---------- 3D: orbit, and drag furniture across the floor ---------- */
+/* ---------- 3D: orbit, and drag furniture across the floor; or walk through the room ---------- */
 const T = { ok: false, groups: {}, pick: [] };
 function init3D() {
   if (T.ok) return true;
@@ -1171,8 +1173,7 @@ function init3D() {
   T.sun = addLights(T.scene).sun;
   T.group = new THREE.Group(); T.scene.add(T.group);
   T.theta = 0.65; T.phi = 0.95; T.zoom = 1;
-  // The how-to note shows until the first time someone turns or drags in 3D.
-  if (LS.get("arcasa.seen3d", false)) box.querySelector(".note3d").classList.add("gone");
+  notes3D();
   T.ray = new THREE.Raycaster();
   T.floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const c = T.r.domElement, pts = new Map();
@@ -1182,7 +1183,10 @@ function init3D() {
   const floorAt = (e) => { T.ray.setFromCamera(ndc(e), T.cam); const p = new THREE.Vector3(); return T.ray.ray.intersectPlane(T.floor, p) ? p : null; };
   c.addEventListener("pointerdown", (e) => {
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); c.setPointerCapture(e.pointerId);
-    if (!LS.get("arcasa.seen3d", false)) { LS.set("arcasa.seen3d", true); box.querySelector(".note3d").classList.add("gone"); }
+    const seen = U.walk ? "arcasa.seenWalk" : "arcasa.seen3d";
+    if (!LS.get(seen, false)) { LS.set(seen, true); notes3D(); }
+    // Walking: one finger looks around and a tap walks (or picks a piece); nothing is dragged.
+    if (U.walk) { start = pts.size === 1 ? { x: e.clientX, y: e.clientY } : null; moved = pts.size > 1; return; }
     if (pts.size > 1) {
       // A second finger while the first holds a piece: twisting the two turns the piece, instead of zooming.
       if (drag && pts.size === 2) { const it = drag.it; twist3 = { it, x0: it.x, y0: it.y, r0: normRot(it.rot), a0: fingerAngle(), moved: false }; }
@@ -1205,6 +1209,10 @@ function init3D() {
     const prev = pts.get(e.pointerId); if (!prev) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) moved = true;
+    if (U.walk) {
+      if (pts.size === 1 && moved && T.walk) { Object.assign(T.walk, lookBy(T.walk, e.clientX - prev.x, e.clientY - prev.y, { w: c.clientWidth, h: c.clientHeight, fov: (T.cam.fov * Math.PI) / 180 })); draw3D(); }
+      return;
+    }
     if (drag && pts.size === 1) {
       const fp = floorAt(e), r = room(); if (!fp || !r) return;
       const a = rectOf(drag.it);
@@ -1234,6 +1242,7 @@ function init3D() {
   });
   const up = (e) => {
     pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
+    if (U.walk) { if (!pts.size) { if (!moved && start && e.type === "pointerup") walkTap(ndc(e)); start = null; } return; }
     if (twist3 && pts.size < 2) { const { moved: turned } = twist3; twist3 = null; moved = true; if (turned) commit(); }
     if (pts.size) return;
     if (drag) { const { it, lifted } = drag; drag = null; if (lifted) sfx.drop(doesntFit(it)); if (moved) commit(); else renderEditor(); }
@@ -1241,7 +1250,7 @@ function init3D() {
     start = null;
   };
   c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
-  c.addEventListener("wheel", (e) => { e.preventDefault(); T.zoom = Math.max(0.35, Math.min(1.6, T.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); draw3D(); }, { passive: false });
+  c.addEventListener("wheel", (e) => { if (U.walk) return; e.preventDefault(); T.zoom = Math.max(0.35, Math.min(1.6, T.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); draw3D(); }, { passive: false });
   new ResizeObserver(() => { if (U.mode === "3d") draw3D(); }).observe(box);
   T.ok = true;
   return true;
@@ -1266,11 +1275,18 @@ function build3D() {
   else { tex.repeat.set(r.w / 100, r.d / 100); tex.offset.set(0.25, 0.25 - r.d / 100); }
   const floor = new THREE.Mesh(shaped ? new THREE.ShapeGeometry(new THREE.Shape(v2(r.outline))) : new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.58, envMapIntensity: 0.8 }));
   floor.rotation.x = -Math.PI / 2; if (!shaped) floor.position.set(r.w / 2, 0, r.d / 2); floor.receiveShadow = true; g.add(floor);
+  T.ground = floor;
+  // A ceiling, shown only when walking through the room: from outside it would hide the room.
+  const H = r.h || 260;
+  T.ceiling = new THREE.Mesh(shaped ? new THREE.ShapeGeometry(new THREE.Shape(r.outline.map(([x, y]) => new THREE.Vector2(x, y)))) : new THREE.PlaneGeometry(r.w, r.d),
+    // The lights all come from above, so a ceiling would be near black: it gives off its own soft plaster glow.
+    new THREE.MeshStandardMaterial({ color: lin(0xf6f3ee), emissive: lin(0xd9d5ce), roughness: 0.95, envMapIntensity: 0.6 }));
+  T.ceiling.rotation.x = Math.PI / 2; T.ceiling.position.set(shaped ? 0 : r.w / 2, H, shaped ? 0 : r.d / 2); T.ceiling.visible = U.walk; g.add(T.ceiling);
   const S = Math.max(r.w, r.d), sc = T.sun.shadow.camera;
   T.sun.position.set(r.w / 2 - S * 0.45, S * 1.3, r.d / 2 + S * 0.6); T.sun.target.position.set(r.w / 2, 0, r.d / 2);
   sc.left = sc.bottom = -S * 0.85; sc.right = sc.top = S * 0.85; sc.near = 1; sc.far = S * 4; sc.updateProjectionMatrix();
   // Walls rise to the scanned ceiling when the room has one.
-  buildWalls(r, g, r.h || 260);
+  buildWalls(r, g, H);
   const accent = tok("--bronze"), badCol = tok("--big");
   for (const it of r.items) {
     const p = prodOf(it); if (!p) continue;
@@ -1299,6 +1315,8 @@ function build3D() {
     g.add(grp); T.groups[it.u] = grp; T.pick.push(hit); placeGroup(it);
   }
   T.r.setClearColor(tok("--ground"));
+  // A room made smaller under you while walking: you step back inside it.
+  if (T.walk && T.walk.room === r.id) Object.assign(T.walk, keepInside(r, T.walk.x, T.walk.y));
   draw3D();
 }
 onTextureLoad(() => draw3D()); // a photo finish's texture has loaded: show it
@@ -1389,6 +1407,9 @@ function draw3D() {
   if (!T.ok || U.mode !== "3d") return;
   const box = $("#three"), w = box.clientWidth, h = box.clientHeight, r = room(); if (!w || !h || !r) return;
   T.r.setSize(w, h); T.cam.aspect = w / h;
+  if (U.walk) return drawWalk(r, w, h);
+  if (T.ceiling) T.ceiling.visible = false;
+  T.cam.fov = 42;
   // Frame the whole room, walls included, with room to spare on every side: the distance at which the room's
   // bounding sphere fits the narrower of the two fields of view, so a tall phone frame never clips the walls.
   const WALL = 260, rad = 0.5 * Math.hypot(r.w, r.d, WALL);
@@ -1401,14 +1422,64 @@ function draw3D() {
   for (const wl of T.walls || []) { const out = (T.cam.position.x - wl.x) * wl.nx + (T.cam.position.z - wl.y) * wl.ny < 0; wl.full.visible = !out; wl.stub.visible = out; }
   T.r.render(T.scene, T.cam);
 }
+/* The walk: the 3D view's other camera, at eye height where you stand (T.walk, plan cm), looking where you look.
+   You start a step inside the door; drag to look around, tap the floor (or a wall) to walk there. */
+function drawWalk(r, w, h) {
+  if (!T.walk || T.walk.room !== r.id) T.walk = { room: r.id, ...startSpot(r) };
+  const W = T.walk, eye = eyeHeight(r), d = lookDir(W.yaw, W.pitch);
+  T.cam.fov = walkFov(w / h); T.cam.near = 5; T.cam.far = 4 * Math.max(r.w, r.d, 500); T.cam.updateProjectionMatrix();
+  T.cam.position.set(W.x, eye, W.y); T.cam.lookAt(W.x + d.x, eye + d.y, W.y + d.z);
+  for (const wl of T.walls || []) { wl.full.visible = true; wl.stub.visible = false; }
+  if (T.ceiling) T.ceiling.visible = true;
+  T.r.render(T.scene, T.cam);
+}
+/** A tap while walking: on a piece it picks it (or lets it go); anywhere else it walks there. */
+function walkTap(at) {
+  const r = room(); if (!r || !T.walk) return;
+  T.ray.setFromCamera(at, T.cam);
+  const hit = T.ray.intersectObjects([...T.pick, T.ground, ...(T.walls || []).map((wl) => wl.full)], true)[0];
+  const it = hit && T.pick.includes(hit.object) && r.items.find((i) => i.u === hit.object.userData.u);
+  if (it) { U.sel = U.sel === it.u ? null : it.u; sfx.pick(); renderEditor(); return; }
+  // Through a doorway or a window there's no floor of this room: head for where the tap meets the ground.
+  const p = hit ? hit.point : T.ray.ray.intersectPlane(T.floor, new THREE.Vector3());
+  if (p) walkTo(r, p.x, p.z);
+}
+/** Walks to (x, y) on the plan, eased and inside the walls; under reduced motion, in one step. */
+function walkTo(r, x, y) {
+  const W = T.walk, from = { x: W.x, y: W.y }, to = walkPath(r, from, { x, y }), dist = Math.hypot(to.x - from.x, to.y - from.y);
+  cancelAnimationFrame(T.walking);
+  if (dist < 5) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { Object.assign(W, to); draw3D(); return; }
+  const ms = walkTime(dist);
+  let t0 = null; // timed from the first frame, on the frames' own clock
+  const step = (now) => {
+    if (T.walk !== W || !U.walk || U.mode !== "3d") return; // left the walk, or the room
+    if (t0 === null) t0 = now;
+    const u = Math.min(1, (now - t0) / ms), k = ease(u);
+    W.x = from.x + (to.x - from.x) * k; W.y = from.y + (to.y - from.y) * k; draw3D();
+    if (u < 1) T.walking = requestAnimationFrame(step);
+  };
+  T.walking = requestAnimationFrame(step);
+}
+/** Plan, 3D (the room from above, turning) or Walk (through it, at eye height). */
 function setView(v) {
-  if (v === "3d" && !init3D()) return;
-  U.mode = v;
-  $("#v2d").setAttribute("aria-pressed", v === "2d"); $("#v3d").setAttribute("aria-pressed", v === "3d");
+  if (v !== "2d" && !init3D()) return;
+  U.mode = v === "2d" ? "2d" : "3d"; U.walk = v === "walk";
+  for (const [id, on] of [["#v2d", v === "2d"], ["#v3d", v === "3d"], ["#vWalk", v === "walk"]]) $(id).setAttribute("aria-pressed", on);
+  notes3D();
   renderEditor();
+}
+/** The how-to note for the 3D view's mode: it shows until the first time someone touches the view in that mode. */
+function notes3D() {
+  for (const n of $("#three").querySelectorAll(".note3d")) {
+    const walk = n.dataset.note === "walk";
+    n.hidden = walk !== U.walk;
+    n.classList.toggle("gone", LS.get(walk ? "arcasa.seenWalk" : "arcasa.seen3d", false));
+  }
 }
 $("#v2d").onclick = () => setView("2d");
 $("#v3d").onclick = () => setView("3d");
+$("#vWalk").onclick = () => setView("walk");
 
 /* ---------- your own piece ----------
    A piece entered by size, in one of three shapes. It is checked like any other and never priced. */

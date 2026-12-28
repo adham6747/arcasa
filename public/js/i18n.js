@@ -152,6 +152,8 @@ const S = {
   view: ["View", "العرض"],
   planBtn: ["Plan", "مخطط"],
   threeD: ["3D", "3D"],
+  walkBtn: ["Walk", "تجوّل"],
+  noteWalk: ["Drag to look around. Tap the floor to walk there, or a piece to pick it.", "اسحب لتنظر حولك. اضغط على الأرض لتمشي إليها، أو على قطعة لتختارها."],
   planAria: ["Floor plan. Drag furniture to move it.", "مخطط الأرضية. اسحب الأثاث لتحريكه."],
   note3d: ["Drag furniture to move it; hold it and twist a second finger to turn it. Drag empty space to turn the room, pinch to zoom.", "اسحب الأثاث لتحريكه، والمسه مع إصبع ثانٍ وأدِرهما لتدويره. اسحب في مساحة فارغة لتدوير الغرفة، وباعد بإصبعين للتكبير."],
   hintDrag: ["Drag to move", "اسحب للتحريك"],
