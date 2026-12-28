@@ -335,10 +335,11 @@
   </div>
 </dialog>
 
-<!-- Measure with the camera: the iPhone app only (measuretools.js) -->
+<!-- Measure with the camera: the iPhone app, and Chrome on Android (measuretools.js) -->
 <dialog id="measureDlg" class="sheetdlg" aria-labelledby="measureTitle">
   <div class="dhead"><h2 id="measureTitle" data-i18n="msTitle">Measure with your camera</h2><button class="iconbtn" id="measureClose" type="button" aria-label="Close" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
   <div class="dbody">
+    <p class="fine" id="msAppNote" data-i18n="xrIphone" hidden>To measure with the camera, use the Arcasa iPhone app. Here in Safari, you can use the level.</p>
     <div id="msTools" class="tools">
       <button type="button" data-measure="distance"><b data-i18n="msGap">Measure a gap</b><span data-i18n="msGapNote">The straight line between two points, such as two walls.</span></button>
       <button type="button" data-measure="floor"><b data-i18n="msFloor">Measure a gap along the floor</b><span data-i18n="msFloorNote">For when furniture is in the way. The line stays on the floor.</span></button>

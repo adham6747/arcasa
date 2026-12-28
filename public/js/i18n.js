@@ -455,6 +455,7 @@ const S = {
   // a room, tapped corner by corner (measuretools.js)
   crIntro: ["Tap each corner of the room where the walls meet the floor, then the ceiling, then the doors and windows. Arcasa builds the room from them.", "اضغط على كل زاوية في الغرفة حيث يلتقي الجداران بالأرض، ثم السقف، ثم الأبواب والنوافذ. وتبني أركاسا الغرفة منها."],
   crIntro2: ["A corner behind furniture is fine: tap two spots on each wall beside it instead.", "لا بأس إن كانت الزاوية خلف الأثاث: اضغط بدلًا منها على موضعين في كل جدار بجانبها."],
+  crIntro2Web: ["A corner behind furniture is fine: aim where it would be, and the point lands on the floor behind the furniture.", "لا بأس إن كانت الزاوية خلف الأثاث: وجّه الهاتف إلى حيث تكون، فتقع النقطة على الأرض خلف الأثاث."],
   crOpen: ["Tap the corners", "حدّد الزوايا"],
   crFirst: ["Start at a corner you can see. Aim where the walls meet the floor, then tap Add point.", "ابدأ بزاوية تراها. وجّه الهاتف إلى التقاء الجدارين بالأرض، ثم اضغط «أضف نقطة»."],
   crNext: ["Go round to the next corner, in order. After the last one, tap the first corner again.", "انتقل إلى الزاوية التالية بالترتيب. بعد الأخيرة، اضغط على الزاوية الأولى مجددًا."],
@@ -534,6 +535,12 @@ const S = {
   dmSecond: ["Now the bottom of the other side, straight across.", "والآن أسفل الجانب الآخر، مقابله تمامًا."],
   dmTop: ["Now aim at the top of the opening, straight above that side.", "والآن وجّه الهاتف إلى أعلى الفتحة، فوق ذلك الجانب تمامًا."],
   dmBack: ["Now aim inside the lift, where the back wall meets the floor.", "والآن وجّه الهاتف داخل المصعد، حيث يلتقي الجدار الخلفي بالأرض."],
+  // Measuring in Chrome on Android, through WebXR
+  xrNoCamera: ["Arcasa needs the camera to measure. Allow it for this site in Chrome, then try again.", "تحتاج أركاسا إلى الكاميرا للقياس. اسمح بها لهذا الموقع في Chrome، ثم حاول مرة أخرى."],
+  xrNoOverlay: ["This browser can't show the measuring buttons over the camera. Update Chrome, then try again.", "لا يستطيع هذا المتصفح عرض أزرار القياس فوق الكاميرا. حدّث Chrome، ثم حاول مرة أخرى."],
+  xrNoAr: ["This phone can't measure with its camera in the browser. Check that Google Play Services for AR is installed and up to date.", "لا يستطيع هذا الهاتف القياس بالكاميرا في المتصفح. تأكد من تثبيت خدمات Google Play للواقع المعزز وتحديثها."],
+  xrNeedApp: ["This tool needs the Arcasa iPhone app.", "تحتاج هذه الأداة إلى تطبيق أركاسا على iPhone."],
+  xrIphone: ["To measure with the camera, use the Arcasa iPhone app. Here in Safari, you can use the level.", "للقياس بالكاميرا، استخدم تطبيق أركاسا على iPhone. هنا في Safari، يمكنك استخدام ميزان الماء."],
   // A round table or pillar, measured with the camera
   rdTool: ["Measure a round table or pillar", "قِس طاولة دائرية أو عمودًا"],
   rdToolNote: ["Tap three points round its edge, and it goes on the plan at its size.", "اضغط على ثلاث نقاط حول حافته، فيُضاف إلى المخطط بمقاسه."],

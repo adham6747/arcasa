@@ -7,7 +7,7 @@ import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cac
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn } from "./nativescan.js";
-import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound } from "./measuretools.js";
+import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound, measureModes, measuringInBrowser } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -953,18 +953,19 @@ $("#gapChip").onclick = () => { setSize("gap", 0); $("#catSel").focus(); };
 $("#highChip").onclick = () => { setSize("high", 0); $("#catSel").focus(); };
 // Without the camera tools, a phone or tablet still gets the level, which needs only the motion sensor.
 const hasMotion = () => "DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches;
-canMeasure().then((ok) => {
+measureModes().then((modes) => {
+  const ok = modes.length > 0;
   if (!ok && !hasMotion()) return;
   const find = (key) => (size) => { setSize(key, size); setMTab("cat"); window.scrollTo(0, 0); };
   setUpMeasure({
-    camera: ok, toast, debugOn, room, onGap: find("gap"), onHeight: find("high"),
+    modes, toast, debugOn, room, onGap: find("gap"), onHeight: find("high"),
     onCeiling: (r, h) => { r.h = h; commit(); toast(t("msCeilingSaved", { room: r.name, size: cm(h) })); },
     onBox: (size) => fitHere(size),
     onWay: (kind) => measureWay(kind),
     onRound: () => roundOne(),
   });
   $("#measureBtn").hidden = false;
-  if (!ok) return;
+  if (!modes.includes("box")) return; // "Will it fit here?", and the camera for doors: the iPhone app only
   U.canBox = true; // "Will it fit here?" on catalog cards and on a selected piece
   if (U.home) { renderCatalog(); renderInspector(); renderEntrance(); }
 });
@@ -1498,8 +1499,8 @@ function markFresh(u) { U.fresh = u; clearTimeout(markFresh.t); markFresh.t = se
 /* ---------- add room ---------- */
 const dlg = $("#scanDlg");
 function openScan(m = "l") { $("#mErr").textContent = ""; mode(m); if (!dlg.open) dlg.showModal(); }
-// How this phone can scan a real room: lidar with Apple's RoomPlan, corners by tapping them (any iPhone with ARKit).
-// Neither means the website or an old phone, which get the demo scanner. Asked once.
+// How this phone can scan a real room: lidar with Apple's RoomPlan, corners by tapping them (any iPhone with ARKit, or
+// Chrome on Android through WebXR). Neither means a computer, Safari or an old phone, which get the demo scanner. Asked once.
 const scanTools = Promise.all([canRoomPlan(), canMeasure()]).then(([lidar, corners]) => ({ lidar, corners }));
 /** Scans a new room, or `old` again: with LiDAR when the phone has it, else by tapping the corners. */
 const realScan = async (old = null) => ((await scanTools).lidar ? nativeScan(old) : cornerScan(old));
@@ -1518,7 +1519,8 @@ scanTools.then(({ lidar, corners }) => {
   U.canScan = true;
   U.canTap = lidar && corners; // both ways to scan, so both buttons
   const say = (from, to) => { const p = $(`#lidarPane [data-i18n="${from}"]`); if (p) { p.dataset.i18n = to; p.textContent = t(to); } };
-  if (!lidar) { say("lidarP1", "crIntro"); say("lidarP2", "crIntro2"); say("openScanner", "crOpen"); }
+  // In the browser a hidden corner can't be found from its walls, as in the iPhone app; aiming through the furniture works.
+  if (!lidar) { say("lidarP1", "crIntro"); say("lidarP2", measuringInBrowser() ? "crIntro2Web" : "crIntro2"); say("openScanner", "crOpen"); }
   else { say("lidarP2", "lidarNative"); if (U.canTap) say("openScanner", "lidarScan"); }
   $("#scanCorners").hidden = !U.canTap;
   if (U.home) renderInspector();

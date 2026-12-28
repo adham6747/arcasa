@@ -282,6 +282,24 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
 .lv-angle{margin:0;min-height:1.3em;text-align:center;font-size:var(--fs-l);font-weight:500}
 .lv-angle.on{color:var(--fits)}
 @media (prefers-reduced-motion:no-preference){.lv-bubble,.lv-line{transition:transform .08s linear}}
+/* measuring in Chrome on Android (measurexr.js): the iPhone's words and buttons over the camera, through WebXR's DOM overlay */
+.xr-ui{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));color:#fff;font-family:var(--font);background:transparent}
+.xr-ui[hidden]{display:none}
+.xr-x{position:absolute;top:calc(12px + env(safe-area-inset-top));inset-inline-start:12px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.5);color:#fff}
+.xr-x .ic{width:20px;height:20px}
+.xr-hint{align-self:center;max-width:min(520px,calc(100% - 104px));min-height:1.35em;margin:2px 0 0;padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.55);font-size:var(--fs-s);line-height:1.35;text-align:center}
+.xr-hint:empty{visibility:hidden}
+.xr-cross{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid rgba(255,255,255,.55);border-radius:50%;pointer-events:none}
+.xr-cross.on{border-color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.xr-read{position:absolute;left:50%;top:calc(50% + 30px);transform:translateX(-50%);margin:0;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.6);font-size:var(--fs-l);font-weight:500;white-space:nowrap;pointer-events:none}
+.xr-foot{display:grid;gap:10px}
+.xr-kinds{display:flex;justify-content:center;gap:8px}
+.xr-kinds[hidden]{display:none}
+.xr-bar{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px}
+.xr-bar button,.xr-kinds button{min-height:52px;padding:0 14px;border:0;border-radius:14px;background:rgba(0,0,0,.55);color:#fff;font:inherit;font-weight:500}
+.xr-bar .xr-add{background:#E0B25C;color:#1C1A17}
+.xr-bar button:disabled{opacity:.4}
+.xr-kinds button[aria-pressed="true"]{background:#fff;color:#1C1A17}
 
 /* ---------- plan ---------- */
 .plantile{display:flex;flex-direction:column;gap:14px;width:100%}

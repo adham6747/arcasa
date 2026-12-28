@@ -1,11 +1,13 @@
 // The AR measuring tools (docs/SCANNER-PLAN.md, Phase 2), through the ARMeasure plugin in the iPhone app
-// (ios/App/App/ARMeasurePlugin.swift). It works on any iPhone with ARKit, with or without LiDAR. The phone sends the
-// points that were tapped; measure.js does the maths. This file runs the camera and the Measure sheet. On the website,
-// and in an app without the plugin, the Measure sheet has only the level, on a phone or tablet, and is hidden elsewhere.
+// (ios/App/App/ARMeasurePlugin.swift), on any iPhone with ARKit, with or without LiDAR; or, on the website in Chrome on
+// Android, through WebXR (measurexr.js), with a few of the tools. Either sends the points that were tapped; measure.js
+// does the maths. This file runs the camera and the Measure sheet. Anywhere else the Measure sheet has only the level,
+// on a phone or tablet, and is hidden on a computer.
 import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom, placedBox, doorSizes, roundThing, tilt, LEVEL } from "./measure.js";
 import { OWN_LIMITS } from "./catalog.js";
 import { ROOM_LIMITS, floorArea } from "./geometry.js";
 import { copyDetails, sheet, NAMES } from "./nativescan.js";
+import { xrSupported, xrMeasure, XR_MODES } from "./measurexr.js";
 import { t, cm, m2 } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
@@ -18,12 +20,30 @@ function plugin() {
   return (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform() && cap.Plugins && cap.Plugins.ARMeasure) || null;
 }
 
-/** Resolves true when this is the iPhone app on a phone that can measure with its camera. */
-export async function canMeasure() {
-  const p = plugin();
-  if (!p) return false;
-  try { return !!(await p.isSupported()).supported; } catch { return false; }
+const ALL_MODES = ["distance", "floor", "height", "corners", "box", "door", "circle"];
+let engine = null; // what measures: the iPhone plugin or WebXR, once measureModes() has found which
+let modesFound = null;
+/** The camera tools this phone has: all of them in the iPhone app, a few in Chrome on Android (WebXR), else none. Asked once. */
+export function measureModes() {
+  if (!modesFound) {
+    modesFound = (async () => {
+      const p = plugin();
+      if (p) {
+        try { if ((await p.isSupported()).supported) { engine = p; return ALL_MODES; } } catch { /* no ARKit here */ }
+        return [];
+      }
+      if (await xrSupported()) { engine = { measure: xrMeasure, web: true }; return XR_MODES; }
+      return [];
+    })();
+  }
+  return modesFound;
 }
+/** Whether the camera tools are WebXR's in the browser, not the iPhone app's: once measureModes() has resolved. */
+export const measuringInBrowser = () => !!(engine && engine.web);
+/** Resolves true when this phone can measure with its camera at all, and so tap a room's corners. */
+export async function canMeasure() { return (await measureModes()).length > 0; }
+/** The website in Safari on an iPhone or iPad, where only the app can measure with the camera. */
+export const iosBrowser = () => !plugin() && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
 /** The words on the camera screen, in the user's language. "{n}" is filled in by the phone. */
 const HINT_KEYS = { cFirst: "crFirst", cNext: "crNext", cClose: "crClose", cBehind: "crBehind", cSeen: "crSeen", cWallA: "crWallA", cWallB: "crWallB",
@@ -38,12 +58,12 @@ const labels = (mode) => ({
   first: t(HINTS[mode][0]), second: t(HINTS[mode][1]), ready: t("msReady"),
   starting: t("msStarting"), noSurface: t("msNoSurface"), noTop: t("msNoTop"),
   floorFound: t("msFloorFound"), ceilingFound: t("msCeilingFound"), noCeiling: t("msNoCeiling"), slowly: t("msSlowly"), dark: t("msDark"), texture: t("msTexture"),
-  noCamera: t("msNoCamera"),
+  noCamera: t(engine && engine.web ? "xrNoCamera" : "msNoCamera"), noOverlay: t("xrNoOverlay"), noAr: t("xrNoAr"), needApp: t("xrNeedApp"),
 });
 
 /** Opens the camera. Resolves with what the phone sent, or null when the user cancels. Rejects with a sentence to show. */
 async function openCamera(mode, extra = {}) {
-  const p = plugin();
+  const p = engine;
   if (!p) throw new Error(t("msUnavailable"));
   try {
     return await p.measure({ mode, labels: labels(mode), ...extra });
@@ -64,7 +84,8 @@ async function measure(mode) {
  * find furniture for. A height a ceiling can have can also go to the open room (`room()`, or null) through `onCeiling`.
  * The size can be typed over, for anyone who checks it with a tape.
  */
-export function setUpMeasure({ camera = true, toast, room, onGap, onHeight, onCeiling, onBox, onWay, onRound, debugOn }) {
+export function setUpMeasure({ modes = ALL_MODES, toast, room, onGap, onHeight, onCeiling, onBox, onWay, onRound, debugOn }) {
+  const camera = modes.length > 0;
   const dlg = $("#measureDlg"), size = $("#msSize"), err = $("#msErr"), ceiling = $("#msCeiling");
   let last = null, busy = false; // the last measurement, and whether the camera is open
   const high = () => last.mode === "height";
@@ -109,8 +130,12 @@ export function setUpMeasure({ camera = true, toast, room, onGap, onHeight, onCe
     else if (m === "level") { dlg.close(); openLevel(); } // straight from the tap: asking for the motion sensor needs one
     else run(m);
   });
-  // Without the camera tools, only the level is left.
-  if (!camera) document.querySelectorAll("#msTools [data-measure]").forEach((b) => { b.hidden = b.dataset.measure !== "level"; });
+  // Only the tools this phone has; the level needs no camera. In Safari on an iPhone, a word about the app.
+  document.querySelectorAll("#msTools [data-measure]").forEach((b) => {
+    const m = b.dataset.measure;
+    b.hidden = m !== "level" && !modes.includes(m === "lift" ? "door" : m);
+  });
+  $("#msAppNote").hidden = camera || !iosBrowser();
   $("#msAgain").onclick = () => run(last.mode);
   $("#msDetails").onclick = () => copyDetails($("#msResult"), last, toast);
   size.addEventListener("input", offerCeiling);
