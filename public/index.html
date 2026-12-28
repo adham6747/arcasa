@@ -156,6 +156,7 @@
         <button class="btn big" id="measureBtn" type="button" hidden><svg class="ic"><use href="#i-ruler2"/></svg><span data-i18n="measure">Measure</span></button>
       </div>
       <div id="roomEdit"></div>
+      <div id="entranceEdit"></div>
     </section>
 
     <section class="pane plan" aria-label="Room plan" data-i18n-attr="aria-label:tabPlan">
@@ -342,6 +343,8 @@
       <button type="button" data-measure="distance"><b data-i18n="msGap">Measure a gap</b><span data-i18n="msGapNote">The straight line between two points, such as two walls.</span></button>
       <button type="button" data-measure="floor"><b data-i18n="msFloor">Measure a gap along the floor</b><span data-i18n="msFloorNote">For when furniture is in the way. The line stays on the floor.</span></button>
       <button type="button" data-measure="height"><b data-i18n="msHigh">Measure a height</b><span data-i18n="msHighNote">From the floor up to a ceiling, a shelf or a window sill.</span></button>
+      <button type="button" data-measure="door"><b data-i18n="wayToolDoor">Measure the front door</b><span data-i18n="wayToolDoorNote">Its width and height, so Arcasa can check that every piece gets in.</span></button>
+      <button type="button" data-measure="lift"><b data-i18n="wayToolLift">Measure the lift</b><span data-i18n="wayToolLiftNote">Its door, and how deep it is inside.</span></button>
       <button type="button" data-measure="box"><b data-i18n="bxTitle">Will it fit here?</b><span data-i18n="bxToolNote">See a piece at its real size on your floor, through the camera.</span></button>
     </div>
     <form id="msResult" class="stack" novalidate hidden>

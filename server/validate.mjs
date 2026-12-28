@@ -1,5 +1,5 @@
 import { CAT, OWN, OWN_SHAPES, OWN_LIMITS, OWN_KINDS } from "../public/js/catalog.js";
-import { ROOM_TYPES, ROOM_LIMITS, normRot } from "../public/js/geometry.js";
+import { ROOM_TYPES, ROOM_LIMITS, ENTRANCE, normRot } from "../public/js/geometry.js";
 import { MAX_TEX, MAX_PHOTO } from "../public/js/finish.js";
 
 export class HttpError extends Error {
@@ -104,6 +104,18 @@ function outline(o, r, label) {
   });
 }
 
+/** The way in, for the delivery check: the front door's and the lift's sizes in cm, each optional. Null when there are none. */
+const ENTRANCE_LABELS = { doorW: "Front door width", doorH: "Front door height", liftW: "Lift door width", liftH: "Lift door height", liftD: "Lift depth" };
+function entrance(e) {
+  if (e === undefined || e === null) return null;
+  if (typeof e !== "object" || Array.isArray(e)) bad("The entrance sizes are not valid.");
+  const out = {};
+  for (const [k, [min, max]] of Object.entries(ENTRANCE)) {
+    if (e[k] !== undefined && e[k] !== null && e[k] !== "") out[k] = int(e[k], min, max, ENTRANCE_LABELS[k]);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 export function validateHome(input) {
   if (!input || typeof input !== "object") bad("Send the home as a JSON object.");
   const rooms = input.rooms ?? [];
@@ -160,10 +172,12 @@ export function validateHome(input) {
   const photos = clean.reduce((n, r) => n + r.items.filter((it) => it.finish && it.finish.tex).length, 0);
   if (photos > MAX_PHOTO) bad(`A home can keep up to ${MAX_PHOTO} photo textures. Set a piece back to its catalog colour to add another.`);
   const p = input.partner && typeof input.partner === "object" ? input.partner : {};
+  const way = entrance(input.entrance);
   return {
     name: str(input.name, 80, "Home name"),
     nameAr: str(input.nameAr ?? "", 80, "Arabic home name", ""),
     partner: { on: p.on === true, name: str(p.name ?? "", 60, "Studio name", "") },
+    ...(way && { entrance: way }),
     rooms: clean,
   };
 }

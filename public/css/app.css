@@ -264,6 +264,11 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
 .re-row .n{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .re-row .iconbtn{border:1px solid var(--big)}
 .re-row .re-confirm{grid-column:2 / -1;min-height:44px}
+.entrance fieldset{border:0;padding:0;margin:0 0 16px;display:grid;gap:10px;justify-items:start}
+.entrance fieldset>div{width:100%}
+.entrance legend{padding:0;margin-bottom:8px;font-weight:500}
+.entrance summary .fit{font-size:var(--fs-s);font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.waywarn{display:block;color:var(--tight)}
 
 /* ---------- plan ---------- */
 .plantile{display:flex;flex-direction:column;gap:14px;width:100%}

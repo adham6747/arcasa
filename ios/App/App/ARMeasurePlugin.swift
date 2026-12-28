@@ -19,6 +19,9 @@ import Capacitor
 ///     mode "box", with size: { w, d, h } in cm: "Will it fit here?", a see-through box of that size on the floor
 ///     (ARBoxViewController). It resolves with { mode, box: { x, z, yaw, w, d, h }, walls: [{ a, b, door? }], floorY,
 ///     source, lidar }: where the box stands, and the walls ARKit found near it, as lines on the floor.
+///     mode "door", with kind "door" or "lift": a doorway's width and height, and a lift's depth (ARDoorViewController).
+///     It resolves with { mode, kind, points: [{ x, y, z, on }], floorY, source, lidar }: both sides at the floor, the
+///     top of the opening, and for a lift the back wall at the floor.
 ///     The other modes resolve with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
 @objc(ARMeasurePlugin)
@@ -56,6 +59,7 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
             size = simd_float3(w, h, d)
         }
         let boxSize = size
+        let lift = call.getString("kind") == "lift"
         DispatchQueue.main.async { [weak self] in
             guard let presenter = self?.bridge?.viewController, presenter.presentedViewController == nil else {
                 call.reject("The camera couldn't open.")
@@ -72,6 +76,7 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
             switch mode {
             case .corners: screen = ARCornersViewController(mode: mode, labels: labels, finish: finish)
             case .box: screen = ARBoxViewController(size: boxSize, labels: labels, finish: finish)
+            case .door: screen = ARDoorViewController(lift: lift, labels: labels, finish: finish)
             default: screen = ARMeasureViewController(mode: mode, labels: labels, finish: finish)
             }
             presenter.present(screen, animated: true)
@@ -101,6 +106,7 @@ enum ARMeasureMode: String {
     case height
     case corners
     case box
+    case door
 }
 
 /// The words on the screen, sent by the web app in the user's language, with English to fall back on.
@@ -1483,6 +1489,195 @@ final class ARBoxViewController: ARMeasureViewController {
                 var out: [String: Any] = ["a": point(wall.a), "b": point(wall.b)]
                 if wall.door { out["door"] = true }
                 return out
+            },
+            "source": "arkit",
+            "lidar": ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
+        ]
+        if let floorY = floorY { result["floorY"] = Self.cm(floorY) }
+        close(.done(result))
+    }
+}
+
+/// A door or a lift, measured in one go: one side of the opening and then the other at the floor for its width, the top
+/// of the opening straight above the second side for its height, and for a lift the back wall at the floor for how deep
+/// it is. The phone only finds the points: measure.js works the sizes out from them (doorSizes).
+final class ARDoorViewController: ARMeasureViewController {
+    private let lift: Bool
+    private var taps: [Spot] = [] // one side, the other side, the top, and for a lift the back wall
+    private var rods: [SCNNode] = []
+    private var balls: [SCNNode] = []
+
+    init(lift: Bool, labels: ARMeasureLabels, finish: @escaping (ARMeasureOutcome) -> Void) {
+        self.lift = lift
+        super.init(mode: .door, labels: labels, finish: finish)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("ARDoorViewController is made in code")
+    }
+
+    private var steps: Int { return lift ? 4 : 3 }
+
+    override fileprivate func startTracking() {
+        taps.removeAll()
+        coaching.activatesAutomatically = true
+        super.startTracking()
+    }
+
+    // MARK: aiming
+
+    override fileprivate func findSpot(eye: simd_float3) -> Spot? {
+        switch taps.count {
+        case 0, 1:
+            return super.findSpot(eye: eye) // on the floor; after the first side, carried on to the floor's height
+        case 2:
+            let centre = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
+            return findTop(above: taps[1].position, from: centre, eye: eye)
+        case 3 where lift:
+            return super.findSpot(eye: eye)
+        default:
+            return nil
+        }
+    }
+
+    /// The distance seen from above.
+    private static func along(_ a: simd_float3, _ b: simd_float3) -> Float {
+        return simd_length(simd_float2(b.x - a.x, b.z - a.z))
+    }
+
+    /// The point on the door's line, at the floor, nearest to q: where the lift's depth is measured from.
+    private func foot(of q: simd_float3) -> simd_float3 {
+        let a = taps[0].position, b = taps[1].position
+        let run = simd_float2(b.x - a.x, b.z - a.z)
+        let k = simd_dot(simd_float2(q.x - a.x, q.z - a.z), run) / max(simd_length_squared(run), 1e-6)
+        return simd_float3(a.x + run.x * k, q.y, a.z + run.y * k)
+    }
+
+    /// The points so far, then the spot being aimed at while there are more to add.
+    private var reached: [simd_float3] {
+        var all = taps.map { $0.position }
+        if taps.count < steps, let aim = aim { all.append(aim.position) }
+        return all
+    }
+
+    // MARK: drawing in the room
+
+    override fileprivate func draw(eye: simd_float3) {
+        let all = reached
+        var lines: [(simd_float3, simd_float3)] = []
+        if all.count >= 2 { lines.append((all[0], all[1])) }
+        if all.count >= 3 { lines.append((all[1], all[2])) }
+        if all.count >= 4 { lines.append((foot(of: all[3]), all[3])) }
+
+        while rods.count < lines.count {
+            let rod = Self.makeLine()
+            arView.scene.rootNode.addChildNode(rod)
+            rods.append(rod)
+        }
+        for (i, rod) in rods.enumerated() {
+            guard i < lines.count else {
+                rod.isHidden = true
+                continue
+            }
+            lay(rod, from: lines[i].0, to: lines[i].1, eye: eye)
+        }
+
+        while balls.count < taps.count {
+            let ball = Self.makeDot()
+            arView.scene.rootNode.addChildNode(ball)
+            balls.append(ball)
+        }
+        for (i, ball) in balls.enumerated() {
+            ball.isHidden = i >= taps.count
+            if i < taps.count { place(ball, at: taps[i].position, eye: eye) }
+        }
+        aimDot.isHidden = aim == nil
+        if let aim = aim { place(aimDot, at: aim.position, eye: eye) }
+    }
+
+    private func place(_ node: SCNNode, at p: simd_float3, eye: simd_float3) {
+        node.simdPosition = p
+        node.simdScale = simd_float3(repeating: max(0.4, simd_distance(eye, p)))
+    }
+
+    // MARK: controls
+
+    /// The sizes so far, with the one being aimed at: "82 × 205 cm". Whole cm rounded down, as measure.js does.
+    private var readout: String? {
+        let all = reached
+        var sizes: [Float] = []
+        if all.count >= 2 { sizes.append(Self.along(all[0], all[1])) }
+        if all.count >= 3 { sizes.append(all[2].y - all[1].y) }
+        if all.count >= 4 { sizes.append(Self.along(foot(of: all[3]), all[3])) }
+        guard !sizes.isEmpty else { return nil }
+        let text = sizes.map { String(Int(((Double(max($0, 0)) * 1000).rounded() / 10).rounded(.down))) }.joined(separator: " × ")
+        return labels.length.replacingOccurrences(of: "{n}", with: text)
+    }
+
+    override fileprivate func refresh(warning: String?) {
+        let full = taps.count >= steps
+        let coached = coaching.isActive && taps.isEmpty
+        show(crosshair, !coached && !full)
+        show(bottom, !coached)
+        show(doneButton, !coached)
+
+        let hint: String
+        if full {
+            hint = labels.ready
+        } else if let warning = warning {
+            hint = warning
+        } else if aim == nil {
+            hint = taps.count == 2 ? labels.noTop : labels.noSurface
+        } else {
+            switch taps.count {
+            case 0:
+                hint = lift
+                    ? labels.more("dLiftFirst", "Aim at the bottom of one side of the lift door, where it meets the floor, then tap Add point.")
+                    : labels.more("dFirst", "Aim at the bottom of one side of the doorway, inside the frame, then tap Add point.")
+            case 1:
+                hint = labels.more("dSecond", "Now the bottom of the other side, straight across.")
+            case 2:
+                hint = labels.more("dTop", "Now aim at the top of the opening, straight above that side.") // never "ceiling found": it's lower
+            default:
+                hint = labels.more("dBack", "Now aim inside the lift, where the back wall meets the floor.")
+            }
+        }
+        if hintLabel.text != hint { hintLabel.text = hint }
+        let text = readout
+        if readoutLabel.text != text { readoutLabel.text = text }
+        show(readoutBox, text != nil)
+
+        enable(addButton, aim != nil && !full)
+        enable(undoButton, !taps.isEmpty)
+        enable(doneButton, full)
+    }
+
+    override fileprivate func addTapped() {
+        guard !finished, taps.count < steps, let spot = aim else { return }
+        if taps.isEmpty {
+            floorY = spot.position.y
+            coaching.activatesAutomatically = false // from here on the hints do its job
+            coaching.setActive(false, animated: true)
+        }
+        taps.append(spot)
+        aim = nil
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    override fileprivate func undoTapped() {
+        guard !finished, !taps.isEmpty else { return }
+        taps.removeLast()
+        aim = nil
+        if taps.isEmpty { floorY = nil }
+    }
+
+    override fileprivate func doneTapped() {
+        guard !finished, taps.count >= steps else { return }
+        var result: [String: Any] = [
+            "mode": mode.rawValue,
+            "kind": lift ? "lift" : "door",
+            "points": taps.map { p -> [String: Any] in
+                ["x": Self.cm(p.position.x), "y": Self.cm(p.position.y), "z": Self.cm(p.position.z), "on": p.on]
             },
             "source": "arkit",
             "lidar": ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)

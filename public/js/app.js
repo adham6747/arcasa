@@ -1,12 +1,13 @@
 import { CAT, STYLES, CATS, CATALOG, colorOption, OWN, OWN_LIMITS, ownProduct } from "./catalog.js";
-import { rectOf, issues, freeSpot, catFit, fitsGap, fitsUnder, similar, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, isShaped, wallsOf, roomPoly, normRot, isQuarter, turnTo, polyArea, openingSeg, offsetPoly, floorArea } from "./geometry.js";
+import { rectOf, issues, freeSpot, catFit, fitsGap, fitsUnder, similar, uid, ROOM_TYPES, roomType, prodOf, shapeOf, sideOf, footprintOf, lCorners, turnPoint, isShaped, wallsOf, roomPoly, normRot, isQuarter, turnTo, polyArea, openingSeg, offsetPoly, floorArea, ENTRANCE } from "./geometry.js";
+import { deliveryIssue } from "./delivery.js";
 import { sampleHome } from "./sample.js";
 import { api, session, LS, publicOrigin, isNativeApp } from "./api.js";
 import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cachedHome } from "./homes.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn } from "./nativescan.js";
-import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox } from "./measuretools.js";
+import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { furnitureModel, onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -566,6 +567,65 @@ function renderRoomsPane() {
     + `<button class="stot" type="button" data-golist aria-label="${esc(t("openList"))}: ${esc(AED(total))}"><span class="lbl">${t("total")}</span><b class="num">${num(total)}</b></button>`
     : `<div class="emptyhomes"><h2>${t("addFirstRoom")}</h2><p>${t("addFirstRoomP")}</p></div>`;
   renderRoomEdit();
+  renderEntrance();
+}
+
+/* ---------- getting it in: the front door and the lift, for the delivery check (delivery.js) ---------- */
+/** Why catalog piece `p` won't get into the open home, in a sentence, or "" when it will or can't be checked. */
+function wayText(p) {
+  const x = U.home && deliveryIssue(p, U.home.entrance);
+  if (!x) return "";
+  const key = x.at === "lift" ? (x.need ? "wayLiftTall" : "wayLiftIn") : (x.need ? "wayNeed" : "waySlant") + (x.at === "door" ? "Door" : "LiftDoor");
+  return t(key, { need: x.need, have: x.have });
+}
+function renderEntrance() {
+  const el = $("#entranceEdit"), h = U.home;
+  if (!h) { el.innerHTML = ""; return; }
+  const n = h.rooms.reduce((sum, r) => sum + r.items.filter((it) => wayText(prodOf(it))).length, 0);
+  const flag = n ? `<span class="fit tight">${esc(t("wayN", { pieces: count(n, "piece") }))}</span>` : "";
+  // While a size is being typed, only the count changes: rebuilding the fields would take the cursor away.
+  const open = el.querySelector("details");
+  if (open && open.contains(document.activeElement)) { open.querySelector("[data-wayflag]").innerHTML = flag; return; }
+  const e = h.entrance || {};
+  const field = (k, label) => `<label class="field"><span>${t(label)}</span><input class="num" type="number" inputmode="numeric" data-way="${k}" min="${ENTRANCE[k][0]}" max="${ENTRANCE[k][1]}" value="${e[k] ?? ""}"></label>`;
+  const cam = (kind) => (U.canBox ? `<button class="btn small" type="button" data-waycam="${kind}">${icon("ruler2")}<span>${t("wayMeasure")}</span></button>` : "");
+  el.innerHTML = `<details class="roomedit entrance"${U.editWay ? " open" : ""}><summary><span>${t("wayTitle")}</span>${icon("chevron")}<span data-wayflag>${flag}</span></summary>
+    <p class="fine">${t("wayNote")}</p>
+    <fieldset><legend>${t("wayDoor")}</legend><div class="grid2">${field("doorW", "widthCm")}${field("doorH", "heightCm")}</div>${cam("door")}</fieldset>
+    <fieldset><legend>${t("wayLift")}</legend><div class="boxsize">${field("liftW", "wayLiftW")}${field("liftH", "wayLiftH")}${field("liftD", "wayLiftD")}</div>${cam("lift")}</fieldset>
+    <p class="err" id="wayErr" role="alert"></p></details>`;
+}
+/** Saves the entrance sizes in `sizes` (null clears one), then shows what that changes. */
+function setWay(sizes) {
+  const e = { ...(U.home.entrance || {}) };
+  for (const [k, v] of Object.entries(sizes)) { if (v === null) delete e[k]; else e[k] = v; }
+  if (Object.keys(e).length) U.home.entrance = e; else delete U.home.entrance;
+  commit();
+}
+$("#entranceEdit").addEventListener("toggle", (e) => { U.editWay = e.target.open; }, true);
+$("#entranceEdit").addEventListener("change", (e) => {
+  const inp = e.target.closest("[data-way]"); if (!inp) return;
+  const k = inp.dataset.way, [low, top] = ENTRANCE[k], v = inp.value.trim(), n = Math.round(+v);
+  if (v && !(n >= low && n <= top)) { $("#wayErr").textContent = t("wayBad", { low, top }); return; }
+  $("#wayErr").textContent = "";
+  setWay({ [k]: v ? n : null });
+});
+$("#entranceEdit").addEventListener("click", (e) => { const b = e.target.closest("[data-waycam]"); if (b) measureWay(b.dataset.waycam); });
+/** Measures the front door or the lift with the camera and saves it, then shows the sizes to check against a tape. */
+async function measureWay(kind) {
+  let res;
+  try { res = await measureDoor(kind); }
+  catch (e) { sfx.warn(); toast(t("msFailed", { msg: e.message })); return; }
+  if (!res) return; // cancelled
+  const s = res.sizes, ok = (v, k) => v >= ENTRANCE[k][0] && v <= ENTRANCE[k][1];
+  const lift = kind === "lift";
+  if (!s || !ok(s.w, lift ? "liftW" : "doorW") || !ok(s.h, lift ? "liftH" : "doorH") || (lift && !ok(s.d, "liftD"))) { sfx.warn(); toast(t("wayOdd")); return; }
+  U.editWay = true;
+  setWay(lift ? { liftW: s.w, liftH: s.h, liftD: s.d } : { doorW: s.w, doorH: s.h });
+  sfx.place();
+  toast(t(lift ? "waySavedLift" : "waySavedDoor", { size: cm(lift ? `${s.w} × ${s.h} × ${s.d}` : `${s.w} × ${s.h}`) }));
+  setMTab("rooms");
+  $("#entranceEdit").scrollIntoView({ block: "center" });
 }
 function renderRoomEdit() {
   // Each room: name, type, and a trash button. Armed, the confirm button takes the type's place for four seconds,
@@ -898,10 +958,11 @@ canMeasure().then((ok) => {
     toast, debugOn, room, onGap: find("gap"), onHeight: find("high"),
     onCeiling: (r, h) => { r.h = h; commit(); toast(t("msCeilingSaved", { room: r.name, size: cm(h) })); },
     onBox: (size) => fitHere(size),
+    onWay: (kind) => measureWay(kind),
   });
   $("#measureBtn").hidden = false;
   U.canBox = true; // "Will it fit here?" on catalog cards and on a selected piece
-  if (U.home) { renderCatalog(); renderInspector(); }
+  if (U.home) { renderCatalog(); renderInspector(); renderEntrance(); }
 });
 
 /* ---------- "Will it fit here?" ---------- */
@@ -985,6 +1046,7 @@ function renderInspector() {
         <div class="t"><h2>${esc(pName(p))}</h2><p class="meta num">${shapeOf(p) !== "box" ? `<span>${shapeName(p)}</span> · ` : ""}<span>${sizeFoot(p)}</span>${p.own ? ` · <span>${t("ownPiece")}</span>` : ""} ${fitWord}</p></div>
         ${p.own ? "" : `<span class="price">${AED(p.price)}</span>`}</div>
       ${why}
+      ${wayText(p) ? `<p class="issue"><span class="fit tight">${t("wayShort")}</span>${esc(wayText(p))}</p>` : ""}
       <div class="ins-row"><div class="ins-acts">${acts}</div>${p.colors ? swatches(p, opt ? opt.hex : "", "data-colour") : ""}</div>${fin}`;
     $("#extraTiles").innerHTML = open ? `<section class="alts"><h3>${t("similarLess")}</h3>
       ${alts.slice(0, 3).map((q) => `<div class="alt">${fpSwatch(q)}<span class="t"><span>${esc(pName(q))}</span><small class="num">${q.w} × ${cm(q.d)} · ${esc(retailer(q.retailer))}</small><span class="save">${t("saveAmount", { amount: AED(p.price - q.price) })}</span></span><button class="btn small primary" type="button" data-swap="${q.id}">${t("swap")}</button></div>`).join("")}</section>` : "";
@@ -1051,7 +1113,7 @@ function renderBasket() {
   const shops = Object.keys(by).length;
   $("#basket").innerHTML = `<p class="listmeta num">${count(n, "piece")}${shops ? ` · ${count(shops, "retailer")}` : ""}</p>
     ${n ? Object.entries(by).map(([ret, arr]) => `<section class="retailer"><div class="rh"><h3>${esc(retailer(ret))}</h3><span class="price">${AED(arr.reduce((s, x) => s + x.p.price, 0))}</span></div>
-      <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}${x.opt ? ` · ${esc(colourName(x.opt.name))}` : ""}</small></span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
+      <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}${x.opt ? ` · ${esc(colourName(x.opt.name))}` : ""}</small>${wayText(x.p) ? `<small class="waywarn">${esc(wayText(x.p))}</small>` : ""}</span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
       : `<p class="empty">${t("noFurniturePlaced")}</p>`}
     ${n ? `<div class="listsum"><span class="lbl">${t("total")}</span><b class="num">${AED(total)}</b></div>` : ""}
     ${mine.length ? `<section class="retailer mine"><div class="rh"><h3>${t("ownListTitle")}</h3><span class="fine">${t("ownListNote")}</span></div>

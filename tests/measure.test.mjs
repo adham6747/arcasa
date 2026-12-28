@@ -1,7 +1,7 @@
 // The maths behind the AR measuring tools (public/js/measure.js). Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, placedBox, toRoom, sizeBetween, tappedRoom, openingEnds, setWall } from "../public/js/measure.js";
+import { distance, floorDistance, height, polygon, squareUp, wallLine, cornerFromWalls, circleFrom3, boxHits, placedBox, doorSizes, toRoom, sizeBetween, tappedRoom, openingEnds, setWall } from "../public/js/measure.js";
 import { issues, isShaped, fitsGap, fitsUnder } from "../public/js/geometry.js";
 import { CATALOG } from "../public/js/catalog.js";
 import { validateHome } from "../server/validate.mjs";
@@ -136,6 +136,23 @@ test("a box against the walls and doors that were measured", () => {
   assert.deepEqual(boxHits(box(0, 150, -30), post), { walls: [0], doors: [] });
   // A door opens into the room the box is in, on either side of the wall.
   assert.deepEqual(boxHits(box(145, -60), walls), { walls: [], doors: [2] });
+});
+
+test("a door from the camera: its width along the floor, its height, and a lift's depth from the door's line", () => {
+  // A doorway 82 cm wide seen at a slant, its top 205.3 cm up, and a lift's back wall 140 cm in.
+  const o = { turn: 30, ox: 50, oz: -20 };
+  const [a, b] = seen([[0, 0], [82, 0]], o), [back] = seen([[20, 140]], o), top = { ...b, y: FLOOR + 205.3 };
+  assert.deepEqual(doorSizes({ points: [a, b, top] }), { w: 82, h: 205, d: null });
+  assert.deepEqual(doorSizes({ mode: "door", points: [a, b, top, back] }), { w: 82, h: 205, d: 140 });
+  assert.equal(doorSizes({ points: [{ ...a, y: FLOOR + 3 }, b, top] }).w, 82, "a side tapped a little higher still measures along the floor");
+});
+
+test("a door with junk, missing or same-spot points gives no sizes", () => {
+  for (const raw of [null, {}, { points: [at(0, 0), at(80, 0)] }, { points: [at(0, 0), at(0, 0), at(0, 0, FLOOR + 200)] },
+    { points: [at(0, 0), at(80, 0), at(80, 0)] }, { points: [at(0, 0), at(80, 0), at(80, 0, NaN)] },
+    { points: [at(0, 0), at(80, 0), at(80, 0, FLOOR + 200), at(40, 0)] }]) {
+    assert.equal(doorSizes(raw), null, JSON.stringify(raw));
+  }
 });
 
 test("a box placed with the camera fits unless it runs into a wall the phone found, with 5 cm to spare", () => {

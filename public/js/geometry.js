@@ -15,6 +15,9 @@ export function uid(prefix = "x") {
 /** What a room is held to by the app and the API (server/validate.mjs), in centimetres: size, ceiling height,
     door and window widths, how many of each, and the corners of a scanned outline. */
 export const ROOM_LIMITS = { w: [100, 2000], d: [100, 2000], h: [150, 600], opening: [40, 400], doors: 6, windows: 8, items: 150, outline: 64 };
+/** The way into a home, for the delivery check (delivery.js), in centimetres: the front door's width and height, and the
+    lift's door width and height and its depth inside. Each one is optional. */
+export const ENTRANCE = { doorW: [40, 300], doorH: [100, 400], liftW: [40, 300], liftH: [100, 400], liftD: [50, 500] };
 
 /* ---------- room types ----------
    What a room is for. Later features lean on it: balcony furniture, auto-furnish, recommended clearances. */

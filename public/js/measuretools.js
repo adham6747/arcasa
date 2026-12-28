@@ -2,7 +2,7 @@
 // (ios/App/App/ARMeasurePlugin.swift). It works on any iPhone with ARKit, with or without LiDAR. The phone sends the
 // points that were tapped; measure.js does the maths. This file runs the camera and the Measure sheet. On the website,
 // and in an app without the plugin, the Measure button stays hidden.
-import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom, placedBox } from "./measure.js";
+import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom, placedBox, doorSizes } from "./measure.js";
 import { OWN_LIMITS } from "./catalog.js";
 import { ROOM_LIMITS, floorArea } from "./geometry.js";
 import { copyDetails, sheet, NAMES } from "./nativescan.js";
@@ -10,7 +10,7 @@ import { t, cm, m2 } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
 const MAX = { gap: ROOM_LIMITS.w[1], height: ROOM_LIMITS.h[1] }; // cm: as long, or as high, as a room can be
-const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"], box: ["bxAim", "bxPut"] };
+const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"], box: ["bxAim", "bxPut"], door: ["dmFirst", "dmSecond"] };
 
 /** The plugin, when this is the iPhone app. There's no bundler, so it's reached through the bridge's global. */
 function plugin() {
@@ -29,7 +29,8 @@ export async function canMeasure() {
 const HINT_KEYS = { cFirst: "crFirst", cNext: "crNext", cClose: "crClose", cBehind: "crBehind", cSeen: "crSeen", cWallA: "crWallA", cWallB: "crWallB",
   cBad: "crBad", cCeiling: "crCeiling", cOpening: "crOpening", cOpeningEnd: "crOpeningEnd", next: "crNextStep", skip: "crSkip", door: "crDoor", window: "crWindow" };
 const BOX_KEYS = { place: "bxPlace", pickUp: "bxPickUp", turn: "bxTurn", bAim: "bxAim", bPut: "bxPut", bMove: "bxMove", bHit: "bxHit" };
-const MORE = { corners: HINT_KEYS, box: BOX_KEYS }; // words only one tool uses
+const DOOR_KEYS = { dFirst: "dmFirst", dLiftFirst: "dmLiftFirst", dSecond: "dmSecond", dTop: "dmTop", dBack: "dmBack" };
+const MORE = { corners: HINT_KEYS, box: BOX_KEYS, door: DOOR_KEYS }; // words only one tool uses
 const labels = (mode) => ({
   ...Object.fromEntries(Object.entries(MORE[mode] || {}).map(([k, v]) => [k, t(v)])),
   add: t("msAdd"), undo: t("msUndo"), done: t("nsDone"), cancel: t("scCancel"), length: cm("{n}"),
@@ -62,7 +63,7 @@ async function measure(mode) {
  * find furniture for. A height a ceiling can have can also go to the open room (`room()`, or null) through `onCeiling`.
  * The size can be typed over, for anyone who checks it with a tape.
  */
-export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, onBox, debugOn }) {
+export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, onBox, onWay, debugOn }) {
   const dlg = $("#measureDlg"), size = $("#msSize"), err = $("#msErr"), ceiling = $("#msCeiling");
   let last = null, busy = false; // the last measurement, and whether the camera is open
   const high = () => last.mode === "height";
@@ -99,7 +100,11 @@ export function setUpMeasure({ toast, room, onGap, onHeight, onCeiling, onBox, d
   $("#measureClose").onclick = () => dlg.close();
   $("#msTools").addEventListener("click", (e) => {
     const b = e.target.closest("[data-measure]");
-    if (b) { if (b.dataset.measure === "box") boxPane(); else run(b.dataset.measure); }
+    if (!b) return;
+    const m = b.dataset.measure;
+    if (m === "box") boxPane();
+    else if (m === "door" || m === "lift") { dlg.close(); onWay(m); } // saved on the home: the Rooms tab shows it
+    else run(m);
   });
   $("#msAgain").onclick = () => run(last.mode);
   $("#msDetails").onclick = () => copyDetails($("#msResult"), last, toast);
@@ -213,6 +218,13 @@ export function reviewTapped({ raw, tapped, old = null, debug = false, toast = (
   $("[data-again]").onclick = () => { close(); onAgain(); };
   $("[data-cancel]").onclick = () => close();
   if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, room }, toast);
+}
+
+/* ---------- a door or a lift, for the delivery check ---------- */
+/** Opens the camera to measure the front door ("door") or the lift ("lift"). Resolves with { raw, sizes }, or null when cancelled. */
+export async function measureDoor(kind) {
+  const raw = await openCamera("door", { kind });
+  return raw && { raw, sizes: doorSizes(raw) };
 }
 
 /* ---------- "Will it fit here?": a see-through box at a piece's size, on the real floor ---------- */

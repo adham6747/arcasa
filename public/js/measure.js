@@ -33,6 +33,26 @@ export function sizeBetween(points, mode = "distance") {
   return d === null || d < SAME ? null : Math.floor(Math.round(d * 10) / 10);
 }
 
+/**
+ * A door or lift measured with the camera (mode "door"), in whole cm rounded down: { w, h, d }. The points are one
+ * side of the opening and the other at the floor, then the top of the opening above the second, and for a lift the
+ * back wall at the floor. w is the width along the floor, h how high the top is, and d how far the back wall is from
+ * the door's line: null for a door. Null when the points are junk, or any size comes to nothing.
+ */
+export function doorSizes(raw) {
+  const P = raw && Array.isArray(raw.points) ? raw.points.slice(0, 4) : [];
+  if (P.length < 3 || !P.every(real)) return null;
+  const [a, b, top, back] = P, w = floorDistance(a, b), h = top.y - b.y;
+  if (!(w >= SAME) || !(h >= SAME)) return null;
+  let d = null;
+  if (back) {
+    d = Math.abs((back.x - a.x) * (b.z - a.z) - (back.z - a.z) * (b.x - a.x)) / w;
+    if (!(d >= SAME)) return null;
+  }
+  const down = (v) => Math.floor(Math.round(v * 10) / 10); // to the millimetre first, as sizeBetween() does
+  return { w: down(w), h: down(h), d: d === null ? null : down(d) };
+}
+
 /* ---------- outlines: the corners of a room, in the order they were tapped ---------- */
 /** The corners, with one tapped twice counted once. null when any is junk or fewer than 3 are left. */
 function cornersOf(points) {
