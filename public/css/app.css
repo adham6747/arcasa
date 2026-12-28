@@ -300,6 +300,18 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
 .xr-bar .xr-add{background:#E0B25C;color:#1C1A17}
 .xr-bar button:disabled{opacity:.4}
 .xr-kinds button[aria-pressed="true"]{background:#fff;color:#1C1A17}
+/* The camera walk-through: the small plan of which corners to tap, and the arrows that move or turn the furniture. */
+.xr-plan{align-self:flex-end;width:112px;margin:8px 0 auto;pointer-events:none} /* under the hint however long it is; the auto margin keeps the buttons at the bottom */
+.xr-walk .xr-read{width:max-content;max-width:calc(100% - 48px);white-space:normal;text-align:center} /* a piece's name, not a number: it may wrap */
+.xr-plan[hidden]{display:none}
+.xr-plan svg{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.xr-nudge{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;direction:ltr} /* left and right are the phone's, in either language */
+.xr-nudge[hidden]{display:none}
+.xr-nudge button{display:grid;place-items:center;min-height:48px;border:0;border-radius:12px;background:rgba(0,0,0,.55);color:#fff}
+.xr-nudge [data-nudge="right"] .ic{transform:rotate(180deg)}
+.xr-nudge [data-nudge="away"] .ic{transform:rotate(90deg)}
+.xr-nudge [data-nudge="near"] .ic{transform:rotate(-90deg)}
+.xr-bar button[aria-pressed="true"]{background:#fff;color:#1C1A17}
 
 /* ---------- plan ---------- */
 .plantile{display:flex;flex-direction:column;gap:14px;width:100%}
@@ -827,6 +839,10 @@ body.scanning{overflow:hidden}
 .scanjson{width:100%;font-size:var(--fs-s);resize:vertical}
 .inspector .rescan{align-self:flex-start;min-height:44px}
 .inspector .rescans{display:flex;flex-wrap:wrap;column-gap:20px}
+.inspector .walkhere{align-self:flex-start;margin-top:4px}
+.walkhere .ic{width:18px;height:18px}
+.walkcard{display:grid;place-items:center}
+.walkcard svg{max-width:100%;height:auto}
 
 @media (prefers-reduced-motion:reduce){
   /* Animations still run (for a moment) so their end events fire. Transitions are switched off outright: a short

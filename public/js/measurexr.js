@@ -1,26 +1,13 @@
 // Measuring with the camera in Chrome on Android, through WebXR (docs/SCANNER-PLAN.md, 2.4). It has the iPhone plugin's
 // measure({ mode, labels }), so measuretools.js uses either one the same way. xrtool.js decides what each tap does;
 // this runs the AR session, draws the dots and lines with three.js (already loaded for the 3D view) and puts the
-// iPhone's words and buttons over the camera, through WebXR's DOM overlay.
+// iPhone's words and buttons over the camera, through WebXR's DOM overlay (the session itself is xrsession.js's).
 import { makeTool, XR_MODES } from "./xrtool.js";
+import { xrSupported, openXR, esc } from "./xrsession.js";
 
-export { XR_MODES };
-
-/** Resolves true when this browser can measure in AR: Chrome on an Android phone with Google's AR services. */
-export async function xrSupported() {
-  try { return !!(navigator.xr && (await navigator.xr.isSessionSupported("immersive-ar"))); } catch { return false; }
-}
+export { XR_MODES, xrSupported };
 
 const GOLD = 0xe0b25c; // as the iPhone's dots and lines
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const cancelled = () => Object.assign(new Error("cancelled"), { code: "cancelled" });
-/** Why the camera couldn't start, in the user's words. */
-function why(e, L) {
-  const name = e && e.name;
-  if (name === "NotAllowedError" || name === "SecurityError") return L.noCamera || "Arcasa needs the camera to measure.";
-  if (name === "NotSupportedError") return L.noAr || "This phone can't measure with its camera in the browser.";
-  return (e && e.message) || "Something went wrong.";
-}
 
 /** The words and buttons over the camera. */
 function overlay(L) {
@@ -67,7 +54,7 @@ function overlay(L) {
 }
 
 /** Draws xrtool's marks with three.js (`T`) into `scene`: gold dots and lines, and a white ring at the aim. */
-function drawer(T, scene) {
+export function drawer(T, scene) {
   const gold = new T.MeshBasicMaterial({ color: GOLD }), white = new T.MeshBasicMaterial({ color: 0xffffff });
   const dotShape = new T.SphereGeometry(0.008, 12, 8), rodShape = new T.CylinderGeometry(0.0025, 0.0025, 1, 8);
   const ring = new T.Mesh(new T.RingGeometry(0.035, 0.045, 40).rotateX(-Math.PI / 2), white), aimDot = new T.Mesh(dotShape, white);
@@ -113,72 +100,22 @@ function drawer(T, scene) {
 export function xrMeasure({ mode, labels = {} } = {}) {
   const L = labels, tool = makeTool(mode);
   if (!tool) return Promise.reject(new Error(L.needApp || "This tool needs the Arcasa iPhone app."));
-  if (!navigator.xr) return Promise.reject(new Error(L.noAr || "This phone can't measure with its camera in the browser."));
   const ui = overlay(L);
-  document.body.appendChild(ui.root);
-  let asked;
-  try {
-    asked = navigator.xr.requestSession("immersive-ar", { requiredFeatures: ["hit-test"], optionalFeatures: ["dom-overlay"], domOverlay: { root: ui.root } });
-  } catch (e) {
-    ui.root.remove();
-    return Promise.reject(new Error(why(e, L)));
-  }
-  return new Promise((resolve, reject) => {
-    let session = null, renderer = null, source = null, scene = null, over = false, ended = false;
-    const finish = (settle) => {
-      if (over) return;
-      over = true;
-      try { if (renderer) renderer.setAnimationLoop(null); } catch { /* already stopped */ }
-      try { if (source) source.cancel(); } catch { /* already gone with the session */ }
-      if (scene) scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-      try { if (renderer) renderer.dispose(); } catch { /* nothing to free */ }
-      ui.root.remove();
-      if (session && !ended) session.end().catch(() => {});
-      settle();
-    };
-    ui.on({
+  let draw = null;
+  return openXR({
+    root: ui.root, L,
+    wire: ({ done, cancel }) => ui.on({
       add: () => tool.add(),
       undo: () => tool.undo(),
       kind: (k) => tool.setKind(k),
-      done: () => { const sent = tool.next(); if (sent) finish(() => resolve(sent)); },
-      cancel: () => finish(() => reject(cancelled())),
-    });
-    asked.then(async (s) => {
-      session = s;
-      session.addEventListener("end", () => { ended = true; finish(() => reject(cancelled())); }); // Android's back button
-      if (!session.domOverlayState) throw new Error(L.noOverlay || "This browser can't show the measuring buttons over the camera.");
-      const T = window.THREE;
-      if (!T) throw new Error(L.noAr || "This phone can't measure with its camera in the browser.");
-      ui.root.hidden = false;
-      // A context made for WebXR from the start, so three.js doesn't have to convert one.
-      const canvas = document.createElement("canvas"), attrs = { xrCompatible: true, alpha: true, antialias: true };
-      const gl = canvas.getContext("webgl2", attrs) || canvas.getContext("webgl", attrs);
-      renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
-      renderer.xr.enabled = true;
-      renderer.xr.setReferenceSpaceType("local");
-      await renderer.xr.setSession(session);
-      const space = renderer.xr.getReferenceSpace();
-      source = await session.requestHitTestSource({ space: await session.requestReferenceSpace("viewer") });
-      if (over) return;
-      scene = new T.Scene();
-      const camera = new T.PerspectiveCamera(70, 1, 0.01, 50), draw = drawer(T, scene);
-      renderer.setAnimationLoop((time, frame) => {
-        if (over || !frame) return;
-        const pose = frame.getViewerPose(space);
-        let view = { tracking: false }, eye = null;
-        if (pose) {
-          // The phone looks down its own -z axis; a hit's y axis is the surface's normal.
-          const m = pose.transform.matrix, p = pose.transform.position;
-          const hits = frame.getHitTestResults(source), at = hits.length ? hits[0].getPose(space) : null, h = at && at.transform.matrix;
-          eye = { x: p.x, y: p.y, z: p.z };
-          view = { eye, dir: { x: -m[8], y: -m[9], z: -m[10] }, tracking: !pose.emulatedPosition,
-            hit: h ? { position: { x: h[12], y: h[13], z: h[14] }, normal: { x: h[4], y: h[5], z: h[6] } } : null };
-        }
-        tool.look(view);
-        draw(tool.marks(), eye);
-        ui.show(tool);
-        renderer.render(scene, camera);
-      });
-    }).catch((e) => finish(() => reject(new Error(why(e, L)))));
+      done: () => { const sent = tool.next(); if (sent) done(sent); },
+      cancel,
+    }),
+    begin: ({ T, scene }) => { draw = drawer(T, scene); },
+    each: (view) => {
+      tool.look(view);
+      draw(tool.marks(), view.eye || null);
+      ui.show(tool);
+    },
   });
 }

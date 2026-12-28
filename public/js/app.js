@@ -7,16 +7,17 @@ import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cac
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn } from "./nativescan.js";
-import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound, measureModes, measuringInBrowser } from "./measuretools.js";
+import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound, measureModes, measuringInBrowser, walkThrough } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
-import { furnitureModel, onTextureLoad } from "./models.js";
+import { onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
 import { MAX_PHOTO } from "./finish.js";
 import { sfx, soundOn, setSound } from "./sounds.js";
 import { previewImg } from "./preview.js";
 import { IDEAS, ideaRoom } from "./ideas.js";
-import { lin, prepareRenderer, addLights, environmentFor, oakFloor, contactShadow, FRINGE } from "./look.js";
+import { lin, prepareRenderer, addLights, environmentFor, oakFloor } from "./look.js";
 import { startSpot, keepInside, walkPath, lookDir, lookBy, walkFov, walkTime, ease, eyeHeight } from "./walk.js";
+import { roomPieces, placePiece } from "./room3d.js";
 
 const $ = (s) => document.querySelector(s);
 // The iPhone app never zooms the page itself. The website keeps pinch to zoom, for anyone who needs bigger text.
@@ -36,6 +37,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const U = {
   home: null, active: null, sel: null, mode: "2d", mtab: "rooms",
   walk: false, // in 3D: walking through the room at eye height, instead of turning it from above
+  canWalk: false, // this phone can show the planned room through its camera (the iPhone app, or Chrome on Android)
   filters: { shape: "all", ...LS.get("arcasa.filters", { style: "all", cat: "all", budget: 0, fitOnly: false }) },
   save: { timer: null, edited: false, lost: false }, // edited: the open home has unsaved edits; lost: nor could this device keep them
   confirm: null,
@@ -957,6 +959,9 @@ $("#highChip").onclick = () => { setSize("high", 0); $("#catSel").focus(); };
 const hasMotion = () => "DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches;
 measureModes().then((modes) => {
   const ok = modes.length > 0;
+  // The camera walk-through: wherever the camera tools are, from the room's row under the plan.
+  U.canWalk = ok;
+  if (ok && U.home) renderInspector();
   if (!ok && !hasMotion()) return;
   const find = (key) => (size) => { setSize(key, size); setMTab("cat"); window.scrollTo(0, 0); };
   setUpMeasure({
@@ -1108,9 +1113,22 @@ function renderInspector() {
     <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>
     ${!U.canScan ? "" : U.canTap
       ? `<div class="rescans"><button class="linkbtn rescan" id="rescanBtn" type="button">${t("rsLidar")}</button><button class="linkbtn rescan" id="rescanTapBtn" type="button">${t("rsCorners")}</button></div>`
-      : `<button class="linkbtn rescan" id="rescanBtn" type="button">${t("rescan")}</button>`}`;
+      : `<button class="linkbtn rescan" id="rescanBtn" type="button">${t("rescan")}</button>`}
+    ${U.canWalk && n ? `<button class="btn small walkhere" id="walkHereBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-ar"/></svg>${t("wSee")}</button>` : ""}`;
   if (U.canScan) $("#rescanBtn").onclick = () => realScan(r);
+  if (U.canWalk && n) $("#walkHereBtn").onclick = () => walkThrough({ room: r, pieces: walkPieces(r), colours: { accent: tok("--bronze"), bad: tok("--big") }, toast });
   if (U.canTap) $("#rescanTapBtn").onclick = () => cornerScan(r);
+}
+
+/** What the camera walk-through says about each piece the phone points at: its name, then its size and fit. */
+function walkPieces(r) {
+  const out = {};
+  for (const it of r.items) {
+    const p = prodOf(it); if (!p) continue;
+    const iss = issues(r, it), bad = iss.some((i) => i.lvl === "bad");
+    out[it.u] = [pName(p), `${sizeFoot(p)} · ${iss.length ? (bad ? t("doesntFit") : t("tightShort")) : t("fits")}`];
+  }
+  return out;
 }
 
 /* ---------- basket ---------- */
@@ -1257,8 +1275,7 @@ function init3D() {
 }
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#888";
 function placeGroup(it) {
-  const g = T.groups[it.u]; if (!g) return;
-  const a = rectOf(it); g.position.set(a.x + a.w / 2, 0, a.y + a.d / 2);
+  const g = T.groups[it.u]; if (g) placePiece(g, it);
 }
 function build3D() {
   if (!T.ok) return;
@@ -1287,47 +1304,14 @@ function build3D() {
   sc.left = sc.bottom = -S * 0.85; sc.right = sc.top = S * 0.85; sc.near = 1; sc.far = S * 4; sc.updateProjectionMatrix();
   // Walls rise to the scanned ceiling when the room has one.
   buildWalls(r, g, H);
-  const accent = tok("--bronze"), badCol = tok("--big");
-  for (const it of r.items) {
-    const p = prodOf(it); if (!p) continue;
-    const a = rectOf(it), h = Math.max(1, p.h), bad = issues(r, it).length, on = U.sel === it.u;
-    const grp = new THREE.Group();
-    // The real-looking model, built at catalog size with its front on +Z, turned with the piece,
-    // in its photo finish when it has one.
-    const model = furnitureModel(p, it.finish, sideOf(p, it));
-    model.rotation.y = ((it.rot || 0) * Math.PI) / 180;
-    if (bad) model.traverse((o) => { if (o.material && o.material.emissive) o.material.emissive.setHex(0x2a0505); });
-    grp.add(model);
-    // An invisible box over the footprint is what you grab, so thin legs and gaps are easy to pick.
-    const geo = new THREE.BoxGeometry(p.w, h, p.d);
-    const hit = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false }));
-    hit.position.y = h / 2; hit.rotation.y = model.rotation.y; hit.userData.u = it.u; grp.add(hit);
-    // A soft shadow where it meets the floor (the light's shadow alone leaves pieces looking like they float).
-    if (p.cat !== "rug") { const cs = contactShadows(p, it, h); cs.rotation.y = model.rotation.y; grp.add(cs); }
-    if (on || bad) {
-      // The piece's own outline on the floor (a circle, an L or a box), with a soft fill: bronze when selected, brick when it doesn't fit.
-      const pts = outline(p, it, a), c = on ? accent : badCol, y = p.cat === "rug" ? h + 0.4 : 0.8;
-      const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map((v) => new THREE.Vector3(v.x, y + 0.4, v.y))), new THREE.LineBasicMaterial({ color: lin(c), transparent: true, opacity: on ? 0.95 : 0.8, toneMapped: false }));
-      const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((v) => new THREE.Vector2(v.x, -v.y)))), new THREE.MeshBasicMaterial({ color: lin(c), transparent: true, opacity: on ? 0.22 : 0.16, depthWrite: false, toneMapped: false }));
-      fill.rotation.x = -Math.PI / 2; fill.position.y = y;
-      grp.add(fill, line);
-    }
-    g.add(grp); T.groups[it.u] = grp; T.pick.push(hit); placeGroup(it);
-  }
+  // The furniture: the same models the camera walk-through shows (room3d.js).
+  for (const { it, group, hit } of roomPieces(r, { sel: U.sel, accent: tok("--bronze"), bad: tok("--big") })) { g.add(group); T.groups[it.u] = group; T.pick.push(hit); }
   T.r.setClearColor(tok("--ground"));
   // A room made smaller under you while walking: you step back inside it.
   if (T.walk && T.walk.room === r.id) Object.assign(T.walk, keepInside(r, T.walk.x, T.walk.y));
   draw3D();
 }
 onTextureLoad(() => draw3D()); // a photo finish's texture has loaded: show it
-/** A piece's floor outline in its group's frame (centred on its box), as plan x and y. */
-function outline(p, it, a) {
-  const f = footprintOf(p, it), cx = a.x + a.w / 2, cy = a.y + a.d / 2;
-  if (f.ell) return Array.from({ length: 64 }, (_, i) => { const t = (i / 64) * Math.PI * 2; return { x: f.ell.rx * Math.cos(t), y: f.ell.ry * Math.sin(t) }; });
-  if (f.kind === "L") return lCorners(p, f.side).map(([x, y]) => { const [X, Y] = turnPoint(x, y, p.w, p.d, it.rot); return { x: X + a.x - cx, y: Y + a.y - cy }; });
-  if (f.polys) return f.polys[0].map(([x, y]) => ({ x: x - cx, y: y - cy }));
-  return [{ x: -a.w / 2, y: -a.d / 2 }, { x: a.w / 2, y: -a.d / 2 }, { x: a.w / 2, y: a.d / 2 }, { x: -a.w / 2, y: a.d / 2 }];
-}
 /* The room's walls: solid slabs outside its outline, mitred at every corner, with doorways and windows cut
    through them. Each wall has a full-height version and a low stub; the walls between the camera and the room
    drop to their stubs (draw3D), so you always look in. Their cut tops are drawn in the wall ink, like a plan's section. */
@@ -1385,23 +1369,6 @@ function buildWalls(r, g, H) {
     g.add(full, stub);
     T.walls.push({ x: A[0], y: A[1], nx: wl.nx, ny: wl.ny, full, stub });
   });
-}
-/** Soft shadows under a piece, in its own frame (turned with it by the caller): one per part of its footprint. */
-function contactShadows(p, it, h) {
-  const grp = new THREE.Group(), shape = shapeOf(p), strength = Math.min(0.5, 0.26 + h / 600);
-  const add = (cx, cz, w, d, round) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w * (1 + 2 * FRINGE), d * (1 + 2 * FRINGE)),
-      new THREE.MeshBasicMaterial({ color: 0x000000, map: contactShadow(round), transparent: true, opacity: strength, depthWrite: false, toneMapped: false }));
-    m.rotation.x = -Math.PI / 2; m.position.set(cx, 0.3, cz); m.renderOrder = 1; grp.add(m);
-  };
-  if (shape === "round") add(0, 0, p.w, p.d, true);
-  else if (shape === "L") {
-    // The back run and the return, in the model's own frame (front toward +z); a left-hand return is mirrored.
-    const sx = sideOf(p, it) === "left" ? -1 : 1, W = p.w, D = p.d, s = p.seat, a = p.arm;
-    add(0, -D / 2 + s / 2, W, s, false);
-    add(sx * (W / 2 - a / 2), -D / 2 + s + (D - s) / 2, a, D - s, false);
-  } else add(0, 0, p.w, p.d, false);
-  return grp;
 }
 function draw3D() {
   if (!T.ok || U.mode !== "3d") return;

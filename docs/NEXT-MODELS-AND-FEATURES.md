@@ -279,11 +279,18 @@ The owner sees them in the inspector and can mark them done. Store them under sh
 Netlify Blobs with validation in server/validate.mjs and tests.
 ```
 
-### 10. A first-person walk-through
+### 10. A first-person walk-through (built: the camera walk-through, with the 3D Walk as its fallback)
 
 ```
-Add a "Walk" mode to the 3D view: the camera at eye height (160 cm), drag to look around, tap the floor
-to walk there, with a smooth eased move. Keep it inside the room walls.
+"See it in your room": stand in the real room and see the planned furniture through the camera, at its
+real size and where the plan puts it, and walk round it. A sheet shows which wall's two floor corners to
+tap (another wall if one is hidden); two taps line the plan up (arwalk.js does the sums); pointing at a
+piece shows its name, size and fit; arrows move it all 2 cm or turn it half a degree if the taps were a
+little off; it says so when the wall measured more than 10 cm off the plan. View only for now: moving a
+piece in the camera is a later step. iPhone app: ARWalkViewController (the furniture goes across as plain
+meshes from meshpack.js; people, and on LiDAR phones real things, hide what's behind them). Android:
+walkxr.js through WebXR in Chrome. Without a camera tool (Safari, a computer), the 3D view's Walk mode
+(walk.js) is the walk-through: eye height (160 cm), drag to look, tap the floor to walk there.
 ```
 
 ### 11. Native-only features for the iOS app
