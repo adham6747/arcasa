@@ -7,7 +7,7 @@ import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cac
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
 import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn } from "./nativescan.js";
-import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound, measureModes, measuringInBrowser, stepInside } from "./measuretools.js";
+import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound, measureModes, measuringInBrowser, stepInside, canAutoScan, autoScan } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -1112,13 +1112,13 @@ function renderInspector() {
   el.innerHTML = `<div class="roomfacts"><span class="s num">${esc(t("freeFloor", { area: `${freeArea(r).toFixed(1)} ${m2}` }))} · ${count(n, "piece")}</span><span class="a num">${AED(roomCost(r))}</span></div>
     <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>
     ${!U.canScan ? "" : U.canTap
-      ? `<div class="rescans"><button class="linkbtn rescan" id="rescanBtn" type="button">${t("rsLidar")}</button><button class="linkbtn rescan" id="rescanTapBtn" type="button">${t("rsCorners")}</button></div>`
+      ? `<div class="rescans"><button class="linkbtn rescan" id="rescanBtn" type="button">${t("rsLidar")}</button><button class="linkbtn rescan" id="rescanTapBtn" type="button">${t(autoOn() ? "asRescan" : "rsCorners")}</button></div>`
       : `<button class="linkbtn rescan" id="rescanBtn" type="button">${t("rescan")}</button>`}
     ${U.canWalk && n ? `<button class="btn small walkhere" id="walkHereBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-ar"/></svg>${t("wSee")}</button>` : ""}`;
   if (U.canScan) $("#rescanBtn").onclick = () => realScan(r);
   if (U.canWalk && n) $("#walkHereBtn").onclick = () => stepInside({ room: r, pieces: walkPieces(r), toast,
     colours: { accent: tok("--bronze"), bad: tok("--big"), ink: tok("--wall"), ground: "#d3ccbf", sky: "#e4e9ec" } }); // daylight outside, in either theme
-  if (U.canTap) $("#rescanTapBtn").onclick = () => cornerScan(r);
+  if (U.canTap) $("#rescanTapBtn").onclick = () => noLidarScan(r);
 }
 
 /** What "Step inside" says about each piece the phone points at: its name, then its size and fit. */
@@ -1469,10 +1469,16 @@ function markFresh(u) { U.fresh = u; clearTimeout(markFresh.t); markFresh.t = se
 const dlg = $("#scanDlg");
 function openScan(m = "l") { $("#mErr").textContent = ""; mode(m); if (!dlg.open) dlg.showModal(); }
 // How this phone can scan a real room: lidar with Apple's RoomPlan, corners by tapping them (any iPhone with ARKit, or
-// Chrome on Android through WebXR). Neither means a computer, Safari or an old phone, which get the demo scanner. Asked once.
-const scanTools = Promise.all([canRoomPlan(), canMeasure()]).then(([lidar, corners]) => ({ lidar, corners }));
-/** Scans a new room, or `old` again: with LiDAR when the phone has it, else by tapping the corners. */
-const realScan = async (old = null) => ((await scanTools).lidar ? nativeScan(old) : cornerScan(old));
+// Chrome on Android through WebXR), or by walking round it (Auto Scan, the iPhone app). None means a computer, Safari
+// or an old phone, which get the demo scanner. Asked once.
+const scanTools = Promise.all([canRoomPlan(), canMeasure(), canAutoScan()]).then(([lidar, corners, auto]) => ({ lidar, corners, auto }));
+// While it's new, Auto Scan takes the place of tapping the corners only when this is on (docs/AUTOSCAN-PLAN.md).
+const AUTO = "arcasa.autoscan";
+const autoOn = () => !!U.canAuto && LS.get(AUTO, false) === true;
+/** A scan without LiDAR: by walking round the room when Auto Scan is on, else by tapping the corners. */
+const noLidarScan = (old = null) => (autoOn() ? walkScan(old) : cornerScan(old));
+/** Scans a new room, or `old` again: with LiDAR when the phone has it, else as above. */
+const realScan = async (old = null) => ((await scanTools).lidar ? nativeScan(old) : noLidarScan(old));
 $("#addRoomBtn").onclick = () => openScan("l");
 $("#emptyScan").onclick = () => openScan("l");
 $("#scanClose").onclick = () => dlg.close();
@@ -1480,18 +1486,35 @@ function mode(m) { $("#modeLidar").setAttribute("aria-pressed", m === "l"); $("#
 $("#modeLidar").onclick = () => mode("l");
 $("#modeManual").onclick = () => mode("m");
 $("#scanCam").onclick = () => { dlg.close(); launchScanner(); };
-// The iPhone app scans the real room, and any room can be rescanned. A phone with LiDAR can use Apple RoomPlan or tap
-// the room's corners, whichever the user picks; other iPhones tap the corners.
-$("#scanCorners").onclick = () => { dlg.close(); cornerScan(); };
-scanTools.then(({ lidar, corners }) => {
+// The iPhone app scans the real room, and any room can be rescanned. A phone with LiDAR can use Apple RoomPlan or the
+// other way, whichever the user picks; other iPhones use the other way: tapping the corners, or Auto Scan when it's on.
+$("#scanCorners").onclick = () => { dlg.close(); noLidarScan(); };
+/** The add-room sheet's words for how this phone scans. */
+function scanWords(lidar) {
+  const say = (sel, key) => { const el = $(sel); el.dataset.i18n = key; el.textContent = t(key); };
+  const auto = autoOn();
+  // In the browser a hidden corner can't be found from its walls, as in the iPhone app; aiming through the furniture works.
+  if (!lidar) {
+    say("#scanP1", auto ? "asIntro" : "crIntro");
+    say("#scanP2", auto ? "asIntro2" : measuringInBrowser() ? "crIntro2Web" : "crIntro2");
+    say("#scanCamText", auto ? "asOpenBtn" : "crOpen");
+  } else {
+    say("#scanP2", "lidarNative");
+    if (U.canTap) say("#scanCamText", "lidarScan");
+    say("#scanCorners", auto ? "asOpenBtn" : "crOpen");
+  }
+  $("#autoScanNote").hidden = !auto;
+}
+scanTools.then(({ lidar, corners, auto }) => {
   if (!lidar && !corners) return;
   U.canScan = true;
   U.canTap = lidar && corners; // both ways to scan, so both buttons
-  const say = (from, to) => { const p = $(`#lidarPane [data-i18n="${from}"]`); if (p) { p.dataset.i18n = to; p.textContent = t(to); } };
-  // In the browser a hidden corner can't be found from its walls, as in the iPhone app; aiming through the furniture works.
-  if (!lidar) { say("lidarP1", "crIntro"); say("lidarP2", measuringInBrowser() ? "crIntro2Web" : "crIntro2"); say("openScanner", "crOpen"); }
-  else { say("lidarP2", "lidarNative"); if (U.canTap) say("openScanner", "lidarScan"); }
+  U.canAuto = auto;
   $("#scanCorners").hidden = !U.canTap;
+  $("#autoScanPick").hidden = !auto;
+  $("#autoScanOn").checked = autoOn();
+  $("#autoScanOn").onchange = (e) => { LS.set(AUTO, e.target.checked); scanWords(lidar); if (U.home) renderInspector(); };
+  scanWords(lidar);
   if (U.home) renderInspector();
 });
 function addRoom(r) {
@@ -1538,6 +1561,21 @@ async function cornerScan(old = null) {
   const opts = { ...res, debug: debugOn(), toast };
   reviewTapped({ ...opts, old, onAgain: () => cornerScan(old),
     onAdd: (r) => (old ? reviewRescan({ ...opts, old, room: r, onUpdate: () => updateScannedRoom(old.id, r) }) : placeScannedRoom(r)) });
+}
+/**
+ * An Auto Scan: a new room, or `old` again. It finds no furniture yet, and a ceiling it didn't see isn't a missing one:
+ * a room scanned again keeps both. A side of the room it never saw is pointed out on the review card.
+ */
+async function walkScan(old = null) {
+  let res;
+  try { res = await autoScan(); }
+  catch (e) { sfx.warn(); toast(t("nsFailed", { msg: e.message })); return; }
+  if (!res) return; // cancelled
+  if (!res.room) { sfx.warn(); toast(t("asNoRoom")); return; }
+  const room = old ? { ...res.room, name: old.name, items: old.items.filter((i) => i.scanned), ...(!res.room.h && old.h && { h: old.h }) } : res.room;
+  const opts = { ...res, room, note: res.closed ? "" : t("asOpenSide"), debug: debugOn(), toast };
+  if (old) reviewRescan({ ...opts, old, onUpdate: () => updateScannedRoom(old.id, room) });
+  else reviewScan({ ...opts, onAdd: placeScannedRoom, onAgain: () => walkScan() });
 }
 /** Puts a rescan into its room. Planned pieces never move: anything that no longer fits gets the usual warning. */
 function updateScannedRoom(id, scan) {

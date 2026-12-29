@@ -109,7 +109,7 @@ const detailsBtn = (debug) => (debug ? `<button class="linkbtn" type="button" da
  * What the scan found, before it becomes a room: its name (editable), size, ceiling, doors, windows and furniture,
  * with a switch to keep that furniture in the plan as the user's own pieces.
  */
-export function reviewScan({ raw, room, debug = false, toast = () => {}, onAdd, onAgain }) {
+export function reviewScan({ raw, room, note = "", debug = false, toast = () => {}, onAdd, onAgain }) {
   const items = room.items;
   const { card, close } = sheet(t("scCaptured"), `<h2>${t("scCaptured")}</h2>
     <label class="field">${t("roomName")}<input data-name dir="auto" maxlength="40" value="${esc(room.name)}"></label>
@@ -117,6 +117,7 @@ export function reviewScan({ raw, room, debug = false, toast = () => {}, onAdd, 
       ${room.h ? `<dt>${t("scCeiling")}</dt><dd class="mono">${cm(room.h)}</dd>` : ""}
       <dt>${t("scFloorArea")}</dt><dd class="mono">${(floorArea(room) / 10000).toFixed(1)} ${m2}</dd>
       <dt>${t("scDoors")}</dt><dd class="mono">${room.doors.length}</dd><dt>${t("scWindows")}</dt><dd class="mono">${room.windows.length}</dd></dl>
+    ${note ? `<p class="fine scannote">${esc(note)}</p>` : ""}
     ${items.length ? `<div><h3>${t("scFurnFound")}</h3>
       <ul class="sc-list">${items.map((i) => `<li><span dir="auto">${esc(i.own.name)}</span><span class="mono">${i.own.w}×${i.own.d}</span></li>`).join("")}</ul>
       <label class="toggle"><input type="checkbox" data-keep checked> ${t("nsKeep")}</label>
@@ -142,7 +143,7 @@ export function reviewScan({ raw, room, debug = false, toast = () => {}, onAdd, 
  * A rescan of a room that already exists: what would change, then Update room or Keep the old one.
  * Updating is the caller's (roomplan.js applyRescan): planned pieces stay where they were.
  */
-export function reviewRescan({ old, raw, room, debug = false, toast = () => {}, onUpdate }) {
+export function reviewRescan({ old, raw, room, note = "", debug = false, toast = () => {}, onUpdate }) {
   const c = rescanChanges(old, room);
   // Before and after read left to right in both languages.
   const pair = ([a, b], unit = false) => `<span dir="ltr">${a ?? "–"} → ${unit ? cm(b) : b}</span>`;
@@ -150,8 +151,9 @@ export function reviewRescan({ old, raw, room, debug = false, toast = () => {}, 
     <dl class="kv"><dt>${t("scWidth")}</dt><dd class="mono">${pair(c.w, true)}</dd><dt>${t("scDepth")}</dt><dd class="mono">${pair(c.d, true)}</dd>
       ${c.h[1] != null ? `<dt>${t("scCeiling")}</dt><dd class="mono">${pair(c.h, true)}</dd>` : ""}
       <dt>${t("scDoors")}</dt><dd class="mono">${pair(c.doors)}</dd><dt>${t("scWindows")}</dt><dd class="mono">${pair(c.windows)}</dd>
-      ${room.source === "corners" ? "" : `<dt>${t("scFurnFound")}</dt><dd class="mono">${c.found}</dd>`}</dl>
-    <p class="fine">${t(room.source === "corners" ? "crRescanNote" : "rsNote")}</p>
+      ${room.source === "corners" || room.source === "autoscan" ? "" : `<dt>${t("scFurnFound")}</dt><dd class="mono">${c.found}</dd>`}</dl>
+    ${note ? `<p class="fine scannote">${esc(note)}</p>` : ""}
+    <p class="fine">${t(room.source === "corners" || room.source === "autoscan" ? "crRescanNote" : "rsNote")}</p>
     <button class="btn primary big" type="button" data-update>${t("rsUpdate")}</button>
     <button class="btn big" type="button" data-keepold>${t("rsKeepOld")}</button>
     ${detailsBtn(debug)}`, () => close());

@@ -1,0 +1,256 @@
+// Auto Scan: walls from what the phone saw (public/js/autoscan.js), on made-up scans of rooms whose real shape is known.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { solveRoom, liveView, autoRoom, mainDirection, findLines, closeOutline, MOST_MISSING } from "../public/js/autoscan.js";
+
+const RAD = Math.PI / 180;
+function rng(seed) {
+  return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+}
+
+/**
+ * A scan of a room with this outline (cm, seen from above), turned by `turn` and moved to `at`, as ARKit would give it:
+ * feature points on every wall at all heights (a few cm off, and some strays), the floor, the ceiling, and a walk
+ * round the middle. `hide` takes parts of walls out of view at every height; `low` adds points on furniture.
+ */
+function scanOf(outline, { turn = 0, at = [0, 0], floor = -140, ceiling = 260, seed = 1, noise = 1.5, step = 6, hide = [],
+  ceilingSeen = true, top = null, strays = 300, planes = [], pointsOn = true, extra = [] } = {}) {
+  const R = rng(seed), c = Math.cos(turn), s = Math.sin(turn);
+  const W = ([x, z]) => [at[0] + x * c - z * s, at[1] + x * s + z * c];
+  const off = () => (R() + R() + R() - 1.5) * noise * 1.4;
+  const points = [];
+  const high = top ?? ceiling - 10;
+  outline.forEach((p, i) => {
+    const q = outline[(i + 1) % outline.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const ux = (q[0] - p[0]) / len, uz = (q[1] - p[1]) / len;
+    if (!pointsOn) return;
+    for (let t = 0; t <= len; t += step) {
+      if (hide.some((h) => h.wall === i && t >= h.from && t <= h.to)) continue;
+      for (const y of [floor + 30 + R() * 150, floor + 195 + R() * (high - 195)]) {
+        const e = off(), [x, z] = W([p[0] + ux * t - uz * e, p[1] + uz * t + ux * e]);
+        points.push(x, y, z);
+      }
+    }
+  });
+  const xs = outline.map((p) => p[0]), zs = outline.map((p) => p[1]);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  for (let k = 0; k < strays; k++) {
+    const [x, z] = W([x0 + R() * (x1 - x0), z0 + R() * (z1 - z0)]);
+    points.push(x, floor + R() * ceiling, z);
+  }
+  for (const [px, y, pz] of extra) { const [x, z] = W([px, pz]); points.push(x, floor + y, z); }
+  // The walk: spots in the room at least 60 cm from its walls, from the middle out.
+  const inRoom = (x, z) => outline.reduce((inn, p, i) => { const q = outline[(i + 1) % outline.length];
+    return (p[1] > z) !== (q[1] > z) && x < p[0] + ((z - p[1]) * (q[0] - p[0])) / (q[1] - p[1]) ? !inn : inn; }, false);
+  const clear = (x, z) => outline.every((p, i) => { const q = outline[(i + 1) % outline.length], dx = q[0] - p[0], dz = q[1] - p[1];
+    const k = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - p[0] - k * dx, z - p[1] - k * dz) >= 60; });
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, spots = [];
+  for (let x = x0; x <= x1; x += 30) for (let z = z0; z <= z1; z += 30) if (inRoom(x, z) && clear(x, z)) spots.push([x, z]);
+  spots.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz));
+  const trail = spots.filter((_, i) => i % 3 === 0).slice(0, 12).flatMap((p) => W(p));
+  return {
+    floorY: floor, ...(ceilingSeen && { ceilingY: floor + ceiling }), points, trail,
+    planes: planes.map((pl) => ({ ...pl, a: W(pl.a), b: W(pl.b), y0: floor + (pl.y0 ?? 20), y1: floor + (pl.y1 ?? 240) })),
+  };
+}
+const corners = (outline, turn = 0, at = [0, 0]) => outline.map(([x, z]) => [at[0] + x * Math.cos(turn) - z * Math.sin(turn), at[1] + x * Math.sin(turn) + z * Math.cos(turn)]);
+/** How far the worst true corner is from the nearest found one, and the other way round. */
+function worst(found, truth) {
+  const d = (p, list) => Math.min(...list.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+  return Math.max(...truth.map((p) => d(p, found)), ...found.map((p) => d(p, truth)));
+}
+
+const RECT = [[0, 0], [420, 0], [420, 350], [0, 350]];
+
+test("a rectangular room, turned and moved: its corners within 3 cm, closed, and the ceiling's height", () => {
+  const turn = 17 * RAD, at = [123, -45];
+  const s = solveRoom(scanOf(RECT, { turn, at }));
+  assert.ok(s.closed);
+  assert.equal(s.outline.length, 4);
+  assert.ok(worst(s.outline, corners(RECT, turn, at)) < 3, `off by ${worst(s.outline, corners(RECT, turn, at))}`);
+  assert.equal(Math.round(s.height), 260);
+  assert.equal(s.sureHeight, true);
+  assert.deepEqual(s.gaps, []);
+});
+
+test("the main direction is the room's own, whatever way it was scanned", () => {
+  for (const deg of [0, 9, 33, 61, 88]) {
+    const raw = scanOf(RECT, { turn: deg * RAD, seed: deg + 3 });
+    const s = solveRoom(raw);
+    const got = s.phi / RAD, diff = Math.abs(((got - deg + 45) % 90 + 90) % 90 - 45);
+    assert.ok(diff < 0.4, `${deg}° came out as ${got.toFixed(2)}°`);
+  }
+  assert.equal(mainDirection([]), 0);
+});
+
+test("an L-shaped room: six corners, all in place", () => {
+  const L = [[0, 0], [500, 0], [500, 300], [300, 300], [300, 450], [0, 450]], turn = -32 * RAD;
+  const s = solveRoom(scanOf(L, { turn, seed: 4 }));
+  assert.ok(s.closed);
+  assert.equal(s.outline.length, 6);
+  assert.ok(worst(s.outline, corners(L, turn)) < 3, `off by ${worst(s.outline, corners(L, turn))}`);
+});
+
+test("a corner behind a wardrobe comes out right: the walls are seen above it, and the wardrobe's front isn't a wall", () => {
+  // The wardrobe stands in the first corner, 120 cm along one wall and 60 deep, 205 high: its front is seen up to 205.
+  const extra = [];
+  for (let t = 0; t <= 120; t += 4) for (let y = 30; y <= 205; y += 25) extra.push([t, y, 60]);
+  for (let t = 0; t <= 60; t += 4) for (let y = 30; y <= 205; y += 25) extra.push([120, y, t]);
+  // Behind it the walls are hidden up to its top, so only the strip above is seen there.
+  const raw = scanOf(RECT, { seed: 9, extra });
+  const s = solveRoom(raw);
+  assert.ok(s.closed);
+  assert.ok(worst(s.outline, RECT) < 3, `off by ${worst(s.outline, RECT)}`);
+});
+
+test("a corner nobody saw at all is made where its two walls' lines cross", () => {
+  const hide = [{ wall: 0, from: 0, to: 70 }, { wall: 3, from: 280, to: 350 }];
+  const s = solveRoom(scanOf(RECT, { hide, seed: 12, turn: 5 * RAD }));
+  assert.ok(s.closed);
+  assert.ok(worst(s.outline, corners(RECT, 5 * RAD)) < 3);
+});
+
+test("a wall that's mostly glass or never quite in view still closes the room, as long as some of it was seen", () => {
+  // Only 60 cm at one end and 60 at the other: the rest is a window.
+  const s = solveRoom(scanOf(RECT, { hide: [{ wall: 1, from: 60, to: 290 }], seed: 2 }));
+  assert.ok(s.closed);
+  assert.ok(worst(s.outline, RECT) < 3);
+});
+
+test("a wall never seen: not closed, and the side that's missing is where that wall is", () => {
+  const s = solveRoom(scanOf(RECT, { hide: [{ wall: 2, from: -1, to: 999 }], seed: 5 }));
+  assert.equal(s.closed, false);
+  assert.equal(s.gaps.length, 1);
+  const [x1, z1, x2, z2] = s.gaps[0];
+  assert.ok(Math.abs((z1 + z2) / 2 - 350) < 40, `the gap is at z ${(z1 + z2) / 2}`);
+  assert.ok(Math.abs(x2 - x1) > 300);
+  // Still offered as a room, with that side to check: one side missing of four.
+  const { room, closed } = autoRoom(scanOf(RECT, { hide: [{ wall: 2, from: -1, to: 999 }], seed: 5 }));
+  assert.equal(closed, false);
+  assert.ok(room && room.w >= 410 && room.w <= 430);
+});
+
+test("too little seen: no room, and nothing breaks", () => {
+  const few = scanOf(RECT, { hide: [0, 1, 2].map((wall) => ({ wall, from: -1, to: 999 })), seed: 6 });
+  assert.equal(autoRoom(few).room, null);
+  for (const raw of [null, undefined, 3, "x", {}, { floorY: NaN }, { floorY: 0 }, { floorY: 0, points: ["a", null, {}], planes: [null, { kind: "wall", a: [1] }], trail: [NaN, 3] }]) {
+    assert.doesNotThrow(() => solveRoom(raw));
+    assert.doesNotThrow(() => liveView(raw));
+    assert.equal(autoRoom(raw).room, null);
+  }
+});
+
+test("a wall a few degrees off square is squared up; a long wall at a real angle is kept", () => {
+  // A wall drawn 4° off: the room still comes out square.
+  const skew = [[0, 0], [420, 0], [420 + 350 * Math.tan(4 * RAD), 350], [0, 350]];
+  const s = solveRoom(scanOf(skew, { seed: 8 }));
+  assert.ok(s.closed);
+  const O = s.outline;
+  for (let i = 0; i < O.length; i++) {
+    const p = O[i], q = O[(i + 1) % O.length], deg = Math.atan2(q[1] - p[1], q[0] - p[0]) / RAD;
+    assert.ok(Math.abs(deg - 90 * Math.round(deg / 90)) < 0.5, `a side at ${deg.toFixed(1)}°`);
+  }
+  // A corner cut off at 45°, 170 cm long: five sides.
+  const cut = [[0, 0], [300, 0], [420, 120], [420, 350], [0, 350]];
+  const t = solveRoom(scanOf(cut, { seed: 10, step: 4 }));
+  assert.ok(t.closed);
+  assert.equal(t.outline.length, 5);
+  assert.ok(worst(t.outline, cut) < 4, `off by ${worst(t.outline, cut)}`);
+});
+
+test("plain white walls: upright planes alone find the room", () => {
+  const planes = [
+    { kind: "wall", a: [40, 0], b: [300, 0] }, { kind: "wall", a: [420, 60], b: [420, 250] },
+    { kind: "none", a: [380, 350], b: [90, 350] }, { kind: "window", a: [0, 300], b: [0, 120] },
+    { kind: "none", a: [150, 120], b: [260, 120], y1: 80 }, // a low one, mid-room: the side of a sofa
+    { kind: "other", a: [100, 200], b: [300, 200] }, // a table, which isn't upright anyway
+  ];
+  const s = solveRoom(scanOf(RECT, { planes, pointsOn: false, strays: 0, seed: 11 }));
+  assert.ok(s.closed);
+  assert.ok(worst(s.outline, RECT) < 2);
+});
+
+test("the ceiling: ARKit's when seen, else the top of the points, else unknown", () => {
+  const seen = solveRoom(scanOf(RECT, { ceiling: 285 }));
+  assert.equal(Math.round(seen.height), 285);
+  const layer = solveRoom(scanOf(RECT, { ceiling: 265, ceilingSeen: false, top: 262 }));
+  assert.ok(layer.sureHeight && Math.abs(layer.height - 262) < 6, `got ${layer.height}`);
+  const none = scanOf(RECT, { ceilingSeen: false, top: 205, strays: 0 }); // nothing seen higher than a door frame
+  const s = solveRoom(none);
+  assert.equal(s.sureHeight, false);
+  assert.ok(s.closed);
+  assert.equal(autoRoom(none).room.h, undefined); // left for the user to fill in, not guessed
+});
+
+test("things far through a window don't move the walls", () => {
+  const extra = [];
+  for (let t = 0; t < 400; t += 3) extra.push([t, 230, 1400], [1300, 240, t]); // a building across the road
+  const s = solveRoom(scanOf(RECT, { extra, seed: 13 }));
+  assert.ok(s.closed);
+  assert.ok(worst(s.outline, RECT) < 3);
+});
+
+test("the room it makes: the same as a LiDAR scan's, marked as an Auto Scan", () => {
+  const turn = 23 * RAD;
+  const { room, closed } = autoRoom(scanOf(RECT, { turn, at: [80, 900], seed: 14 }), { roomName: () => "Room" });
+  assert.equal(closed, true);
+  assert.equal(room.source, "autoscan");
+  assert.equal(room.name, "Room");
+  assert.ok(Math.abs(room.w - 420) <= 3 && Math.abs(room.d - 350) <= 3, `${room.w} × ${room.d}`);
+  assert.equal(room.h, 260);
+  assert.deepEqual(room.doors, []);
+  assert.deepEqual(room.items, []);
+  const L = [[0, 0], [500, 0], [500, 300], [300, 300], [300, 450], [0, 450]];
+  const shaped = autoRoom(scanOf(L, { turn: 40 * RAD, seed: 15 })).room;
+  assert.equal(shaped.outline.length, 6);
+  assert.ok(Math.abs(shaped.w - 500) <= 3 && Math.abs(shaped.d - 450) <= 3);
+  assert.ok(MOST_MISSING > 0 && MOST_MISSING < 0.5);
+});
+
+test("the live view: whole centimetres, walls as segments, and the outline once there is one", () => {
+  const v = liveView(scanOf(RECT, { seed: 16 }));
+  assert.equal(v.closed, true);
+  assert.ok(v.walls.length >= 4 && v.walls.every((w) => w.length === 4 && w.every(Number.isInteger)));
+  assert.equal(v.outline.length, 4);
+  assert.ok(v.outline.every((p) => p.length === 2 && p.every(Number.isInteger)));
+  assert.deepEqual(v.gaps, []);
+  // Early on, with one wall seen: that wall, and the rest of the outline as gaps.
+  const early = liveView(scanOf(RECT, { hide: [1, 2, 3].map((wall) => ({ wall, from: -1, to: 999 })), strays: 0, seed: 17 }));
+  assert.equal(early.closed, false);
+  assert.ok(early.walls.length >= 1 && early.gaps.length >= 1);
+});
+
+test("lines and outline on their own: two crossing pairs make a box", () => {
+  const cells = [];
+  for (let t = 0; t <= 300; t += 2) cells.push({ x: t, z: 0, w: 1 }, { x: t, z: 200, w: 1 });
+  for (let t = 0; t <= 200; t += 2) cells.push({ x: 0, z: t, w: 1 }, { x: 300, z: t, w: 1 });
+  const lines = findLines(cells, 0);
+  assert.equal(lines.length, 4);
+  const shape = closeOutline(lines, [[150, 100]], [0, 0, 300, 200]);
+  assert.ok(shape.closed);
+  assert.ok(worst(shape.outline, [[0, 0], [300, 0], [300, 200], [0, 200]]) < 0.5);
+  assert.equal(closeOutline(lines, [[5000, 5000]], [0, 0, 300, 200]), null); // nowhere the phone went
+});
+
+test("many scans of several shapes, turned every way, with more or less noise: all closed, every corner within 4 cm", () => {
+  const shapes = { RECT, L: [[0, 0], [500, 0], [500, 300], [300, 300], [300, 450], [0, 450]], small: [[0, 0], [260, 0], [260, 240], [0, 240]],
+    U: [[0, 0], [600, 0], [600, 400], [420, 400], [420, 180], [180, 180], [180, 400], [0, 400]] };
+  const bad = [];
+  for (const [name, O] of Object.entries(shapes)) for (let seed = 1; seed <= 12; seed++) {
+    const R = rng(seed * 31 + name.length), turn = R() * Math.PI * 2, noise = 1 + R() * 2.5, step = 4 + R() * 9, strays = Math.floor(R() * 700);
+    const s = solveRoom(scanOf(O, { turn, seed, noise, step, strays }));
+    const err = s && s.closed && s.outline.length === O.length ? worst(s.outline, corners(O, turn)) : Infinity;
+    if (!(err < 4)) bad.push(`${name} #${seed}: ${s && s.outline ? s.outline.length : "-"} corners, off by ${err.toFixed(1)}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("quick enough to run while the user walks: a big scan in well under a second", () => {
+  const raw = scanOf([[0, 0], [700, 0], [700, 500], [300, 500], [300, 650], [0, 650]], { step: 1, strays: 4000, seed: 18 });
+  assert.ok(raw.points.length / 3 > 8000);
+  const t0 = performance.now();
+  const s = solveRoom(raw);
+  const ms = performance.now() - t0;
+  assert.ok(s.closed);
+  assert.ok(ms < 900, `${Math.round(ms)} ms`);
+});

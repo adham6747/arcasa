@@ -27,6 +27,10 @@ import Capacitor
 ///     mode "walk", with room (public/js/meshpack.js's packed room, plus pieces, start, outline, hold, sky and map):
 ///     "Step inside" (ARWalkViewController), walking through the planned room with the phone, as in VR. It ends by
 ///     being closed, so it rejects as cancelled.
+///     mode "autoscan": Auto Scan (ARAutoScanViewController), a room found by walking round it, nothing tapped. While it
+///     runs it sends the "autoscan" event every second and a half ({ kind: "live", floorY, ceilingY?, planes, points,
+///     trail }, see public/js/autoscan.js), and draws what ARMeasure.autoscanView({ walls, outline, gaps, closed })
+///     sends back. It resolves with the same and { mode, covered, keyframes: { count, folder }, source, lidar }.
 ///     The other modes resolve with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
 @objc(ARMeasurePlugin)
@@ -35,7 +39,8 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "ARMeasure"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "isSupported", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "measure", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "measure", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "autoscanView", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func isSupported(_ call: CAPPluginCall) {
@@ -99,9 +104,25 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
                     return
                 }
                 screen = ARWalkViewController(room: room, labels: labels, finish: finish)
+            case .autoscan:
+                let plugin = self
+                screen = ARAutoScanViewController(labels: labels, finish: finish) { [weak plugin] data in plugin?.notifyListeners("autoscan", data: data) }
             default: screen = ARMeasureViewController(mode: mode, labels: labels, finish: finish)
             }
             presenter.present(screen, animated: true)
+        }
+    }
+
+    /// Auto Scan's walls so far, from public/js/autoscan.js, for its screen to draw.
+    @objc func autoscanView(_ call: CAPPluginCall) {
+        let walls = call.getArray("walls") ?? []
+        let outline = call.getArray("outline") ?? []
+        let gaps = call.getArray("gaps") ?? []
+        let closed = call.getBool("closed") ?? false
+        DispatchQueue.main.async { [weak self] in
+            let seen = ARAutoScanView(walls: walls, outline: outline, gaps: gaps, closed: closed, time: CACurrentMediaTime())
+            (self?.bridge?.viewController?.presentedViewController as? ARAutoScanViewController)?.receive(seen)
+            call.resolve()
         }
     }
 
@@ -131,6 +152,7 @@ enum ARMeasureMode: String {
     case door
     case circle
     case walk
+    case autoscan
 }
 
 /// The words on the screen, sent by the web app in the user's language, with English to fall back on.
@@ -2361,5 +2383,723 @@ final class ARWalkViewController: ARMeasureViewController {
                 context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
             }
         }
+    }
+}
+
+// MARK: - Auto Scan
+
+/// What public/js/autoscan.js (liveView) made of the scan so far, in cm on the floor (x, z): the walls seen, the outline
+/// once there is one, the sides of it never seen, and whether it's closed. `time` is when it came (CACurrentMediaTime).
+struct ARAutoScanView {
+    let walls: [(simd_float2, simd_float2)]
+    let outline: [simd_float2]
+    let gaps: [(simd_float2, simd_float2)]
+    let closed: Bool
+    let time: TimeInterval
+
+    init(walls: JSArray, outline: JSArray, gaps: JSArray, closed: Bool, time: TimeInterval) {
+        self.walls = walls.compactMap { Self.segment($0) }
+        self.outline = outline.compactMap { Self.point($0) }
+        self.gaps = gaps.compactMap { Self.segment($0) }
+        self.closed = closed
+        self.time = time
+    }
+
+    private static func number(_ value: Any?) -> Float? {
+        var v: Double?
+        if let n = value as? NSNumber {
+            v = n.doubleValue
+        } else if let d = value as? Double {
+            v = d
+        } else if let i = value as? Int {
+            v = Double(i)
+        }
+        guard let x = v, x.isFinite else { return nil }
+        return Float(x)
+    }
+
+    private static func point(_ value: Any?) -> simd_float2? {
+        guard let pair = value as? [Any], pair.count == 2, let x = number(pair[0]), let z = number(pair[1]) else { return nil }
+        return simd_float2(x, z)
+    }
+
+    private static func segment(_ value: Any?) -> (simd_float2, simd_float2)? {
+        guard let four = value as? [Any], four.count == 4, let x1 = number(four[0]), let z1 = number(four[1]),
+              let x2 = number(four[2]), let z2 = number(four[3]) else { return nil }
+        return (simd_float2(x1, z1), simd_float2(x2, z2))
+    }
+}
+
+/// Auto Scan (docs/AUTOSCAN-PLAN.md, steps 1 and 2), for phones without LiDAR: the user walks slowly round the room
+/// pointing at the tops of the walls, and the room draws itself. Nothing is tapped. Swift only gathers what ARKit sees:
+/// the floor and the ceiling, the upright planes, the feature points high up, where the phone went, and keyframes
+/// (small pictures with their camera, kept on the phone for the later steps). public/js/autoscan.js finds the walls:
+/// every second and a half this screen sends it what it has (the "autoscan" event), and it answers with the walls so
+/// far (autoscanView), drawn on the small plan. Without an answer the scan still works: Done sends everything anyway.
+///
+/// The ring at the bottom turns with the phone, so its top is always the way the phone faces: a slice fills once the
+/// phone has faced that way for a moment, and the arrow in it points to what's still to see.
+final class ARAutoScanViewController: ARMeasureViewController {
+    private struct Plane {
+        let kind: String
+        let a: simd_float2 // metres, on the floor (x, z): one end and the other
+        let b: simd_float2
+        let low: Float // metres: its lowest and highest point
+        let high: Float
+    }
+
+    private struct Keyframe {
+        let file: String
+        let time: TimeInterval
+        let pose: simd_float4x4
+        let intrinsics: simd_float3x3 // for the saved picture's size
+        let width: Int
+        let height: Int
+        let sharpness: Float
+    }
+
+    private static let sliceCount = 24 // the ring: a slice for every 15° the phone can face
+    private static let dwellTime: Double = 0.35 // seconds facing a slice before it fills
+    private static let liveEvery: Double = 1.5 // seconds between the walls being worked out again
+    private static let keyTurn: Float = 15 * .pi / 180 // a keyframe every 15° turned
+    private static let keyMove: Float = 0.5 // or every half metre walked
+    private static let mostPoints = 60000
+    private static let mostKeyframes = 400
+    private static let trailStep: Float = 0.25 // metres between the spots kept of where the phone went
+    private static let pictureSize: CGFloat = 512
+    private static let tooNear: Float = 0.5 // metres to the wall ahead
+    private static let tooFast: Float = 1.2 // radians a second
+    private static let walkingFast: Float = 0.9 // metres a second
+    private static let fullAt = 0.9 // of the ring, for the scan to finish by itself
+    private static let pictures = CIContext()
+
+    private let send: ([String: Any]) -> Void
+    private var dwell = [Double](repeating: 0, count: ARAutoScanViewController.sliceCount)
+    private var heard: [UInt64: simd_float3] = [:] // ARKit's feature points by its own ids: later sightings refine them
+    private var planes: [UUID: Plane] = [:]
+    private var ceilingY: Float?
+    private var trail: [simd_float2] = []
+    private var eye = simd_float3(repeating: 0)
+    private var heading: Float = 0 // radians, seen from above: atan2(z, x) of the way the phone faces
+    private var lastTime: TimeInterval = 0
+    private var lastLive: TimeInterval = 0
+    private var lastTransform: simd_float4x4?
+    private var turning: Float = 0 // radians a second, smoothed
+    private var walking: Float = 0 // metres a second, smoothed
+    private var tooClose = false
+    private var plain = false // facing a wall ARKit can't make out
+    private var plainCheck: (time: TimeInterval, heard: Int) = (0, 0)
+    private var frames = 0
+    private var keyAt: (heading: Float, position: simd_float3)?
+    private var keyframes: [Keyframe] = []
+    private var sharpSoFar: Float = 0
+    private var folder: URL?
+    private let disk = DispatchQueue(label: "arcasa.autoscan.keyframes", qos: .utility)
+    private var latest: ARAutoScanView?
+    private var warnedOpen = false // Done was tapped once with a side still missing
+    private var closing = false
+    private var pointingMissing = false
+    private var pointingGap = false
+
+    private let ringView = UIView(frame: CGRect(x: 0, y: 0, width: 92, height: 92))
+    private let spin = CALayer()
+    private var slices: [CAShapeLayer] = []
+    private let percent = UILabel()
+    private let arrow = UIImageView(image: UIImage(systemName: "arrow.up", withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .bold)))
+    private let planView = UIView()
+    private let roomLayer = CAShapeLayer()
+    private let wallLayer = CAShapeLayer()
+    private let gapLayer = CAShapeLayer()
+    private let meLayer = CAShapeLayer()
+
+    init(labels: ARMeasureLabels, finish: @escaping (ARMeasureOutcome) -> Void, send: @escaping ([String: Any]) -> Void) {
+        self.send = send
+        super.init(mode: .autoscan, labels: labels, finish: finish)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("ARAutoScanViewController is made in code")
+    }
+
+    // MARK: the screen
+
+    override fileprivate func layOutControls() {
+        super.layOutControls()
+        // Nothing to add or take back: the ring takes the buttons' place, and there's no length to read out. The row is
+        // taken out rather than hidden, so its 56 pt buttons don't fight the stack view's hiding.
+        addButton.superview?.removeFromSuperview()
+        readoutBox.isHidden = true
+
+        let centre = CGPoint(x: 46, y: 46)
+        spin.frame = ringView.bounds
+        ringView.layer.addSublayer(spin)
+        let piece = 2 * CGFloat.pi / CGFloat(Self.sliceCount)
+        for i in 0..<Self.sliceCount {
+            let from = -CGFloat.pi / 2 + CGFloat(i) * piece + 0.03
+            let slice = CAShapeLayer()
+            slice.path = UIBezierPath(arcCenter: centre, radius: 40, startAngle: from, endAngle: from + piece - 0.06, clockwise: true).cgPath
+            slice.fillColor = nil
+            slice.strokeColor = UIColor(white: 1, alpha: 0.28).cgColor
+            slice.lineWidth = 9
+            spin.addSublayer(slice)
+            slices.append(slice)
+        }
+        let facing = CAShapeLayer() // the way the phone faces: always the top of the ring
+        let tip = UIBezierPath()
+        tip.move(to: CGPoint(x: 46, y: 13))
+        tip.addLine(to: CGPoint(x: 41, y: 20))
+        tip.addLine(to: CGPoint(x: 51, y: 20))
+        tip.close()
+        facing.path = tip.cgPath
+        facing.fillColor = UIColor.white.cgColor
+        ringView.layer.addSublayer(facing)
+        percent.font = UIFontMetrics.default.scaledFont(for: .monospacedDigitSystemFont(ofSize: 17, weight: .semibold))
+        percent.adjustsFontForContentSizeCategory = true
+        percent.textColor = .white
+        percent.textAlignment = .center
+        percent.frame = ringView.bounds
+        percent.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        ringView.addSubview(percent)
+        arrow.tintColor = Self.gold
+        arrow.contentMode = .center
+        arrow.frame = ringView.bounds
+        arrow.isHidden = true
+        ringView.addSubview(arrow)
+        ringView.isUserInteractionEnabled = false
+        ringView.isAccessibilityElement = true
+        ringView.translatesAutoresizingMaskIntoConstraints = false
+        bottom.insertArrangedSubview(ringView, at: 0)
+
+        // The small plan of the room so far, under Done.
+        planView.backgroundColor = Self.shade
+        planView.layer.cornerRadius = 12
+        planView.clipsToBounds = true
+        planView.isUserInteractionEnabled = false
+        planView.translatesAutoresizingMaskIntoConstraints = false
+        roomLayer.fillColor = Self.gold.withAlphaComponent(0.16).cgColor
+        roomLayer.strokeColor = nil
+        wallLayer.strokeColor = Self.gold.cgColor
+        wallLayer.fillColor = nil
+        wallLayer.lineWidth = 2
+        wallLayer.lineCap = .round
+        gapLayer.strokeColor = UIColor(white: 1, alpha: 0.75).cgColor
+        gapLayer.fillColor = nil
+        gapLayer.lineWidth = 1.5
+        gapLayer.lineDashPattern = [4, 4]
+        meLayer.path = UIBezierPath(ovalIn: CGRect(x: -4, y: -4, width: 8, height: 8)).cgPath
+        meLayer.fillColor = UIColor.white.cgColor
+        for layer in [roomLayer, wallLayer, gapLayer, meLayer] { planView.layer.addSublayer(layer) }
+        view.addSubview(planView)
+        // Just under required: while the ring is hidden the stack view squashes it to nothing.
+        let ringWide = ringView.widthAnchor.constraint(equalToConstant: 92)
+        let ringHigh = ringView.heightAnchor.constraint(equalToConstant: 92)
+        ringWide.priority = UILayoutPriority(999)
+        ringHigh.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            ringWide,
+            ringHigh,
+            planView.topAnchor.constraint(equalTo: doneButton.bottomAnchor, constant: 10),
+            planView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -14),
+            planView.widthAnchor.constraint(equalToConstant: 120),
+            planView.heightAnchor.constraint(equalToConstant: 120)
+        ])
+    }
+
+    /// Starts from nothing, as after an interruption: what was seen belongs to the old map of the room.
+    override fileprivate func startTracking() {
+        dwell = [Double](repeating: 0, count: Self.sliceCount)
+        heard.removeAll()
+        planes.removeAll()
+        ceilingY = nil
+        trail.removeAll()
+        lastTime = 0
+        lastLive = 0
+        lastTransform = nil
+        turning = 0
+        walking = 0
+        tooClose = false
+        plain = false
+        plainCheck = (0, 0)
+        keyAt = nil
+        keyframes.removeAll()
+        sharpSoFar = 0
+        latest = nil
+        warnedOpen = false
+        closing = false
+        pointingMissing = false
+        pointingGap = false
+        makeFolder()
+        super.startTracking()
+    }
+
+    /// The walls so far, from public/js/autoscan.js.
+    func receive(_ seen: ARAutoScanView) {
+        guard !finished else { return }
+        latest = seen
+        drawPlan()
+    }
+
+    // MARK: following the phone
+
+    override func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        guard !finished else { return }
+        let warning = trackingWarning(frame)
+        let t = frame.camera.transform
+        let now = frame.timestamp
+        let dt = lastTime > 0 ? min(max(now - lastTime, 0), 0.1) : 0
+        lastTime = now
+        let position = Self.position(t)
+        let facing = -simd_float3(t.columns.2.x, t.columns.2.y, t.columns.2.z)
+        if let before = lastTransform, dt > 0 {
+            let was = -simd_float3(before.columns.2.x, before.columns.2.y, before.columns.2.z)
+            let angle = acos(min(1, max(-1, simd_dot(facing, was))))
+            turning = turning * 0.8 + angle / Float(dt) * 0.2
+            walking = walking * 0.8 + simd_distance(position, Self.position(before)) / Float(dt) * 0.2
+        }
+        lastTransform = t
+        eye = position
+        heading = atan2(facing.z, facing.x)
+        frames += 1
+
+        if warning == nil {
+            gather(frame)
+            if floorY != nil {
+                let level = facing.y > -0.6 && facing.y < 0.85 // at the walls, not the floor or the ceiling
+                if level && turning < Self.tooFast { dwell[Self.slice(heading)] += dt }
+                let here = simd_float2(position.x, position.z)
+                if let last = trail.last {
+                    if simd_distance(last, here) >= Self.trailStep { trail.append(here) }
+                } else {
+                    trail.append(here)
+                }
+                if frames % 10 == 0 { lookAhead(now) }
+                keyframeIfDue(frame)
+                if now - lastLive >= Self.liveEvery {
+                    lastLive = now
+                    var data = snapshot(full: false)
+                    data["kind"] = "live"
+                    send(data)
+                }
+            }
+        }
+        if frames % 3 == 0 { drawRing() }
+        if frames % 15 == 0 { drawPlan() }
+        // The whole ring seen and the outline closed: done, without a tap.
+        if !closing, floorY != nil, coverage >= Self.fullAt, let seen = latest, seen.closed, CACurrentMediaTime() - seen.time < 4 {
+            closing = true
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in self?.sendAll() }
+        }
+        refresh(warning: warning)
+    }
+
+    private var coverage: Double {
+        return Double(dwell.filter { $0 >= Self.dwellTime }.count) / Double(Self.sliceCount)
+    }
+
+    private static func slice(_ angle: Float) -> Int {
+        let turn = angle < 0 ? angle + 2 * .pi : angle
+        return min(sliceCount - 1, max(0, Int(turn / (2 * .pi) * Float(sliceCount))))
+    }
+
+    /// What ARKit has seen: its feature points, and every few frames the floor, the ceiling and the upright planes.
+    private func gather(_ frame: ARFrame) {
+        if frames % 2 == 0, let cloud = frame.rawFeaturePoints {
+            let ids = cloud.identifiers
+            let at = cloud.points
+            for i in 0..<min(ids.count, at.count) {
+                if heard.count >= Self.mostPoints && heard[ids[i]] == nil { continue }
+                heard[ids[i]] = at[i]
+            }
+        }
+        guard frames % 10 == 0 else { return }
+        let named = ARPlaneAnchor.isClassificationSupported
+        var upright: [UUID: Plane] = [:] // ARKit merges planes as it learns the room, so they're read afresh
+        for case let plane as ARPlaneAnchor in frame.anchors {
+            let t = plane.transform
+            if plane.alignment == .horizontal {
+                let y = simd_mul(t, simd_float4(plane.center, 1)).y
+                if y < eye.y - 0.8 {
+                    if floorY.map({ y < $0 - 0.02 }) ?? true { floorY = y } // the lowest flat surface well under the phone
+                } else if y > eye.y + 0.3 {
+                    var ceiling = false
+                    if named, case .ceiling = plane.classification { ceiling = true }
+                    if !ceiling, let floor = floorY, y > floor + 2 { ceiling = true }
+                    if ceiling, ceilingY.map({ y > $0 }) ?? true { ceilingY = y }
+                }
+                continue
+            }
+            let out = simd_float3(t.columns.1.x, 0, t.columns.1.z) // a plane's own y axis faces out of it
+            guard simd_length(out) > 0.5 else { continue }
+            let normal = simd_normalize(out)
+            let along = simd_float2(-normal.z, normal.x)
+            let origin = simd_float2(t.columns.3.x, t.columns.3.z)
+            var lo = Float.greatestFiniteMagnitude, hi = -Float.greatestFiniteMagnitude
+            var low = Float.greatestFiniteMagnitude, high = -Float.greatestFiniteMagnitude
+            for v in plane.geometry.boundaryVertices {
+                let w = simd_mul(t, simd_float4(v, 1))
+                let s = simd_dot(simd_float2(w.x, w.z) - origin, along)
+                lo = min(lo, s)
+                hi = max(hi, s)
+                low = min(low, w.y)
+                high = max(high, w.y)
+            }
+            guard hi - lo > 0.1, Self.usable(simd_float3(lo, hi, low)), high.isFinite else { continue }
+            var kind = "none"
+            if named {
+                switch plane.classification {
+                case .wall: kind = "wall"
+                case .door: kind = "door"
+                case .window: kind = "window"
+                case .none: kind = "none"
+                default: kind = "other"
+                }
+            }
+            upright[plane.identifier] = Plane(kind: kind, a: origin + along * lo, b: origin + along * hi, low: low, high: high)
+        }
+        planes = upright
+    }
+
+    /// Whether the phone is too near the wall it faces, and whether that wall is too plain for ARKit to make out.
+    private func lookAhead(_ now: TimeInterval) {
+        let centre = CGPoint(x: arView.bounds.midX, y: arView.bounds.midY)
+        var ahead: Float?
+        for target in [ARRaycastQuery.Target.existingPlaneGeometry, .estimatedPlane] {
+            guard let query = arView.raycastQuery(from: centre, allowing: target, alignment: .vertical),
+                  let hit = arView.session.raycast(query).first else { continue }
+            ahead = simd_distance(eye, Self.position(hit.worldTransform))
+            break
+        }
+        tooClose = ahead.map { $0 < Self.tooNear } ?? false
+        // Plain: three seconds at the walls with hardly a new point, and no wall found ahead.
+        if now - plainCheck.time >= 3 {
+            plain = plainCheck.time > 0 && heard.count < Self.mostPoints && heard.count - plainCheck.heard < 20 && ahead == nil
+            plainCheck = (now, heard.count)
+        }
+    }
+
+    // MARK: keyframes
+
+    /// A new folder for this scan's pictures. Only the latest scan's are kept.
+    private func makeFolder() {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+            folder = nil
+            return
+        }
+        let all = caches.appendingPathComponent("autoscan", isDirectory: true)
+        let here = all.appendingPathComponent("scan-\(Int(Date().timeIntervalSince1970))", isDirectory: true)
+        folder = here
+        disk.async {
+            try? FileManager.default.removeItem(at: all)
+            try? FileManager.default.createDirectory(at: here, withIntermediateDirectories: true)
+        }
+    }
+
+    /// A keyframe every 15° turned or half a metre walked, while the phone is steady.
+    private func keyframeIfDue(_ frame: ARFrame) {
+        guard folder != nil, keyframes.count < Self.mostKeyframes, turning < 1, walking < Self.walkingFast else { return }
+        if let k = keyAt {
+            var turned = abs(heading - k.heading)
+            if turned > .pi { turned = 2 * .pi - turned }
+            guard turned >= Self.keyTurn || simd_distance(eye, k.position) >= Self.keyMove else { return }
+        }
+        if saveKeyframe(frame) { keyAt = (heading, eye) }
+    }
+
+    /// The camera's picture, 512 px across, with where the camera was and how it sees. False when it's blurred.
+    private func saveKeyframe(_ frame: ARFrame) -> Bool {
+        guard let folder = folder else { return false }
+        let sharp = Self.sharpness(frame.capturedImage)
+        // Blurred: well under the pictures so far. A fixed number wouldn't suit every room's light.
+        if keyframes.count >= 3, sharp < sharpSoFar * 0.4 { return false }
+        sharpSoFar = keyframes.isEmpty ? sharp : sharpSoFar * 0.8 + sharp * 0.2
+        let image = CIImage(cvPixelBuffer: frame.capturedImage)
+        let scale = Self.pictureSize / max(image.extent.width, image.extent.height)
+        let small = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let picture = Self.pictures.createCGImage(small, from: small.extent) else { return false }
+        let file = String(format: "kf-%03ld.jpg", keyframes.count)
+        var k = frame.camera.intrinsics
+        let s = Float(scale)
+        k.columns.0.x *= s
+        k.columns.1.y *= s
+        k.columns.2.x *= s
+        k.columns.2.y *= s
+        keyframes.append(Keyframe(file: file, time: frame.timestamp, pose: frame.camera.transform, intrinsics: k,
+                                  width: picture.width, height: picture.height, sharpness: sharp))
+        let url = folder.appendingPathComponent(file)
+        disk.async {
+            if let data = UIImage(cgImage: picture).jpegData(compressionQuality: 0.7) { try? data.write(to: url, options: .atomic) }
+        }
+        return true
+    }
+
+    /// How sharp a picture is: how much its brightness changes from one pixel to the next, on a grid of samples.
+    private static func sharpness(_ buffer: CVPixelBuffer) -> Float {
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard CVPixelBufferGetPlaneCount(buffer) > 0, let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return 0 }
+        let width = CVPixelBufferGetWidthOfPlane(buffer, 0)
+        let height = CVPixelBufferGetHeightOfPlane(buffer, 0)
+        let row = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+        let luma = base.assumingMemoryBound(to: UInt8.self)
+        let step = max(2, min(width, height) / 90)
+        var sum: Float = 0
+        var squares: Float = 0
+        var count: Float = 0
+        var y = step
+        while y < height - step {
+            var x = step
+            while x < width - step {
+                let i = y * row + x
+                let edge = Float(luma[i - 1]) + Float(luma[i + 1]) + Float(luma[i - row]) + Float(luma[i + row]) - 4 * Float(luma[i])
+                sum += edge
+                squares += edge * edge
+                count += 1
+                x += step
+            }
+            y += step
+        }
+        guard count > 0 else { return 0 }
+        let mean = sum / count
+        return squares / count - mean * mean
+    }
+
+    /// The keyframes' cameras, next to the pictures, for the later steps that read them.
+    private func writeFrames() {
+        guard let folder = folder else { return }
+        let list = keyframes.map { k -> [String: Any] in
+            let p = k.pose
+            let pose = [p.columns.0, p.columns.1, p.columns.2, p.columns.3].flatMap { [Double($0.x), Double($0.y), Double($0.z), Double($0.w)] }
+            return ["file": k.file, "time": k.time, "pose": pose, "width": k.width, "height": k.height, "sharpness": Double(k.sharpness),
+                    "fx": Double(k.intrinsics.columns.0.x), "fy": Double(k.intrinsics.columns.1.y),
+                    "cx": Double(k.intrinsics.columns.2.x), "cy": Double(k.intrinsics.columns.2.y)]
+        }
+        // Metres; the pictures are the camera's own way up (landscape, home button on the right).
+        var info: [String: Any] = ["frames": list, "units": "metres", "orientation": "landscapeRight"]
+        if let floor = floorY { info["floorY"] = Double(floor) }
+        let url = folder.appendingPathComponent("frames.json")
+        disk.async {
+            guard JSONSerialization.isValidJSONObject(info), let data = try? JSONSerialization.data(withJSONObject: info) else { return }
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    // MARK: what's sent
+
+    /// What's been seen, in cm with y up: the floor, the ceiling, the upright planes, the feature points high enough to
+    /// be above most furniture (one per small cube, so there aren't too many), and where the phone went.
+    private func snapshot(full: Bool) -> [String: Any] {
+        var out: [String: Any] = [:]
+        guard let floor = floorY else { return out }
+        out["floorY"] = Self.cm(floor)
+        if let c = ceilingY { out["ceilingY"] = Self.cm(c) }
+        out["planes"] = planes.values.map { p -> [String: Any] in
+            ["kind": p.kind, "a": [Self.cm(p.a.x), Self.cm(p.a.y)], "b": [Self.cm(p.b.x), Self.cm(p.b.y)], "y0": Self.cm(p.low), "y1": Self.cm(p.high)]
+        }
+        let lowest = floor + 1.2
+        let cube: Float = full ? 0.02 : 0.04
+        let most = full ? 40000 : 8000
+        var taken = Set<SIMD3<Int32>>()
+        var flat: [Double] = []
+        flat.reserveCapacity(min(heard.count, most) * 3)
+        for p in heard.values where p.y >= lowest && Self.usable(p) && abs(p.x) < 500 && abs(p.y) < 500 && abs(p.z) < 500 {
+            if taken.count >= most { break }
+            let key = SIMD3<Int32>(Int32((p.x / cube).rounded(.down)), Int32((p.y / cube).rounded(.down)), Int32((p.z / cube).rounded(.down)))
+            guard taken.insert(key).inserted else { continue }
+            flat.append(Self.tenth(p.x))
+            flat.append(Self.tenth(p.y))
+            flat.append(Self.tenth(p.z))
+        }
+        out["points"] = flat
+        var path: [Double] = []
+        for spot in trail {
+            path.append(Self.tenth(spot.x))
+            path.append(Self.tenth(spot.y))
+        }
+        out["trail"] = path
+        return out
+    }
+
+    /// Centimetres to a tenth. Always finite, because NaN can't cross to JavaScript.
+    private static func tenth(_ metres: Float) -> Double {
+        let v = (Double(metres) * 1000).rounded() / 10
+        return v.isFinite ? v : 0
+    }
+
+    private func sendAll() {
+        guard !finished else { return }
+        var result = snapshot(full: true)
+        result["mode"] = mode.rawValue
+        result["covered"] = coverage
+        result["keyframes"] = ["count": keyframes.count, "folder": folder?.lastPathComponent ?? ""] as [String: Any]
+        result["source"] = "arkit"
+        result["lidar"] = ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
+        writeFrames()
+        close(.done(result))
+    }
+
+    override fileprivate func doneTapped() {
+        guard !finished, !closing, floorY != nil else { return }
+        // A side still missing: say so once, and finish on the second tap.
+        if let seen = latest, !seen.closed, !seen.gaps.isEmpty, !warnedOpen {
+            warnedOpen = true
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            return
+        }
+        sendAll()
+    }
+
+    /// Cancelled, or gone wrong: the pictures go too.
+    override fileprivate func close(_ outcome: ARMeasureOutcome) {
+        switch outcome {
+        case .done:
+            break
+        default:
+            if let here = folder { disk.async { try? FileManager.default.removeItem(at: here) } }
+        }
+        super.close(outcome)
+    }
+
+    // MARK: drawing
+
+    private func drawRing() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        spin.setAffineTransform(CGAffineTransform(rotationAngle: CGFloat(-heading)))
+        for (i, slice) in slices.enumerated() {
+            slice.strokeColor = dwell[i] >= Self.dwellTime ? Self.gold.cgColor : UIColor(white: 1, alpha: 0.28).cgColor
+        }
+        CATransaction.commit()
+        let text = "\(Int((coverage * 100).rounded()))%"
+        if percent.text != text { percent.text = text }
+        ringView.accessibilityLabel = text
+
+        // Where to go next: a side of the room not seen yet, else the nearest gap in the ring.
+        var toward: Float?
+        pointingMissing = false
+        pointingGap = false
+        if let seen = latest, !seen.gaps.isEmpty, coverage >= 0.5 || warnedOpen {
+            let me = simd_float2(eye.x, eye.z) * 100
+            var best: simd_float2?
+            for gap in seen.gaps {
+                let middle = (gap.0 + gap.1) / 2
+                if best.map({ simd_distance(middle, me) < simd_distance($0, me) }) ?? true { best = middle }
+            }
+            if let m = best {
+                toward = atan2(m.y - me.y, m.x - me.x)
+                pointingMissing = true
+            }
+        } else if coverage >= 0.5, coverage < 1, dwell[Self.slice(heading)] >= Self.dwellTime {
+            var bestOff = Float.greatestFiniteMagnitude
+            for i in 0..<Self.sliceCount where dwell[i] < Self.dwellTime {
+                let middle = (Float(i) + 0.5) / Float(Self.sliceCount) * 2 * .pi
+                var off = middle - heading
+                while off > .pi { off -= 2 * .pi }
+                while off < -.pi { off += 2 * .pi }
+                if abs(off) < abs(bestOff) {
+                    bestOff = off
+                    toward = middle
+                }
+            }
+            pointingGap = toward != nil
+        }
+        arrow.isHidden = toward == nil
+        percent.isHidden = toward != nil
+        if let angle = toward { arrow.transform = CGAffineTransform(rotationAngle: CGFloat(angle - heading)) }
+    }
+
+    /// The small plan: the walls found (bronze), the sides still missing (dashed), the room so far, and the phone.
+    private func drawPlan() {
+        let box = planView.bounds.insetBy(dx: 10, dy: 10)
+        guard box.width > 0, box.height > 0 else { return }
+        let walls: [(simd_float2, simd_float2)]
+        var gaps: [(simd_float2, simd_float2)] = []
+        var outline: [simd_float2] = []
+        if let seen = latest {
+            walls = seen.walls
+            gaps = seen.gaps
+            outline = seen.outline
+        } else {
+            walls = planes.values.filter { $0.kind != "other" }.map { ($0.a * 100, $0.b * 100) } // until the first answer
+        }
+        let me = simd_float2(eye.x, eye.z) * 100
+        var lo = me
+        var hi = me
+        var every: [simd_float2] = outline
+        for w in walls + gaps {
+            every.append(w.0)
+            every.append(w.1)
+        }
+        for p in every {
+            lo = simd_min(lo, p)
+            hi = simd_max(hi, p)
+        }
+        let span = simd_max(hi - lo, simd_float2(repeating: 300)) // at least 3 m across, so the start isn't a blur
+        let scale = min(Float(box.width) / span.x, Float(box.height) / span.y)
+        let middle = (lo + hi) / 2
+        func at(_ p: simd_float2) -> CGPoint {
+            return CGPoint(x: box.midX + CGFloat((p.x - middle.x) * scale), y: box.midY + CGFloat((p.y - middle.y) * scale))
+        }
+        let wallPath = UIBezierPath()
+        for (a, b) in walls {
+            wallPath.move(to: at(a))
+            wallPath.addLine(to: at(b))
+        }
+        let gapPath = UIBezierPath()
+        for (a, b) in gaps {
+            gapPath.move(to: at(a))
+            gapPath.addLine(to: at(b))
+        }
+        let roomPath = UIBezierPath()
+        if let first = outline.first {
+            roomPath.move(to: at(first))
+            for p in outline.dropFirst() { roomPath.addLine(to: at(p)) }
+            roomPath.close()
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        wallLayer.path = wallPath.cgPath
+        gapLayer.path = gapPath.cgPath
+        roomLayer.path = roomPath.cgPath
+        meLayer.position = at(me)
+        CATransaction.commit()
+    }
+
+    override fileprivate func draw(eye: simd_float3) {}
+
+    override fileprivate func refresh(warning: String?) {
+        let coached = coaching.isActive
+        let floor = floorY != nil
+        show(crosshair, false)
+        show(readoutBox, false)
+        show(bottom, !coached)
+        show(doneButton, !coached)
+        show(planView, !coached && floor)
+        show(ringView, floor)
+        enable(doneButton, floor && !closing && (!planes.isEmpty || heard.count > 200))
+
+        let hint: String
+        if let warning = warning {
+            hint = warning
+        } else if !floor {
+            hint = labels.more("asOpen", "Stand in the room and point at a wall.")
+        } else if closing {
+            hint = labels.more("asClosed", "That's the whole room.")
+        } else if turning > Self.tooFast || walking > Self.walkingFast {
+            hint = labels.more("asSlower", "Slower.")
+        } else if tooClose {
+            hint = labels.more("asBack", "Step back a little.")
+        } else if warnedOpen, latest.map({ !$0.closed }) ?? false {
+            hint = labels.more("asMissing", "Walk along the side that's missing.") + " " + labels.more("asAgain", "Tap Done again to finish anyway.")
+        } else if plain {
+            hint = labels.more("asPlain", "Point at something on the wall: a switch, a frame, the ceiling edge.")
+        } else if pointingMissing {
+            hint = labels.more("asMissing", "Walk along the side that's missing.")
+        } else if pointingGap {
+            hint = labels.more("asGap", "Turn to the gap in the ring.")
+        } else {
+            hint = labels.more("asWalk", "Walk slowly along the walls. Keep the top of the wall in view.")
+        }
+        if hintLabel.text != hint { hintLabel.text = hint }
     }
 }

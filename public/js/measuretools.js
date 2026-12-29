@@ -2,7 +2,8 @@
 // (ios/App/App/ARMeasurePlugin.swift), on any iPhone with ARKit, with or without LiDAR; or, on the website in Chrome on
 // Android, through WebXR (measurexr.js), with a few of the tools. Either sends the points that were tapped; measure.js
 // does the maths. This file runs the camera and the Measure sheet. Anywhere else the Measure sheet has only the level,
-// on a phone or tablet, and is hidden on a computer. It also opens "Step inside" (stepInside), on either.
+// on a phone or tablet, and is hidden on a computer. It also opens "Step inside" (stepInside), on either, and in the
+// iPhone app Auto Scan (autoScan, docs/AUTOSCAN-PLAN.md): a room found by walking round it, with autoscan.js's maths.
 import { sizeBetween, tappedRoom, openingEnds, setWall, squareUp, floorDistance, toRoom, placedBox, doorSizes, roundThing, tilt, LEVEL } from "./measure.js";
 import { OWN_LIMITS } from "./catalog.js";
 import { ROOM_LIMITS, floorArea, roomPoly } from "./geometry.js";
@@ -13,11 +14,12 @@ import { startSpot } from "./walk.js";
 import { mapCard, HOLD } from "./roomwalk.js";
 import { roomPieces, roomShell } from "./room3d.js";
 import { packRoom } from "./meshpack.js";
+import { autoRoom, liveView } from "./autoscan.js";
 import { t, cm, m2 } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
 const MAX = { gap: ROOM_LIMITS.w[1], height: ROOM_LIMITS.h[1] }; // cm: as long, or as high, as a room can be
-const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"], box: ["bxAim", "bxPut"], door: ["dmFirst", "dmSecond"], circle: ["rdFirst", "rdNext"], walk: ["wWalk", "wWalk"] };
+const HINTS = { distance: ["msFirst", "msSecond"], floor: ["msFloorFirst", "msFloorSecond"], height: ["msHighFirst", "msHighSecond"], corners: ["crFirst", "crNext"], box: ["bxAim", "bxPut"], door: ["dmFirst", "dmSecond"], circle: ["rdFirst", "rdNext"], walk: ["wWalk", "wWalk"], autoscan: ["asWalk", "asWalk"] };
 
 /** The plugin, when this is the iPhone app. There's no bundler, so it's reached through the bridge's global. */
 function plugin() {
@@ -57,7 +59,9 @@ const BOX_KEYS = { place: "bxPlace", pickUp: "bxPickUp", turn: "bxTurn", bAim: "
 const DOOR_KEYS = { dFirst: "dmFirst", dLiftFirst: "dmLiftFirst", dSecond: "dmSecond", dTop: "dmTop", dBack: "dmBack" };
 const ROUND_KEYS = { rFirst: "rdFirst", rNext: "rdNext", rLast: "rdLast", rLine: "rdLine", rAcross: "rdAcross" };
 const WALK_KEYS = { wWalk: "wWalk", wOut: "wOut", wTurnL: "wTurnL", wTurnR: "wTurnR", wBack: "wBack" };
-const MORE = { corners: HINT_KEYS, box: BOX_KEYS, door: DOOR_KEYS, circle: ROUND_KEYS, walk: WALK_KEYS }; // words only one tool uses
+const AUTO_KEYS = { asOpen: "asOpen", asWalk: "asWalk", asSlower: "asSlower", asBack: "asBack", asPlain: "asPlain", asGap: "asGap",
+  asMissing: "asMissing", asAgain: "asAgain", asClosed: "asClosed" };
+const MORE = { corners: HINT_KEYS, box: BOX_KEYS, door: DOOR_KEYS, circle: ROUND_KEYS, walk: WALK_KEYS, autoscan: AUTO_KEYS }; // words only one tool uses
 const labels = (mode) => ({
   ...Object.fromEntries(Object.entries(MORE[mode] || {}).map(([k, v]) => [k, t(v)])),
   add: t("msAdd"), undo: t("msUndo"), done: t("nsDone"), cancel: t("scCancel"), length: cm("{n}"),
@@ -254,6 +258,34 @@ export function reviewTapped({ raw, tapped, old = null, debug = false, toast = (
   $("[data-again]").onclick = () => { close(); onAgain(); };
   $("[data-cancel]").onclick = () => close();
   if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, room }, toast);
+}
+
+/* ---------- Auto Scan: walk round the room, nothing tapped (the iPhone app; Android is step 6 of the plan) ---------- */
+/** Resolves true in the iPhone app on a phone with ARKit, which can Auto Scan. */
+export async function canAutoScan() { return !!plugin() && (await measureModes()).length > 0; }
+
+/**
+ * Opens Auto Scan. While the user walks, the phone sends what it has seen and is sent back the walls so far, to draw.
+ * Resolves with { raw, room, closed }: room is null when too little of the walls was seen, closed says whether all of
+ * them were. Null when the user cancels; rejects with a sentence to show when something goes wrong.
+ */
+export async function autoScan() {
+  const p = plugin();
+  if (!p) throw new Error(t("msUnavailable"));
+  let listening = null;
+  try {
+    listening = await p.addListener("autoscan", (seen) => {
+      try { p.autoscanView(liveView(seen)).catch(() => {}); } catch { /* the screen carries on without its plan */ }
+    });
+  } catch { /* an older app: no plan on the screen, and the scan still works */ }
+  try {
+    const raw = await openCamera("autoscan");
+    if (!raw) return null;
+    const { room, closed } = autoRoom(raw, NAMES);
+    return { raw, room, closed };
+  } finally {
+    if (listening) listening.remove();
+  }
 }
 
 /* ---------- a door or a lift, for the delivery check ---------- */

@@ -327,10 +327,12 @@
       <button class="btn primary big" type="submit" data-i18n="addRoomBtn">Add room</button>
     </form>
     <div id="lidarPane" class="stack">
-      <p data-i18n="lidarP1">Hold your phone upright and turn slowly around the room. Arcasa traces walls, doors, windows and furniture, then builds the room for you.</p>
-      <p class="fine" data-i18n="lidarP2">In the browser this is a demo that scans a virtual room over your camera.</p>
-      <button class="btn primary big" id="scanCam" type="button"><svg class="ic"><use href="#i-scan"/></svg><span data-i18n="openScanner">Open camera scanner</span></button>
+      <p id="scanP1" data-i18n="lidarP1">Hold your phone upright and turn slowly around the room. Arcasa traces walls, doors, windows and furniture, then builds the room for you.</p>
+      <p class="fine" id="scanP2" data-i18n="lidarP2">In the browser this is a demo that scans a virtual room over your camera.</p>
+      <button class="btn primary big" id="scanCam" type="button"><svg class="ic"><use href="#i-scan"/></svg><span id="scanCamText" data-i18n="openScanner">Open camera scanner</span></button>
       <button class="btn big" id="scanCorners" type="button" data-i18n="crOpen" hidden>Tap the corners</button>
+      <label class="toggle" id="autoScanPick" hidden><input type="checkbox" id="autoScanOn"> <span data-i18n="asToggle">Try Auto Scan (new): walk round the room instead of tapping its corners</span></label>
+      <p class="fine" id="autoScanNote" data-i18n="asPrivacy" hidden>The pictures taken while scanning stay on this phone.</p>
     </div>
   </div>
 </dialog>
