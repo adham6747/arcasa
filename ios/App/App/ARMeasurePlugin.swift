@@ -2095,7 +2095,7 @@ final class ARWalkViewController: ARMeasureViewController {
     private var turnRight: UIButton?
     private var mapView: UIImageView?
     private let marker = UIView(frame: CGRect(x: 0, y: 0, width: 28, height: 28))
-    private static let snap: Float = 45 // degrees: one turn
+    private static let turnStep: Float = 45 // degrees: one turn
     private static let below: Float = 80 // cm: a flat surface at least this far under the phone is taken for the floor
 
     init(room: ARWalkRoom, labels: ARMeasureLabels, finish: @escaping (ARMeasureOutcome) -> Void) {
@@ -2162,7 +2162,7 @@ final class ARWalkViewController: ARMeasureViewController {
         back?.baseBackgroundColor = Self.shade
         back?.baseForegroundColor = lightText
         addButton.configuration = back
-        let right = pill("", background: Self.shade, text: lightText) { [weak self] in self?.turn(-Self.snap) }
+        let right = pill("", background: Self.shade, text: lightText) { [weak self] in self?.turn(-Self.turnStep) }
         right.configuration?.title = nil
         right.configuration?.image = UIImage(systemName: "arrow.clockwise")
         right.configuration?.cornerStyle = .capsule
@@ -2294,7 +2294,7 @@ final class ARWalkViewController: ARMeasureViewController {
     }
 
     override fileprivate func undoTapped() {
-        turn(Self.snap)
+        turn(Self.turnStep)
     }
 
     override fileprivate func addTapped() {
