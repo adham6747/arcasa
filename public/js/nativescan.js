@@ -104,12 +104,14 @@ export async function copyDetails(card, details, toast) {
   toast(t(copied ? "nsCopied" : "nsCopyBox"));
 }
 const detailsBtn = (debug) => (debug ? `<button class="linkbtn" type="button" data-details>${t("nsDetails")}</button>` : "");
+/** Auto Scan's "Save scan file", when the card is given `save`: what the phone measured, for a room that came out wrong. */
+const saveBtn = (save) => (save ? `<p class="fine">${t("asSaveNote")}</p><button class="linkbtn" type="button" data-savescan>${t("asSave")}</button>` : "");
 
 /**
  * What the scan found, before it becomes a room: its name (editable), size, ceiling, doors, windows and furniture,
  * with a switch to keep that furniture in the plan as the user's own pieces.
  */
-export function reviewScan({ raw, room, note = "", debug = false, toast = () => {}, onAdd, onAgain }) {
+export function reviewScan({ raw, room, note = "", debug = false, toast = () => {}, save = null, onAdd, onAgain }) {
   const items = room.items;
   const { card, close } = sheet(t("scCaptured"), `<h2>${t("scCaptured")}</h2>
     <label class="field">${t("roomName")}<input data-name dir="auto" maxlength="40" value="${esc(room.name)}"></label>
@@ -125,6 +127,7 @@ export function reviewScan({ raw, room, note = "", debug = false, toast = () => 
     <button class="btn primary big" type="button" data-add>${t("addRoomBtn")}</button>
     <button class="btn big" type="button" data-again>${t("scAgain")}</button>
     <button class="linkbtn" type="button" data-cancel>${t("scCancel")}</button>
+    ${saveBtn(save)}
     ${detailsBtn(debug)}`, () => close());
   const $ = (s) => card.querySelector(s);
   $("[data-add]").onclick = () => {
@@ -135,15 +138,29 @@ export function reviewScan({ raw, room, note = "", debug = false, toast = () => 
   };
   $("[data-again]").onclick = () => { close(); onAgain(); };
   $("[data-cancel]").onclick = () => close();
+  if (save) $("[data-savescan]").onclick = () => save(card);
   if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, room }, toast);
   $("[data-add]").focus();
+}
+
+/** A scan that found no room: why, with Scan again, and Auto Scan's Save scan file when given `save`. */
+export function reviewNoRoom({ message, save = null, onAgain }) {
+  const { card, close } = sheet(message, `<p class="scannote">${esc(message)}</p>
+    <button class="btn primary big" type="button" data-again>${t("scAgain")}</button>
+    <button class="linkbtn" type="button" data-cancel>${t("close")}</button>
+    ${saveBtn(save)}`, () => close());
+  const $ = (s) => card.querySelector(s);
+  $("[data-again]").onclick = () => { close(); onAgain(); };
+  $("[data-cancel]").onclick = () => close();
+  if (save) $("[data-savescan]").onclick = () => save(card);
+  $("[data-again]").focus();
 }
 
 /**
  * A rescan of a room that already exists: what would change, then Update room or Keep the old one.
  * Updating is the caller's (roomplan.js applyRescan): planned pieces stay where they were.
  */
-export function reviewRescan({ old, raw, room, note = "", debug = false, toast = () => {}, onUpdate }) {
+export function reviewRescan({ old, raw, room, note = "", debug = false, toast = () => {}, save = null, onUpdate }) {
   const c = rescanChanges(old, room);
   // Before and after read left to right in both languages.
   const pair = ([a, b], unit = false) => `<span dir="ltr">${a ?? "–"} → ${unit ? cm(b) : b}</span>`;
@@ -153,13 +170,15 @@ export function reviewRescan({ old, raw, room, note = "", debug = false, toast =
       <dt>${t("scDoors")}</dt><dd class="mono">${pair(c.doors)}</dd><dt>${t("scWindows")}</dt><dd class="mono">${pair(c.windows)}</dd>
       ${room.source === "corners" || room.source === "autoscan" ? "" : `<dt>${t("scFurnFound")}</dt><dd class="mono">${c.found}</dd>`}</dl>
     ${note ? `<p class="fine scannote">${esc(note)}</p>` : ""}
-    <p class="fine">${t(room.source === "corners" || room.source === "autoscan" ? "crRescanNote" : "rsNote")}</p>
+    <p class="fine">${t(room.source !== "corners" && room.source !== "autoscan" ? "rsNote" : (old.items || []).some((i) => i.scanned) ? "crRescanGone" : "crRescanNote")}</p>
     <button class="btn primary big" type="button" data-update>${t("rsUpdate")}</button>
     <button class="btn big" type="button" data-keepold>${t("rsKeepOld")}</button>
+    ${saveBtn(save)}
     ${detailsBtn(debug)}`, () => close());
   const $ = (s) => card.querySelector(s);
   $("[data-update]").onclick = () => { close(); onUpdate(); };
   $("[data-keepold]").onclick = () => close();
+  if (save) $("[data-savescan]").onclick = () => save(card);
   if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, room }, toast);
   $("[data-update]").focus();
 }

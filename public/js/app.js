@@ -6,8 +6,8 @@ import { api, session, LS, publicOrigin, isNativeApp } from "./api.js";
 import { repo, createSaver, signedIn, unsaved, guestHomes, GUEST, cacheHome, cachedHome } from "./homes.js";
 import { t, count, AED, cm, m2, num, fmtDate, pName, styleName, catName, colourName, roomTypeName, retailer, issueText, applyStatic, setLang, lang, isAr } from "./i18n.js";
 import { openScanner } from "./scanner.js";
-import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, debugOn } from "./nativescan.js";
-import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound, measureModes, measuringInBrowser, stepInside, canAutoScan, autoScan } from "./measuretools.js";
+import { canRoomPlan, runRoomPlan, reviewScan, reviewRescan, reviewNoRoom, debugOn } from "./nativescan.js";
+import { canMeasure, setUpMeasure, tapRoom, reviewTapped, tryBox, reviewBox, measureDoor, measureRound, measureModes, measuringInBrowser, stepInside, canAutoScan, autoScan, saveScanFile } from "./measuretools.js";
 import { copyPiece, applyRescan } from "./roomplan.js";
 import { onTextureLoad } from "./models.js";
 import { openFinish } from "./finishdlg.js";
@@ -1563,17 +1563,24 @@ async function cornerScan(old = null) {
     onAdd: (r) => (old ? reviewRescan({ ...opts, old, room: r, onUpdate: () => updateScannedRoom(old.id, r) }) : placeScannedRoom(r)) });
 }
 /**
- * An Auto Scan: a new room, or `old` again. It finds no furniture yet, and a ceiling it didn't see isn't a missing one:
- * a room scanned again keeps both. A side of the room it never saw is pointed out on the review card.
+ * An Auto Scan: a new room, or `old` again. It finds no furniture yet, so a room scanned again loses the furniture an
+ * earlier scan found, as a LiDAR rescan replaces it; pieces the user placed stay. A ceiling it didn't see isn't a missing
+ * one: the old height stays. A side of the room it never saw is pointed out on the review card. Either way, what the
+ * phone measured can be saved as a file (Save scan file), for a room that came out wrong to be looked into.
  */
 async function walkScan(old = null) {
   let res;
   try { res = await autoScan(); }
   catch (e) { sfx.warn(); toast(t("nsFailed", { msg: e.message })); return; }
   if (!res) return; // cancelled
-  if (!res.room) { sfx.warn(); toast(t("asNoRoom")); return; }
-  const room = old ? { ...res.room, name: old.name, items: old.items.filter((i) => i.scanned), ...(!res.room.h && old.h && { h: old.h }) } : res.room;
-  const opts = { ...res, room, note: res.closed ? "" : t("asOpenSide"), debug: debugOn(), toast };
+  if (!res.room) {
+    sfx.warn();
+    reviewNoRoom({ message: t("asNoRoom"), save: (card) => saveScanFile(card, res, toast), onAgain: () => walkScan(old) });
+    return;
+  }
+  const room = old ? { ...res.room, name: old.name, ...(!res.room.h && old.h && { h: old.h }) } : res.room;
+  const save = (card) => saveScanFile(card, { raw: res.raw, room }, toast);
+  const opts = { ...res, room, note: res.closed ? "" : t("asOpenSide"), debug: debugOn(), toast, save };
   if (old) reviewRescan({ ...opts, old, onUpdate: () => updateScannedRoom(old.id, room) });
   else reviewScan({ ...opts, onAdd: placeScannedRoom, onAgain: () => walkScan() });
 }

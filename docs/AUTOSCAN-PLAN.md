@@ -166,7 +166,7 @@ Keep the tap-corners tool as "Fix a wall" inside the editor for the rare case th
 
 ---
 
-## 9. Status: steps 1 and 2 (December 2026)
+## 9. Status: steps 1 and 2 (December 2026), and shaped rooms after the first phone test
 
 Built, not yet tried on a real phone. The iPhone part compiles only on the GitHub build, so it's unchecked until a push.
 
@@ -183,7 +183,35 @@ Built, not yet tried on a real phone. The iPhone part compiles only on the GitHu
   corner tool.
 - **Walls:** the main direction comes from the points' histogram. Lines within 8° of it are squared up; others (a
   chamfer, a bay) are kept if they're at least a metre long. A line needs 40 cm of wall seen in one stretch, so stray
-  points don't make walls.
+  points don't make walls. Since the first phone test (shaped rooms came out as rectangles), what counts as wall is
+  scaled to each scan and shorter walls count where they belong (next point).
+- **Shaped rooms (December 2026, after the first phone test):**
+  - *Scaled to the scan.* A stretch of wall has to be at least 35% as dense as the scan's clearest walls (feature points
+    only), or be mostly covered by ARKit's wall patches, which count however few points are on them. Where the points
+    are far apart, the gap that still counts as one wall grows with them (30 to 90 cm).
+  - *A wall, not a blob.* Most of the points near a line, away from its ends, have to be on it (65%; for a long wall,
+    counting only the room's side of it, as things seen through a door are behind it). A lamp or a plant is a blob.
+    A square line whose points drift across it by more than 4.5° is a piece of a wall at an angle, which is then found
+    whole.
+  - *Short walls.* A wall from 15 cm long counts when both its ends meet other walls (a pillar's sides, a recess's
+    returns). Where one wall's seen part ends and a parallel one's starts, with the room on the same side of both, the
+    short wall between them is added even if it wasn't seen (placed by the points between them, else where the inner of
+    the two was last seen).
+  - *Angled entrances.* From 25 cm long when both ends meet walls, or from 15 cm when it cuts off a corner nobody saw
+    (an entrance seen only in its middle, its door open in front of it). The search for them skips blobs, and fits
+    their direction to the points on them.
+  - *Measured with* `scripts/autoscan-bench.mjs`: 53 rooms (rectangles from 2.2 m to 10 m, recesses 18 to 100 cm deep,
+    steps, boxed corners, angled entrances with and without a door, L, U, a bay, a trapezoid, a vestibule), each
+    scanned five ways (dense, normal and sparse points, sparse points with wall patches, wall patches alone), 12 scans
+    of each: 3,180 scans. Right (same corners, each within 6 cm): 30% before, 62% after. By shape: recesses 19% → 53%,
+    angled entrances 21% → 57%, steps 29% → 64%, boxed corners 26% → 59%, the trapezoid 7% → 68%, rectangles 66% →
+    81%. By scan: dense 54% → 89%, normal 36% → 68%, sparse 6% → 38% (closed 14% → 93%), wall patches with few points
+    23% → 54%. What's left wrong is mostly sparse scans that missed a feature altogether, and the U, bay and vestibule
+    (53%, 35%, 27%).
+- **Save scan file:** the Auto Scan review cards (and the card when no room was found) can save what the phone
+  measured as a JSON file through the share sheet (`ARMeasure.shareFile`), without the pictures. Run
+  `node scripts/autoscan-bench.mjs --files <folder>` on saved files to see what the current `autoscan.js` makes of
+  them; add `"truth": [[x, z], ...]` (the real corners, in the scan's frame) to score one.
 - **Furniture:** a wardrobe front with a taller wall behind it isn't a wall. A **full-height** built-in wardrobe still
   looks like one: the room comes out smaller by its depth.
 - **Closing the outline:** the walls cut the floor into pieces; the room is the pieces round where the phone walked,

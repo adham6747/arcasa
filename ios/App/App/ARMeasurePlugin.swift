@@ -33,6 +33,9 @@ import Capacitor
 ///     sends back. It resolves with the same and { mode, covered, keyframes: { count, folder }, source, lidar }.
 ///     The other modes resolve with { mode, points: [{ x, y, z, on }], floorY, source, lidar }, in centimetres with y up;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
+///   Capacitor.Plugins.ARMeasure.shareFile({ name, text })  -> { shared: Bool }
+///     The share sheet, with `text` as a file called `name`: to save it to Files or send it on. Auto Scan's "Save scan
+///     file" uses it, so a scan that came out wrong can be looked at on a computer.
 @objc(ARMeasurePlugin)
 public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ARMeasurePlugin"
@@ -40,7 +43,8 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "isSupported", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "measure", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "autoscanView", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "autoscanView", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func isSupported(_ call: CAPPluginCall) {
@@ -123,6 +127,47 @@ public class ARMeasurePlugin: CAPPlugin, CAPBridgedPlugin {
             let seen = ARAutoScanView(walls: walls, outline: outline, gaps: gaps, closed: closed, time: CACurrentMediaTime())
             (self?.bridge?.viewController?.presentedViewController as? ARAutoScanViewController)?.receive(seen)
             call.resolve()
+        }
+    }
+
+    /// The share sheet with one file: `text` written to a file called `name` in the app's temporary folder, which goes
+    /// once the sheet closes. Resolves with whether the user saved or sent it.
+    @objc func shareFile(_ call: CAPPluginCall) {
+        guard let text = call.getString("text") else {
+            call.reject("There's nothing to save.")
+            return
+        }
+        // Only a plain file name: no folders.
+        let given = (call.getString("name") ?? "").components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: "-")
+        let name = given.isEmpty ? "arcasa.json" : given
+        DispatchQueue.main.async { [weak self] in
+            guard var top = self?.bridge?.viewController else {
+                call.reject("The file couldn't be saved.")
+                return
+            }
+            while let shown = top.presentedViewController { top = shown }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            do {
+                try text.write(to: url, atomically: true, encoding: .utf8)
+            } catch {
+                call.reject("The file couldn't be saved.")
+                return
+            }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            var answered = false
+            sheet.completionWithItemsHandler = { _, completed, _, _ in
+                guard !answered else { return }
+                answered = true
+                try? FileManager.default.removeItem(at: url)
+                call.resolve(["shared": completed])
+            }
+            // On an iPad the sheet is a popover, which has to point at something: the middle of the screen.
+            if let pop = sheet.popoverPresentationController {
+                pop.sourceView = top.view
+                pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+                pop.permittedArrowDirections = []
+            }
+            top.present(sheet, animated: true)
         }
     }
 

@@ -252,8 +252,9 @@ export function reviewTapped({ raw, tapped, old = null, debug = false, toast = (
     if (!room) return;
     const name = old ? old.name : $("[data-name]").value.trim().slice(0, 40) || room.name;
     close();
-    // Tapping corners finds no furniture, and a skipped ceiling isn't a missing one: a room measured again keeps both.
-    onAdd({ ...room, name, ...(old && { items: old.items.filter((i) => i.scanned), ...(!room.h && old.h && { h: old.h }) }) });
+    // A skipped ceiling isn't a missing one: a room measured again keeps its height. Tapping corners finds no furniture,
+    // so the furniture an earlier scan found goes, as a LiDAR rescan replaces it (applyRescan); pieces the user placed stay.
+    onAdd({ ...room, name, ...(old && !room.h && old.h && { h: old.h }) });
   };
   $("[data-again]").onclick = () => { close(); onAgain(); };
   $("[data-cancel]").onclick = () => close();
@@ -286,6 +287,42 @@ export async function autoScan() {
   } finally {
     if (listening) listening.remove();
   }
+}
+
+/**
+ * Saves what an Auto Scan measured, and the room made from it, as a file: the iPhone app's share sheet, so it can go to
+ * Files or a computer and a room that came out wrong can be looked into (tuning autoscan.js on real scans). Not the
+ * pictures: those stay on the phone. An older app without the share sheet copies it instead, as Scan details does.
+ */
+export async function saveScanFile(card, { raw, room }, toast) {
+  const { keyframes, ...seen } = raw || {};
+  const at = new Date(), stamp = at.toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  const name = `arcasa-autoscan-${stamp}.json`;
+  const text = JSON.stringify({ arcasa: "autoscan", version: 1, saved: at.toISOString(), raw: seen, room: room || null });
+  const p = plugin();
+  if (p && typeof p.shareFile === "function") {
+    try {
+      const { shared } = await p.shareFile({ name, text });
+      if (shared) toast(t("asSaved"));
+      return;
+    } catch (e) {
+      const missing = (e && e.code === "UNIMPLEMENTED") || /not implemented/i.test((e && e.message) || "");
+      if (!missing) { toast(t("asSaveFailed")); return; }
+    }
+  }
+  if (!p) {
+    // The website (only ever in a test, as Auto Scan is the app's): a download.
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(t("asSaved"));
+    return;
+  }
+  copyDetails(card, { raw: seen, room }, toast);
 }
 
 /* ---------- a door or a lift, for the delivery check ---------- */

@@ -22,11 +22,26 @@ export const BAND = 190; // cm above the floor: furniture stops below this, the 
 const TOL = 5; // cm: how far a point can be off its wall
 const CELL = 2; // cm: the grid the points are gathered on, seen from above
 const JOIN = 30; // cm: seen parts of one wall closer than this count as seen all the way
+const JOIN_MOST = 90; // cm: as far as that goes where the points are few and far between
 const MIN_RUN = 40; // cm of a wall seen in one stretch before it counts as one
-const MIN_WEIGHT = 10; // that many points on it (an upright plane counts more)
+const SHORT_RUN = 15; // cm: a shorter wall still counts when it joins two others, as a column's side does
+const DENSE = 0.35; // a stretch of wall has to be at least this dense, against the scan's clearest walls
+const PATCHED = 0.2; // or have this much weight of ARKit's wall patches on it per cm (one patch along it gives 0.4–0.75)
+const LEAST_WEIGHT = 3; // and weigh at least this (three points; an upright plane counts more)
+const THIN = 0.65; // of the spots near a wall's line, at least this share is on it: a lamp or a plant is a blob, not a line
+const THIN_SHORT = 0.75; // and more for a short one, where a few spots decide it
+const SHORT_STEP = 120; // cm: how deep a step can be when its inner half is a short wall
+const STEP_GAP = 120; // cm: how far apart the seen ends of a stepped wall's two halves can be
+const LEANS = 4.5 * RAD; // a square line whose spots drift across it at more than this is a piece of a wall at an angle
+// (a wall at up to SNAP is squared up all the same, by the search for walls at an angle, which finds it whole)
+const LEAN_SURE = 1; // how sure of a lean, in its uncertainties, away from a line's ends
 const MERGE = 15; // cm: two parallel walls closer than this are one
 const SNAP = 8; // degrees: a wall this close to the room's main directions is squared up to them
-const ANGLED_RUN = 100; // cm: a wall at an angle has to be seen this long in one stretch to be kept
+const ANGLED_RUN = 100; // cm: a wall at an angle seen this long in one stretch is kept
+const ANGLED_SHORT = 25; // cm: a shorter one only when it joins two other walls, as an angled entrance does
+const MEETS = 40; // cm: how near a wall's seen end has to come to another wall for the two to meet
+const BRIDGE = 120; // cm: how far a short angled wall's seen stretch can be from the unseen corner it cuts off
+const STEP_MOST = 250; // cm: two parallel walls this far apart, one ending where the other starts, are joined by a wall
 const IN_FRONT = 150; // cm: a line this close in front of a taller wall, along it, is furniture against that wall
 const TALLER = 15; // cm: how much higher the wall behind has to be seen
 const ROOMY = 0.0005; // a little for every cm² of floor, so when two outlines cost the same the bigger room wins
@@ -81,12 +96,13 @@ function evidence(raw) {
     box = [Math.min(...xs) - REACH, Math.max(...xs) + REACH, Math.min(...zs) - REACH, Math.max(...zs) + REACH];
   }
   const grid = new Map();
-  const add = (x, z, w, top) => {
+  const add = (x, z, w, top, plane = false) => {
     if (box && (x < box[0] || x > box[1] || z < box[2] || z > box[3])) return;
     const key = (Math.floor(x / CELL) + 5e5) * 1e6 + (Math.floor(z / CELL) + 5e5);
     let c = grid.get(key);
-    if (!c) grid.set(key, (c = { x: 0, z: 0, w: 0, top: -Infinity }));
+    if (!c) grid.set(key, (c = { x: 0, z: 0, w: 0, pw: 0, top: -Infinity }));
     c.x += x * w; c.z += z * w; c.w += w; c.top = Math.max(c.top, top);
+    if (plane) c.pw += w;
   };
   for (let i = 0; i + 2 < P.length; i += 3) {
     const x = P[i], y = P[i + 1], z = P[i + 2];
@@ -98,9 +114,10 @@ function evidence(raw) {
     if (!w || !Array.isArray(a) || !Array.isArray(b) || ![a[0], a[1], b[0], b[1]].every(fin)) continue;
     if (pl.kind === "none" && !(fin(pl.y1) && pl.y1 >= floor + 150)) continue; // low and unnamed: the side of a piece
     const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)), top = fin(pl.y1) ? pl.y1 - floor : height;
-    for (let k = 0; k <= n; k++) add(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, w, top);
+    for (let k = 0; k <= n; k++) add(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, w, top, true);
   }
-  const cells = [...grid.values()].map((c) => ({ x: c.x / c.w, z: c.z / c.w, w: c.w, top: c.top }));
+  // pw: how much of a spot's weight is ARKit's wall patches, which count as wall however few points are on them.
+  const cells = [...grid.values()].map((c) => ({ x: c.x / c.w, z: c.z / c.w, w: c.w, pw: c.pw, top: c.top }));
   return { floor, height, sure, cells, trail };
 }
 
@@ -139,40 +156,123 @@ export function mainDirection(cells) {
 }
 
 /**
- * A wall's line: n·p = c, with d along it. cover is what was seen of it, as [from, to] along d; long its longest stretch
- * seen with at least `need` worth of spots in it (a few stray spots in a row aren't a wall); top how high up it was seen
- * (most of its spots are lower), in cm above the floor.
+ * A wall's line: n·p = c, with d along it. cover is what was seen of it, as [from, to] along d, with the weight of the
+ * spots in each stretch and whether that stretch is dense enough to be wall (valid); best is the longest valid stretch,
+ * long its length. thin and thinRoom say how much it looks like a wall rather than a blob, lean how much its spots
+ * drift across it; top is how high up it was seen (most of its spots are lower), in cm above the floor. `scale` is how
+ * densely this scan saw its walls, from findLines.
  */
-function measureLine(pts, n, c, need = MIN_WEIGHT) {
+function measureLine(pts, n, c, scale = PLAIN) {
   const d = [n[1], -n[0]], along = [], tops = [];
-  let w = 0;
+  let w = 0, pw = 0;
   for (const p of pts) {
     if (Math.abs(n[0] * p.u + n[1] * p.v - c) > TOL) continue;
-    along.push([d[0] * p.u + d[1] * p.v, p.w]);
+    along.push([d[0] * p.u + d[1] * p.v, p.w, p.pw || 0]);
     tops.push(p.top);
     w += p.w;
+    pw += p.pw || 0;
   }
   tops.sort((a, b) => a - b);
   along.sort((a, b) => a[0] - b[0]);
-  const cover = [], weight = [];
-  for (const [a, pw] of along) {
-    const last = cover[cover.length - 1];
-    if (last && a - CELL / 2 - last[1] <= JOIN) { last[1] = Math.max(last[1], a + CELL / 2); weight[weight.length - 1] += pw; }
-    else { cover.push([a - CELL / 2, a + CELL / 2]); weight.push(pw); }
+  const cover = [], weight = [], patch = [];
+  for (const [a, aw, apw] of along) {
+    const last = cover[cover.length - 1], k = weight.length - 1;
+    if (last && a - CELL / 2 - last[1] <= scale.join) { last[1] = Math.max(last[1], a + CELL / 2); weight[k] += aw; patch[k] += apw; }
+    else { cover.push([a - CELL / 2, a + CELL / 2]); weight.push(aw); patch.push(apw); }
   }
-  return { n, c, d, cover, run: cover.reduce((t, [lo, hi]) => t + hi - lo, 0),
-    long: cover.reduce((m, [lo, hi], i) => (weight[i] >= need ? Math.max(m, hi - lo) : m), 0),
-    top: tops.length ? tops[Math.floor(tops.length * 0.8)] : 0, w };
+  // Its stretches dense enough to be wall (a few stray spots in a row aren't one), and the longest of them. ARKit's
+  // wall patches over much of a stretch make it wall; else its points have to be nearly as dense as on the clearest.
+  const valid = cover.map(([lo, hi], i) => weight[i] >= LEAST_WEIGHT
+    && (patch[i] >= PATCHED * (hi - lo) || weight[i] - patch[i] >= DENSE * scale.D * (hi - lo)));
+  let long = 0, best = null;
+  cover.forEach(([lo, hi], i) => { if (valid[i] && hi - lo > long) { long = hi - lo; best = [lo, hi]; } });
+  // How thin it is there, away from its ends (where the walls it meets are): the share of the spots near it on it. And
+  // it has to be seen there too, not only where it crosses the walls at its ends. thinRoom counts only the room's side
+  // of it, where that's clear: what's seen beyond a long wall (through a door, a window) isn't the wall's business.
+  let thin = 0, thinRoom = 0, lean = 0;
+  if (best) {
+    const m0 = best[0] + 0.2 * long, m1 = best[1] - 0.2 * long, side = sideOf({ n, c, d, best }, scale.inside || []);
+    let on = 0, near = 0, beyond = 0;
+    const all = drift(), mid = drift();
+    for (const p of pts) {
+      const o = n[0] * p.u + n[1] * p.v - c, t = d[0] * p.u + d[1] * p.v;
+      if (Math.abs(o) <= TOL && t >= best[0] && t <= best[1]) all.add(t, o, p.w);
+      if (Math.abs(o) > 4 * TOL || t < m0 || t > m1) continue;
+      near += p.w;
+      if (Math.abs(o) <= TOL) { on += p.w; mid.add(t, o, p.w); }
+      else if (side && Math.sign(o) !== side) beyond += p.w;
+    }
+    const seen = on >= Math.max(1, DENSE * scale.D * (m1 - m0));
+    thin = near && seen ? on / near : 0;
+    thinRoom = near && seen ? on / (near - beyond) : 0;
+    // How its spots drift across it: along all its stretch, and (as clearly as a few spots can show it) away from its
+    // ends, where the spots of the walls it meets can hide a drift.
+    lean = Math.max(all.lean(0), mid.lean(LEAN_SURE));
+  }
+  // How far apart its points usually are (the wall patches' samples aren't points: they're 4 cm apart whatever was seen).
+  const spots = along.filter(([, aw, apw]) => aw > apw), gaps = [];
+  for (let i = 1; i < spots.length; i++) gaps.push(spots[i][0] - spots[i - 1][0]);
+  const k = (f) => (along.length ? along[Math.min(along.length - 1, Math.floor(along.length * f))][0] : 0);
+  return { n, c, d, cover, valid, weight, join: scale.join, run: cover.reduce((t, [lo, hi]) => t + hi - lo, 0), long, best, thin, thinRoom, lean,
+    top: tops.length ? tops[Math.floor(tops.length * 0.8)] : 0, w, pw, gap: median(gaps), spread: k(0.95) - k(0.05) };
+}
+const PLAIN = { join: JOIN, D: 0, inside: [] };
+const FAR_APART = { ...PLAIN, join: JOIN_MOST };
+
+/**
+ * How spots drift across a line along it, by least squares: lean(k) is the angle of the drift, less k times how
+ * uncertain it is, so a few spots on a short wall don't seem to lean by chance.
+ */
+function drift() {
+  let sw = 0, st = 0, so = 0, stt = 0, sto = 0, soo = 0;
+  return {
+    add(t, o, w) { sw += w; st += t * w; so += o * w; stt += t * t * w; sto += t * o * w; soo += o * o * w; },
+    lean(k) {
+      if (sw < 4) return 0;
+      const vt = stt / sw - (st / sw) ** 2;
+      if (vt <= 1) return 0;
+      const slope = (sto / sw - (st / sw) * (so / sw)) / vt, vo = soo / sw - (so / sw) ** 2;
+      const err = Math.sqrt(Math.max(0, vo - slope * slope * vt) / (vt * Math.max(1, sw - 2)));
+      return Math.atan(Math.max(0, Math.abs(slope) - k * err));
+    },
+  };
+}
+
+/**
+ * Which side of L the room is on near its stretch of wall (1 or -1), from where the phone went there; 0 when that
+ * isn't clear, as for a line across the middle of the room.
+ */
+function sideOf(L, inside) {
+  const [s0, s1] = L.best || [-Infinity, Infinity];
+  let sum = 0, count = 0;
+  for (const [u, v] of inside) {
+    const t = L.d[0] * u + L.d[1] * v, o = L.n[0] * u + L.n[1] * v - L.c;
+    if (t < s0 - 50 || t > s1 + 50 || Math.abs(o) > 400) continue;
+    sum += Math.sign(o); count++;
+  }
+  return count && Math.abs(sum) >= 0.6 * count ? Math.sign(sum) : 0;
+}
+
+/** Of these spots, the ones in the heaviest run along d, where no two in a row are more than `join` apart. */
+function heaviestRun(spots, d, join) {
+  const at = spots.map((r) => [d[0] * r.u + d[1] * r.v, r]).sort((a, b) => a[0] - b[0]);
+  let best = [], bestW = 0, run = [], w = 0;
+  at.forEach(([t, r], i) => {
+    if (i && t - at[i - 1][0] > join) { run = []; w = 0; }
+    run.push(r); w += r.w;
+    if (w > bestW) { bestW = w; best = run; }
+  });
+  return best;
 }
 
 /** The line at offset c0 along n, moved to the middle of the spots on it. */
-function lineAt(pts, n, c0) {
+function lineAt(pts, n, c0, scale) {
   let sw = 0, sc = 0;
   for (const p of pts) {
     const o = n[0] * p.u + n[1] * p.v;
     if (Math.abs(o - c0) <= TOL) { sw += p.w; sc += o * p.w; }
   }
-  return sw ? measureLine(pts, n, sc / sw) : null;
+  return sw ? measureLine(pts, n, sc / sw, scale) : null;
 }
 
 /** Where along one direction the spots pile up: the tops of a smoothed histogram, biggest first. */
@@ -203,68 +303,226 @@ function seeded(seed) {
   };
 }
 
-const counts = (L) => L.long >= MIN_RUN && L.w >= MIN_WEIGHT;
+const median = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
 const onLine = (L, p, off) => {
   if (Math.abs(L.n[0] * p.u + L.n[1] * p.v - L.c) > off) return false;
-  const s = L.d[0] * p.u + L.d[1] * p.v;
-  return L.cover.some(([lo, hi]) => s >= lo - JOIN && s <= hi + JOIN);
+  const s = L.d[0] * p.u + L.d[1] * p.v, j = L.join || JOIN;
+  return L.cover.some(([lo, hi]) => s >= lo - j && s <= hi + j);
 };
+const parallel = (A, B) => Math.abs(A.n[0] * B.n[0] + A.n[1] * B.n[1]) > 0.999;
+/** Where two lines cross, or null when they nearly run the same way. */
+function cross(A, B) {
+  const det = A.n[0] * B.n[1] - A.n[1] * B.n[0];
+  if (Math.abs(det) < 0.05) return null;
+  return [(A.c * B.n[1] - B.c * A.n[1]) / det, (A.n[0] * B.c - B.n[0] * A.c) / det];
+}
+const alongOf = (L, p) => L.d[0] * p[0] + L.d[1] * p[1];
+const nearCover = (L, s, by) => L.cover.some(([lo, hi]) => s >= lo - by && s <= hi + by);
+/**
+ * Whether both ends of L's stretch of wall come up to other walls, seen where they meet it: L joins them. Only that
+ * stretch: a line across the room picks up a spot or two on every wall it crosses, which doesn't make it a wall.
+ */
+function joins(L, others) {
+  if (!L.best) return false;
+  const [s0, s1] = L.best;
+  const meets = (end, dir) => others.filter((M) => {
+    if (M === L || parallel(L, M)) return false;
+    const X = cross(L, M);
+    if (!X) return false;
+    const off = (alongOf(L, X) - end) * dir; // how far past the seen end the other wall is
+    return off >= -10 && off <= MEETS && nearCover(M, alongOf(M, X), MEETS);
+  });
+  const a = meets(s0, -1), b = meets(s1, 1);
+  return a.some((M) => b.some((K) => K !== M));
+}
+/**
+ * Whether L, a wall at an angle, bridges a corner nobody saw: past each end of its stretch it meets a wall that was
+ * seen up to somewhere near there but not where L meets it. An angled entrance seen only in its middle.
+ */
+function bridges(L, others) {
+  if (!L.best) return false;
+  const [s0, s1] = L.best;
+  const meets = (end, dir) => others.filter((M) => {
+    if (M === L || parallel(L, M)) return false;
+    const X = cross(L, M);
+    if (!X) return false;
+    const off = (alongOf(L, X) - end) * dir;
+    if (off < -10 || off > BRIDGE) return false;
+    const t = alongOf(M, X), seen = M.cover.filter((iv, k) => M.valid[k]);
+    return !seen.some(([lo, hi]) => t > lo + 10 && t < hi - 10) && seen.some(([lo, hi]) => t >= lo - BRIDGE && t <= hi + BRIDGE);
+  });
+  const a = meets(s0, -1), b = meets(s1, 1);
+  return a.some((M) => b.some((K) => K !== M));
+}
+/** The line n·p = c with n pointing the positive way, so walls that run the same way compare easily. */
+const upright = (n, c) => (n[0] < -1e-9 || n[1] < -1e-9 ? [[-n[0] || 0, -n[1] || 0], -c] : [n, c]);
 
 /**
  * The walls, as lines in the room's own frame: turned by -phi, so u runs along the main direction and v across it.
- * First the walls that run either main way, from where the spots pile up; then, from what's left, any long wall at an
- * angle. One a few degrees off the main ways is squared up to them.
+ * What counts as wall is scaled to the scan: a stretch has to be nearly as dense as the scan's clearest walls (or be
+ * covered by ARKit's wall patches), thin like a wall rather than a blob, and not drift across its line.
+ * First the walls that run either main way, from where the spots pile up; short ones only where they join two others.
+ * Then, from what's left, walls at an angle: long ones, short ones joining two walls, or short ones cutting off a
+ * corner nobody saw (an angled entrance seen only in its middle). One a few degrees off the main ways is squared up to
+ * them. Last, where a wall steps in or out (one ends where a parallel one starts, with the room on the same side of
+ * both), the short wall between them, whether or not it was seen. `inside` is where the phone went, in the same frame.
  */
-export function findLines(cells, phi) {
+export function findLines(cells, phi, inside = []) {
   const c = Math.cos(phi), s = Math.sin(phi);
-  const pts = cells.map((p) => ({ u: p.x * c + p.z * s, v: p.z * c - p.x * s, w: p.w, top: fin(p.top) ? p.top : 0 }));
+  const pts = cells.map((p) => ({ u: p.x * c + p.z * s, v: p.z * c - p.x * s, w: p.w, pw: p.pw || 0, top: fin(p.top) ? p.top : 0 }));
   if (pts.length < 2) return [];
-  const lines = [];
-  const parallelNear = (L) => lines.some((M) => Math.abs(M.n[0] * L.n[0] + M.n[1] * L.n[1]) > 0.999 && Math.abs(M.c * (M.n[0] * L.n[0] + M.n[1] * L.n[1]) - L.c) < MERGE);
+  const found = [];
   for (const n of [[0, 1], [1, 0]]) {
     const offs = pts.map((p) => n[0] * p.u + n[1] * p.v);
-    for (const at of piles(offs, pts.map((p) => p.w))) {
-      const L = lineAt(pts, n, at);
-      if (L && counts(L) && !parallelNear(L)) lines.push(L);
-    }
+    for (const at of piles(offs, pts.map((p) => p.w))) { const L = lineAt(pts, n, at, PLAIN); if (L) found.push(L); }
   }
-  // What no wall so far explains: a long wall at an angle, found by trying lines through pairs of spots.
+  // This scan's clearest walls, the ones most spots are on: how densely a wall is seen, and how far apart its spots
+  // usually are. A stretch of wall has to be nearly as dense, and where the spots are sparse a longer gap is still wall.
+  // Only lines that look like walls (thin) and weigh about as much as the heaviest: not lines through stray spots.
+  // Points only: the wall patches count by themselves. When hardly any wall shows up, the spots may just be far apart:
+  // then they're looked at again, joined across longer gaps.
+  const clearOf = (lines) => {
+    const thinOnes = lines.filter((L) => L.spread >= 100 && L.thin >= THIN && L.w - L.pw > 0).sort((a, b) => (b.w - b.pw) - (a.w - a.pw));
+    return thinOnes.filter((L) => L.w - L.pw >= Math.max(LEAST_WEIGHT * 2, 0.3 * (thinOnes[0].w - thinOnes[0].pw))).slice(0, 6);
+  };
+  let clear = clearOf(found);
+  if (clear.length < 2) clear = clearOf(found.map((L) => measureLine(pts, L.n, L.c, FAR_APART)));
+  const scale = clear.length
+    ? { D: median(clear.map((L) => (L.w - L.pw) / L.spread)), join: Math.min(JOIN_MOST, Math.max(JOIN, 3 * median(clear.map((L) => L.gap)))), inside }
+    : { ...PLAIN, inside };
+  const need = Math.max(LEAST_WEIGHT, DENSE * scale.D * MIN_RUN);
+  const lines = [];
+  const parallelNear = (L) => lines.some((M) => parallel(M, L) && Math.abs(M.c * (M.n[0] * L.n[0] + M.n[1] * L.n[1]) - L.c) < MERGE);
+  const measured = found.map((L) => measureLine(pts, L.n, L.c, scale)).sort((a, b) => b.w - a.w);
+  for (const L of measured) if (L.long >= MIN_RUN && L.thinRoom >= THIN && L.lean <= LEANS && !parallelNear(L)) lines.push(L);
+  // Short ones: kept if they join two walls, or held back in case they turn out to be one half of a stepped wall.
+  const maybe = [];
+  for (const L of measured) {
+    if (!(L.long >= SHORT_RUN && L.long < MIN_RUN && L.thin >= THIN && L.lean <= LEANS) || parallelNear(L)) continue;
+    if (joins(L, lines)) lines.push(L); else if (L.thin >= THIN_SHORT) maybe.push(L);
+  }
+
+  // What no wall so far explains: walls at an angle, found by trying lines through pairs of spots.
   let rest = pts.filter((p) => !lines.some((L) => onLine(L, p, TOL * 1.5)));
   const rnd = seeded(7);
-  for (let round = 0; round < 4 && rest.length >= 20; round++) {
+  for (let round = 0; round < 8 && rest.length >= 6; round++) {
+    // Scored by the spots on it less those just beside it: a line through a blob (a light, a plant) scores nothing.
     let best = null;
-    for (let it = 0; it < 300; it++) {
+    for (let it = 0; it < 500; it++) {
       const p = rest[Math.floor(rnd() * rest.length)], q = rest[Math.floor(rnd() * rest.length)];
       const du = q.u - p.u, dv = q.v - p.v, len = Math.hypot(du, dv);
-      if (len < 50) continue;
+      if (len < 20 || len > 250) continue;
       const n = [-dv / len, du / len], c0 = n[0] * p.u + n[1] * p.v;
-      let w = 0;
-      for (const r of rest) if (Math.abs(n[0] * r.u + n[1] * r.v - c0) <= TOL) w += r.w;
-      if (!best || w > best.w) best = { n, c0, w };
+      let w = 0, side = 0;
+      for (const r of rest) {
+        const o = Math.abs(n[0] * r.u + n[1] * r.v - c0);
+        if (o <= TOL) w += r.w; else if (o <= 3 * TOL) side += r.w;
+      }
+      const score = w - side;
+      if (!best || score > best.score) best = { n, c0, w, score };
     }
-    if (!best) break;
-    // The best line through its own spots (weighted least squares across it).
-    const on = rest.filter((r) => Math.abs(best.n[0] * r.u + best.n[1] * r.v - best.c0) <= TOL);
-    let W = 0, mu = 0, mv = 0;
-    for (const r of on) { W += r.w; mu += r.u * r.w; mv += r.v * r.w; }
-    mu /= W; mv /= W;
-    let suu = 0, suv = 0, svv = 0;
-    for (const r of on) { const a = r.u - mu, b = r.v - mv; suu += a * a * r.w; suv += a * b * r.w; svv += b * b * r.w; }
-    const th = 0.5 * Math.atan2(2 * suv, suu - svv), deg = ((((th / RAD) % 90) + 90) % 90);
-    let L;
+    if (!best || best.score < need) break;
+    // The best line through its own spots (weighted least squares across it), fitted again to the spots on that, a
+    // few times: two spots a few cm apart only give its direction roughly. Only its heaviest run of spots, as stray
+    // spots far along the line would tilt it.
+    let fn = best.n, fc = best.c0, mu = 0, mv = 0, th = 0;
+    for (let k = 0; k < 4; k++) {
+      const on = heaviestRun(rest.filter((r) => Math.abs(fn[0] * r.u + fn[1] * r.v - fc) <= TOL), [fn[1], -fn[0]], scale.join);
+      let W = 0, u0 = 0, v0 = 0;
+      for (const r of on) { W += r.w; u0 += r.u * r.w; v0 += r.v * r.w; }
+      if (!W) break;
+      mu = u0 / W; mv = v0 / W;
+      let suu = 0, suv = 0, svv = 0;
+      for (const r of on) { const a = r.u - mu, b = r.v - mv; suu += a * a * r.w; suv += a * b * r.w; svv += b * b * r.w; }
+      th = 0.5 * Math.atan2(2 * suv, suu - svv);
+      fn = [-Math.sin(th), Math.cos(th)]; fc = fn[0] * mu + fn[1] * mv;
+    }
+    // Then the direction, within a few degrees, that puts the most spots nearby closest to it: a short wall's spots
+    // are too few for least squares to give its direction well.
+    {
+      const near = rest.filter((r) => Math.hypot(r.u - mu, r.v - mv) <= 80);
+      let top = -1, pick = th;
+      for (let k = -16; k <= 16; k++) {
+        const a = th + (k * 0.5 * RAD), m = [-Math.sin(a), Math.cos(a)], c1 = m[0] * mu + m[1] * mv;
+        let w = 0;
+        for (const r of near) if (Math.abs(m[0] * r.u + m[1] * r.v - c1) <= TOL / 2) w += r.w;
+        if (w > top + 1e-9 || (Math.abs(w - top) <= 1e-9 && Math.abs(k) < Math.abs((pick - th) / (0.5 * RAD)))) { top = w; pick = a; }
+      }
+      th = pick;
+    }
+    const deg = ((((th / RAD) % 90) + 90) % 90);
+    let L = null;
     if (Math.min(deg, 90 - deg) <= SNAP) {
       const n = Math.abs(Math.cos(th)) >= Math.abs(Math.sin(th)) ? [0, 1] : [1, 0];
-      L = measureLine(pts, n, n[0] * mu + n[1] * mv);
+      // Measured on every spot, unless that makes it lean: then it runs into a wall at an angle, whose spots aren't its.
+      L = measureLine(pts, n, n[0] * mu + n[1] * mv, scale);
+      if (L.lean > LEANS) L = measureLine(rest, n, L.c, scale);
+      if (!(L.thin >= THIN && (L.long >= MIN_RUN || (L.long >= SHORT_RUN && joins(L, lines))))) L = null;
     } else {
       // Only from what no other wall explains: a line across the room picks up a little of every wall it crosses.
-      const n = [-Math.sin(th), Math.cos(th)];
-      L = measureLine(rest, n, n[0] * mu + n[1] * mv, 2 * MIN_WEIGHT);
-      if (L.long < ANGLED_RUN) L = null;
+      const [n, c1] = upright([-Math.sin(th), Math.cos(th)], -Math.sin(th) * mu + Math.cos(th) * mv);
+      L = measureLine(rest, n, c1, scale);
+      if (!(L.thin >= THIN && (L.long >= ANGLED_RUN || (L.long >= ANGLED_SHORT && joins(L, lines)) || (L.long >= SHORT_RUN && bridges(L, lines))))) L = null;
     }
-    if (L && counts(L) && !parallelNear(L)) lines.push(L);
+    if (L && !parallelNear(L)) lines.push(L);
     rest = rest.filter((r) => Math.abs(best.n[0] * r.u + best.n[1] * r.v - best.c0) > TOL);
   }
-  return lines.sort((a, b) => b.w - a.w).slice(0, MOST_LINES);
+  const walls = lines.sort((a, b) => b.w - a.w).slice(0, MOST_LINES);
+
+  // Where a wall steps in or out: one wall's seen stretch ends where a parallel one's starts. The wall between them
+  // is there whether or not it was seen, so it's added, as seen from one to the other.
+  const square = [...walls, ...maybe].filter((L) => L.n[0] === 0 || L.n[1] === 0);
+  const kept = new Set(walls);
+  // Which side of a wall the room is on: where most of the phone's path was.
+  const roomSide = (L) => Math.sign(inside.reduce((t, [u, v]) => t + Math.sign(L.n[0] * u + L.n[1] * v - L.c), 0));
+  const steps = [];
+  for (const A of square) for (const B of square) {
+    if (A === B || !parallel(A, B) || !kept.has(A)) continue;
+    const gap = B.c - A.c;
+    if (Math.abs(gap) <= MERGE || Math.abs(gap) > STEP_MOST) continue;
+    // Facing the room from the same side, as both halves of a stepped wall do; the room's two opposite walls don't.
+    const sa = roomSide(A);
+    if (!sa || sa !== roomSide(B)) continue;
+    for (let i = 0; i < A.cover.length; i++) for (let j = 0; j < B.cover.length; j++) {
+      const [aLo, e] = A.cover[i], [f, bHi] = B.cover[j];
+      // Both have to be real stretches of wall there, not a spot or two, and one has to end about where the other
+      // starts, not run alongside it. A short one is only trusted as half of a shallow step.
+      // (A wall already kept needs only a little of it seen there, two spots will do; a short one held back needs more.)
+      const least = (L) => (kept.has(L) ? 4 * CELL : SHORT_RUN), ok = (L, k) => L.valid[k] || (kept.has(L) && L.weight[k] >= 2);
+      if (!ok(A, i) || !ok(B, j) || e - aLo < least(A) || bHi - f < least(B) || f < e - MEETS / 2 || f > e + STEP_GAP) continue;
+      if (!kept.has(B) && Math.abs(gap) > SHORT_STEP) continue;
+      // Neither seen again in between: else they run alongside each other there.
+      if (A.cover.some(([lo, hi], k) => ok(A, k) && k !== i && hi > e && lo < f) || B.cover.some(([lo, hi], k) => ok(B, k) && k !== j && hi > e && lo < f)) continue;
+      // Where it is: from the spots between the two walls there, even one. Else, when the two ends are close, halfway;
+      // when they're far apart, where the inner of the two (the one nearer the middle of the room) was last seen, which
+      // is what makes the room largest that fits what was seen.
+      const lo = Math.min(A.c, B.c) + 3, hi = Math.max(A.c, B.c) - 3, near = [];
+      for (const p of pts) {
+        const o = A.n[0] * p.u + A.n[1] * p.v, t = A.d[0] * p.u + A.d[1] * p.v;
+        if (o > lo && o < hi && t >= Math.min(e, f) - MEETS / 2 && t <= Math.max(e, f) + MEETS / 2) near.push(t);
+      }
+      const innerIsA = sa * A.c > sa * B.c;
+      const at = near.length ? Math.max(Math.min(e, f) - 10, Math.min(Math.max(e, f) + 10, median(near)))
+        : f - e <= MEETS * 1.5 ? (e + f) / 2 : innerIsA ? e : f;
+      if (!kept.has(B)) { kept.add(B); walls.push(B); } // a short wall, now known to be half of a stepped one
+      const [n, c0] = upright(A.d, at);
+      if ([...walls, ...steps].some((M) => parallel(M, { n }) && Math.abs(M.c * (M.n[0] * n[0] + M.n[1] * n[1]) - c0) < 10)) continue;
+      const R = measureLine(pts, n, c0, scale), X = cross(R, A), Y = cross(R, B);
+      if (!X || !Y) continue;
+      // Seen from one to the other, so the outline takes it as readily as a wall that was seen.
+      const [s0, s1] = [alongOf(R, X), alongOf(R, Y)].sort((p, q) => p - q);
+      R.cover = [...R.cover, [s0, s1]].sort((p, q) => p[0] - q[0]).reduce((out, iv) => {
+        const last = out[out.length - 1];
+        if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else out.push([...iv]);
+        return out;
+      }, []);
+      R.run = R.cover.reduce((t, [p, q]) => t + q - p, 0);
+      R.step = true;
+      steps.push(R);
+      if (steps.length >= 16) break;
+    }
+  }
+  return [...walls, ...steps];
 }
 
 /**
@@ -274,9 +532,10 @@ export function findLines(cells, phi) {
  */
 export function againstWalls(lines, from) {
   return lines.filter((A) => {
+    if (A.step) return true;
     const side = A.n[0] * from[0] + A.n[1] * from[1] - A.c;
     return !lines.some((B) => {
-      if (B === A) return false;
+      if (B === A || B.step) return false;
       const dot = A.n[0] * B.n[0] + A.n[1] * B.n[1];
       if (Math.abs(dot) < 0.999) return false;
       const gap = B.c * dot - A.c; // where B is, measured as A's offset
@@ -458,7 +717,6 @@ export function solveRoom(raw) {
   const ev = evidence(raw);
   if (!ev || ev.cells.length < 3) return null;
   const phi = mainDirection(ev.cells), c = Math.cos(phi), s = Math.sin(phi);
-  const found = findLines(ev.cells, phi);
   const toUV = ([x, z]) => [x * c + z * s, z * c - x * s], toXZ = ([u, v]) => [u * c - v * s, u * s + v * c];
   const uv = ev.cells.map((p) => toUV([p.x, p.z]));
   let seeds = ev.trail.map(toUV);
@@ -467,6 +725,7 @@ export function solveRoom(raw) {
     ev.cells.forEach((p, i) => { W += p.w; mu += uv[i][0] * p.w; mv += uv[i][1] * p.w; });
     seeds = [[mu / W, mv / W]];
   }
+  const found = findLines(ev.cells, phi, seeds);
   const middle = seeds.reduce((m, p) => [m[0] + p[0] / seeds.length, m[1] + p[1] / seeds.length], [0, 0]);
   const lines = againstWalls(found, middle);
   const clear = seeds.filter(([u, v]) => !lines.some((L) => onLine(L, { u, v }, SEED_CLEAR)));

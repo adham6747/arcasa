@@ -245,6 +245,64 @@ test("many scans of several shapes, turned every way, with more or less noise: a
   assert.deepEqual(bad, []);
 });
 
+/* ---------- shaped rooms: walls that turn in, step, and meet at an angle ---------- */
+/** Every scan of `O` closed, with the same number of corners, each within `most` cm; else what went wrong with each. */
+function shapesRight(O, scans, most) {
+  const bad = [];
+  for (const { turn = 0, ...o } of scans) {
+    const s = solveRoom(scanOf(O, { turn, ...o }));
+    const err = s && s.closed && s.outline.length === O.length ? worst(s.outline, corners(O, turn)) : Infinity;
+    if (!(err < most)) bad.push(`seed ${o.seed}: ${s && s.outline ? s.outline.length : "-"} corners, ${s && s.closed ? "closed" : "open"}, off by ${err.toFixed(1)}`);
+  }
+  return bad;
+}
+const turns = (n, every, first = 0) => Array.from({ length: n }, (_, i) => ({ seed: first + i + 1, turn: ((i + 1) * every) * RAD }));
+
+test("short walls that join two others are walls: a boxed pillar, a wall that steps in, an alcove", () => {
+  // A pillar 60 wide standing 25 out of a wall; a wall stepping in by 30; an alcove 40 deep.
+  const pillar = [[0, 0], [450, 0], [450, 120], [425, 120], [425, 180], [450, 180], [450, 380], [0, 380]];
+  const stepped = [[0, 0], [450, 0], [450, 200], [420, 200], [420, 380], [0, 380]];
+  const alcove = [[0, 0], [450, 0], [450, 120], [490, 120], [490, 240], [450, 240], [450, 380], [0, 380]];
+  assert.deepEqual(shapesRight(pillar, turns(4, 37), 4), []);
+  assert.deepEqual(shapesRight(stepped, turns(4, 37, 10), 4), []);
+  assert.deepEqual(shapesRight(alcove, turns(4, 37, 20), 4), []);
+  // The pillar's corners hidden (behind a plant, say): its sides are still joined up to the wall.
+  const hide = [{ wall: 1, from: 90, to: 120 }, { wall: 3, from: 0, to: 20 }, { wall: 5, from: 0, to: 30 }];
+  assert.deepEqual(shapesRight(pillar, turns(3, 19, 80).map((o) => ({ ...o, hide })), 8), []);
+});
+
+test("an angled entrance under a metre long, with its door open, is kept at its angle", () => {
+  const k = 65, angled = [[0, 0], [450 - k, 0], [450, k], [450, 380], [0, 380]];
+  // The door's leaf, open at right angles to the entrance into the room: 80 wide and 205 high, so its top is in view.
+  const extra = [];
+  for (let t = 0; t <= 80; t += 3) for (let y = 30; y <= 205; y += 15) extra.push([450 - k + 8 / Math.SQRT2 - t / Math.SQRT2, y, 8 / Math.SQRT2 + t / Math.SQRT2]);
+  const scans = [1, 2, 3, 4].map((i) => ({ seed: i + 30, turn: (i * 23 + 5) * RAD, extra }));
+  assert.deepEqual(shapesRight(angled, scans, 8), []);
+});
+
+test("a wall at 10° is kept at its angle, and a lamp hanging in the room isn't a wall", () => {
+  const trap = [[0, 0], [450, 0], [450, 380], [0, 300]];
+  const scans = [1, 2, 3].map((i) => {
+    const R = rng(i), extra = [];
+    for (let k = 0; k < 60; k++) extra.push([200 + R() * 30, 230 + R() * 15, 160 + R() * 30]);
+    return { seed: i + 70, turn: (i * 31) * RAD, extra };
+  });
+  assert.deepEqual(shapesRight(trap, scans, 6), []);
+});
+
+test("a sparse scan: a spot every 40 cm on some walls, only ARKit's wall patches on the plain ones", () => {
+  const planes = [{ kind: "wall", a: [20, 350], b: [400, 350] }, { kind: "none", a: [0, 330], b: [0, 30] }];
+  const sparse = { step: 40, strays: 150, noise: 2 };
+  assert.deepEqual(shapesRight(RECT, [1, 2, 3, 4].map((i) => ({ ...sparse, planes, seed: i + 40, turn: (i * 41) * RAD })), 4), []);
+  const L = [[0, 0], [500, 0], [500, 300], [300, 300], [300, 450], [0, 450]];
+  assert.deepEqual(shapesRight(L, [1, 2, 3, 4].map((i) => ({ ...sparse, seed: i + 45, turn: (i * 41) * RAD })), 4), []);
+});
+
+test("big and narrow rooms: a hall 10 m by 7, and a corridor 2.4 m by 9", () => {
+  assert.deepEqual(shapesRight([[0, 0], [1000, 0], [1000, 700], [0, 700]], turns(3, 29, 50).map((o) => ({ ...o, step: 8, strays: 600 })), 3), []);
+  assert.deepEqual(shapesRight([[0, 0], [240, 0], [240, 900], [0, 900]], turns(3, 29, 60), 3), []);
+});
+
 test("quick enough to run while the user walks: a big scan in well under a second", () => {
   const raw = scanOf([[0, 0], [700, 0], [700, 500], [300, 500], [300, 650], [0, 650]], { step: 1, strays: 4000, seed: 18 });
   assert.ok(raw.points.length / 3 > 8000);

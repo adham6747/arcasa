@@ -489,6 +489,10 @@ const S = {
   asClosed: ["That's the whole room.", "اكتملت الغرفة."],
   asNoRoom: ["The scan didn't see enough of the walls. Scan again, and keep the tops of the walls in view.", "لم يرَ المسح ما يكفي من الجدران. امسح مجددًا وأبقِ أعالي الجدران ظاهرة."],
   asOpenSide: ["One side of the room wasn't seen, so check its length once the room is added.", "لم يُرَ أحد جوانب الغرفة، فتحقّق من طوله بعد إضافة الغرفة."],
+  asSave: ["Save scan file", "احفظ ملف المسح"],
+  asSaveNote: ["Room came out wrong? Save the scan file. It keeps what the phone measured, not the pictures, so the scan can be looked into.", "هل خرجت الغرفة بشكل خاطئ؟ احفظ ملف المسح. فيه ما قاسه الهاتف من دون الصور، ليمكن فحص المسح."],
+  asSaved: ["Scan file saved.", "حُفظ ملف المسح."],
+  asSaveFailed: ["The scan file couldn't be saved.", "تعذّر حفظ ملف المسح."],
   crFirst: ["Start at a corner you can see. Aim where the walls meet the floor, then tap Add point.", "ابدأ بزاوية تراها. وجّه الهاتف إلى التقاء الجدارين بالأرض، ثم اضغط «أضف نقطة»."],
   crNext: ["Go round to the next corner, in order. After the last one, tap the first corner again.", "انتقل إلى الزاوية التالية بالترتيب. بعد الأخيرة، اضغط على الزاوية الأولى مجددًا."],
   crClose: ["This is the first corner. Tap Add point to finish the outline.", "هذه هي الزاوية الأولى. اضغط «أضف نقطة» لإكمال المخطط."],
@@ -512,6 +516,7 @@ const S = {
   crBadOutline: ["These corners don't make a room. Measure again, going round the room in order.", "هذه الزوايا لا تشكّل غرفة. أعد القياس بالدوران حول الغرفة بالترتيب."],
   crCompare: ["Compare with the old room", "قارن بالغرفة القديمة"],
   crRescanNote: ["All your furniture stays where it is.", "يبقى أثاثك كله في مكانه."],
+  crRescanGone: ["The furniture the last scan found is taken out, because this scan doesn't look for furniture. Pieces you planned stay where they are.", "يُزال الأثاث الذي وجده المسح السابق، لأن هذا المسح لا يبحث عن الأثاث. تبقى القطع التي خططت لها في أماكنها."],
   // Will it fit here? (a box at a piece's size, on the real floor)
   bxTitle: ["Will it fit here?", "هل تتسع هنا؟"],
   bxToolNote: ["See a piece at its real size on your floor, through the camera.", "شاهد القطعة بحجمها الحقيقي على أرضيتك عبر الكاميرا."],
