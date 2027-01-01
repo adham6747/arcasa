@@ -370,6 +370,8 @@ export function issues(r, it) {
   return out;
 }
 
+/** Where the catalog looks for a free spot: starting this far from each wall, in steps this long (cm). */
+export const SPOT_MARGIN = 5, SPOT_STEP = 10;
 export function freeSpot(r, p) {
   const rug = p.cat === "rug", shaped = isShaped(r);
   if (rug) {
@@ -385,8 +387,8 @@ export function freeSpot(r, p) {
     .concat(r.doors.map((dr) => doorFoot(r, dr)).filter(Boolean));
   for (const rot of [0, 90]) {
     const w = rot ? p.d : p.w, d = rot ? p.w : p.d;
-    for (let y = 5; y <= r.d - d - 5; y += 10) {
-      for (let x = 5; x <= r.w - w - 5; x += 10) {
+    for (let y = SPOT_MARGIN; y <= r.d - d - SPOT_MARGIN; y += SPOT_STEP) {
+      for (let x = SPOT_MARGIN; x <= r.w - w - SPOT_MARGIN; x += SPOT_STEP) {
         const f = footprintOf(p, { x, y, rot });
         if ((!shaped || inRoom(r, f)) && !blockers.some((b) => overlaps(f, b))) return { x, y, rot };
       }

@@ -724,6 +724,35 @@ dialog.ideadlg{width:min(620px,calc(100vw - 24px))}
 .retailer .buy small{font-size:var(--fs-s);color:var(--ink-2);letter-spacing:.02em;white-space:nowrap}
 @media (max-width:359px){.retailer .sw{width:56px;height:44px;border-radius:8px}.retailer li{gap:10px}}
 
+/* a fit badge is a button: tap it for why it says fits, tight or too big */
+button.fit{position:relative;padding:0;border:0;background:none;text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:4px}
+button.fit::after{content:"";position:absolute;inset:-12px -8px} /* a target bigger than the word */
+button.fit:hover{text-decoration-style:solid}
+.fitdlg .dbody{gap:14px}
+.fitverdict{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.fitverdict .fit{font-size:var(--fs-s);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.fitverdict b{font-weight:600}
+.fitfacts{display:grid;gap:6px;margin:0}
+.fitfacts div{display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:12px;align-items:baseline}
+.fitfacts dt{font-size:var(--fs-s);color:var(--ink-2)}
+.fitfacts dd{margin:0}
+.fithead{margin-top:4px;padding-bottom:8px;border-bottom:1px solid var(--rule);color:var(--ink-2)}
+.fitchecks{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.fitchecks li{display:flex;gap:10px;align-items:flex-start;line-height:1.45}
+.fitchecks li>.fit{margin-top:3px}
+.fitchecks li.na{color:var(--ink-2)}
+.fitchecks .fit.none::before{display:block;--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4.5 8h7'/%3E%3C/svg%3E")}
+.fitchecks small{display:block;margin-top:2px;font-size:var(--fs-s);color:var(--ink-2)}
+.fitchecks li.bad small{color:var(--big)}
+.fitchecks li.warn small{color:var(--tight)}
+.fitchecks.plain{gap:8px;padding-inline-start:18px;list-style:disc;color:var(--ink)}
+.fitchecks.plain li{display:list-item}
+.fitspare{padding:10px 12px;border-radius:var(--r);background:var(--track);font-weight:500}
+/* under a total: what the prices are, and how buying will work */
+.totnote{margin-top:6px;font-size:var(--fs-s);color:var(--ink-2)}
+#roomList .totnote{margin:-8px 0 0;padding-bottom:16px}
+.buynote{margin-top:10px;font-size:var(--fs-s);line-height:1.5;color:var(--ink)}
+
 /* ---------- toast ---------- */
 .toast{position:fixed;inset-inline:16px;margin-inline:auto;width:fit-content;max-width:min(480px,calc(100vw - 32px));bottom:calc(16px + var(--tab-h) + env(safe-area-inset-bottom,0px));
   background:var(--ink);color:var(--sheet);padding:12px 18px;border-radius:var(--r);font-weight:500;z-index:60;box-shadow:var(--float);animation:toastIn .35s var(--ease) both}

@@ -20,6 +20,7 @@ import { startSpot, keepInside, walkPath, lookDir, lookBy, walkFov, walkTime, ea
 import { roomPieces, placePiece, roomShell } from "./room3d.js";
 import { brandLines } from "./brand.js";
 import { routePath, parseRoute } from "./route.js";
+import { fitReport, roomReport, roomOrigin } from "./fitwhy.js";
 
 const $ = (s) => document.querySelector(s);
 // The iPhone app never zooms the page itself. The website keeps pinch to zoom, for anyone who needs bigger text.
@@ -201,6 +202,10 @@ const icon = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use hr
 const loader = (text) => `<div class="loading"><span class="loadbar" aria-hidden="true"><i></i></span>${esc(text)}</div>`;
 const attention = (n) => (n === 1 ? t("needsAttention1") : t("needAttention", { pieces: count(n, "piece") }));
 const FIT = { fits: ["fit", t("fits")], tight: ["fit tight", t("tight")], big: ["fit big", t("big")] };
+/** A placed piece's word: fits, tight, or doesn't fit. */
+const PLACED = { fits: ["fit", t("fits")], tight: ["fit tight", t("tightShort")], big: ["fit big", t("doesntFit")] };
+/** A fit badge, a button that opens why it says what it says. */
+const fitBtn = (cls, label, what) => `<button class="${cls}" type="button" data-fit="${esc(what)}" aria-haspopup="dialog" aria-label="${esc(t("fitWhyAria", { fit: label }))}">${esc(label)}</button>`;
 /** A placed piece's colour: matched from a photo, or the catalog's. */
 const colorOf = (it) => { const p = prodOf(it); return it.finish && /^#[0-9a-f]{6}$/i.test(it.finish.color) ? it.finish.color : p ? p.color : "#888888"; };
 /** The catalog colour a placed piece is in ({ name, hex }), or null: a piece with one colour, or one in a photo's colour. */
@@ -611,10 +616,10 @@ function showIdea(o) {
   const rows = new Map();
   for (const i of o.items) { const k = i.sku + (i.finish?.color || ""); rows.has(k) ? rows.get(k).n++ : rows.set(k, { i, n: 1 }); }
   $("#ideaBody").innerHTML = `<div class="ideapic">${ideaPhoto(o)}</div>
-    <p class="fine num ideafacts"><span>${styleName(o.style, STYLES[o.style])} · ${o.w} × ${cm(o.d)}</span><span class="fit">${t("everythingFits")}</span></p>
+    <p class="fine num ideafacts"><span>${styleName(o.style, STYLES[o.style])} · ${o.w} × ${cm(o.d)}</span>${fitBtn("fit", t("everythingFits"), "idea:" + o.id)}</p>
     <button class="btn primary big" type="button" id="ideaGo">${t("ideaOpen")}</button>
     <section class="retailer"><ul>${[...rows.values()].map(({ i, n }) => { const p = CAT[i.sku]; return `<li>${fpSwatch(lookOf(i))}<span class="t">${esc(pName(p))}<small>${n > 1 ? `<span class="num">${num(n)} ×</span> ` : ""}${esc(retailer(p.retailer))}</small></span><span class="price num">${num(p.price * n)}</span></li>`; }).join("")}</ul></section>
-    <div class="listsum"><span class="lbl">${t("total")}</span><b class="num">${AED(ideaTotal(o))}</b></div>
+    <div class="listsum"><span class="lbl">${t("total")}</span><b class="num">${AED(ideaTotal(o))}</b></div><p class="totnote">${t("totalNote")}</p>
     <p class="fine">${t("ideaStyling")} ${t("sampleNote")}</p>`;
   $("#ideaGo").onclick = (e) => { e.currentTarget.disabled = true; $("#ideaDlg").close(); createAndOpen({ name: ideaName(o), partner: { on: false, name: "" }, rooms: [ideaRoom(o, lang)] }); };
   $("#ideaDlg").showModal(); $("#ideaBody").scrollTop = 0; $("#ideaDlg").scrollTop = 0;
@@ -709,7 +714,7 @@ function renderRoomsPane() {
     + h.rooms.map((r) => `<button class="srow${cur && cur.id === r.id ? " cur" : ""}" type="button" data-goroom="${esc(r.id)}">
       <span class="n" dir="auto">${esc(r.name)}</span><span class="a num">${num(roomCost(r))}</span>
       <span class="s num">${r.w} × ${cm(r.d)} · ${esc(t("freeFloor", { area: `${freeArea(r).toFixed(1)} ${m2}` }))}</span><span class="st">${roomStatus(r)}</span></button>`).join("")
-    + `<button class="stot" type="button" data-golist aria-label="${esc(t("openList"))}: ${esc(AED(total))}"><span class="lbl">${t("total")}</span><b class="num">${num(total)}</b></button>`
+    + `<button class="stot" type="button" data-golist aria-label="${esc(t("openList"))}: ${esc(AED(total))}"><span class="lbl">${t("total")}</span><b class="num">${num(total)}</b></button><p class="totnote">${t("totalNote")}</p>`
     : `<div class="emptyhomes"><h2>${t("addFirstRoom")}</h2><p>${t("addFirstRoomP")}</p></div>`;
   renderRoomEdit();
   renderEntrance();
@@ -1073,7 +1078,7 @@ function renderCatalog() {
   const list = CATALOG.filter((p) => (f.style === "all" || p.style === f.style) && (f.cat === "all" || p.cat === f.cat) && (f.shape === "all" || shapeOf(p) === f.shape) && fitsGap(p, f.gap) && fitsUnder(p, f.high) && (!f.budget || p.price <= f.budget) && (p.cat !== "outdoor" || balcony || f.cat === "outdoor"))
     .map((p) => ({ p, fit: r ? catFit(r, p) : null })).filter((x) => !f.fitOnly || !r || x.fit === "fits");
   const card = ({ p, fit }) => { const hex = (p.colors && U.pick[p.id]) || p.color, q = hex === p.color ? p : { ...p, color: hex }; return `<article class="prod">
-    <div class="tile">${footprint(q, { tile: true })}${previewImg(q)}${fit ? `<span class="${FIT[fit][0]}">${FIT[fit][1]}</span>` : ""}<span class="dims num">${sizeText(p)}</span></div>
+    <div class="tile">${footprint(q, { tile: true })}${previewImg(q)}${fit ? fitBtn(FIT[fit][0], FIT[fit][1], "cat:" + p.id) : ""}<span class="dims num">${sizeText(p)}</span></div>
     <div class="body"><h3 class="nm">${esc(pName(p))}</h3><p class="meta">${esc(retailer(p.retailer))} · ${styleName(p.style, STYLES[p.style])}${shapeOf(p) !== "box" ? ` · ${shapeName(p)}` : ""}</p>
     ${p.colors ? swatches(p, hex, "data-pick") : ""}
     <div class="foot"><span class="price">${AED(p.price)}</span><span class="btns">${U.canBox ? `<button class="ar" type="button" data-ar="${p.id}" aria-label="${esc(t("bxTry", { name: pName(p) }))}" title="${esc(t("bxTitle"))}">${icon("ar")}</button>` : ""}<button class="add" type="button" data-add="${p.id}" ${!r || fit === "big" ? "disabled" : ""} aria-label="${esc(t("placeIn", { name: pName(p), room: r ? r.name : t("aRoom") }))}">${icon("plus")}</button></span></div></div>
@@ -1198,7 +1203,7 @@ function renderInspector() {
   if (it && p) {
     const iss = issues(r, it), alts = similar(p), isL = shapeOf(p) === "L";
     const bad = iss.some((i) => i.lvl === "bad"), open = U.altsFor === it.u && alts.length > 0;
-    const fitWord = iss.length ? `<span class="fit ${bad ? "big" : "tight"}">${bad ? t("doesntFit") : t("tightShort")}</span>` : `<span class="fit">${t("fits")}</span>`;
+    const fitWord = fitBtn(...PLACED[bad ? "big" : iss.length ? "tight" : "fits"], "piece");
     // Why it doesn't fit, only when it doesn't.
     const why = iss.map((i) => `<p class="issue">${esc(issueText(i, CAT))}</p>`).join("");
     el.classList.remove("collapsed");
@@ -1252,7 +1257,7 @@ function renderInspector() {
   el.classList.add("collapsed");
   $("#extraTiles").innerHTML = "";
   el.innerHTML = `<div class="roomfacts"><span class="s num">${esc(t("freeFloor", { area: `${freeArea(r).toFixed(1)} ${m2}` }))} · ${count(n, "piece")}</span><span class="a num">${AED(roomCost(r))}</span></div>
-    <p class="issue">${bad ? `<span class="fit tight">${esc(attention(bad))}</span>${t("tapToFix")}` : n ? `<span class="fit">${t("everythingFits")}</span>${t("tapPiece")}` : t("emptyRoomAdd")}</p>
+    <p class="issue">${bad ? `${fitBtn("fit tight", attention(bad), "room")}${t("tapToFix")}` : n ? `${fitBtn("fit", t("everythingFits"), "room")}${t("tapPiece")}` : t("emptyRoomAdd")}</p>
     ${!U.canScan ? "" : U.canTap
       ? `<div class="rescans"><button class="linkbtn rescan" id="rescanBtn" type="button">${t("rsLidar")}</button><button class="linkbtn rescan" id="rescanTapBtn" type="button">${t(autoOn() ? "asRescan" : "rsCorners")}</button></div>`
       : `<button class="linkbtn rescan" id="rescanBtn" type="button">${t("rescan")}</button>`}
@@ -1304,12 +1309,75 @@ function renderBasket() {
     ${n ? Object.entries(by).map(([ret, arr]) => `<section class="retailer"><div class="rh"><h3>${esc(retailer(ret))}</h3><span class="price">${AED(arr.reduce((s, x) => s + x.p.price, 0))}</span></div>
       <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}${x.opt ? ` · ${esc(colourName(x.opt.name))}` : ""}</small>${wayText(x.p) ? `<small class="waywarn">${esc(wayText(x.p))}</small>` : ""}</span><span class="endcol"><span class="price">${num(x.p.price)}</span>${buy}</span></li>`).join("")}</ul></section>`).join("")
       : `<p class="empty">${t("noFurniturePlaced")}</p>`}
-    ${n ? `<div class="listsum"><span class="lbl">${t("total")}</span><b class="num">${AED(total)}</b></div>` : ""}
+    ${n ? `<div class="listsum"><span class="lbl">${t("total")}</span><b class="num">${AED(total)}</b></div><p class="totnote">${t("totalNote")}</p><p class="buynote">${t("buyNote")}</p>` : ""}
     ${mine.length ? `<section class="retailer mine"><div class="rh"><h3>${t("ownListTitle")}</h3><span class="fine">${t("ownListNote")}</span></div>
       <ul>${mine.map((x) => `<li>${fpSwatch(lookOf(x.it))}<span class="t"><span dir="auto">${esc(x.p.name)}</span><small><span dir="auto">${esc(x.room)}</span> · ${shapeOf(x.p) !== "box" ? `${shapeName(x.p)} · ` : ""}${sizeText(x.p)}</small></span></li>`).join("")}</ul></section>` : ""}
     <p class="fine">${t("commissionNote")}</p>`;
   if (n) { $("#shareListBtn").onclick = shareList; $("#pdfBtn").onclick = savePdf; }
 }
+
+/* ---------- why a badge says fits, tight or too big ----------
+   The checks geometry.js makes, with the numbers it uses (fitwhy.js): the room's size and where it came from, each
+   check and how it went, the room to spare, and what isn't checked yet. */
+const ORIGIN = { lidar: "originLidar", autoscan: "originAutoscan", corners: "originCorners", scan: "originScan", typed: "originTyped", sample: "originSample" };
+const CK = { ok: ["fit", "ckOk"], bad: ["fit big", "ckBad"], warn: ["fit tight", "ckWarn"], na: ["fit none", "ckNa"] };
+const doorsText = (doors) => (doors.length === 1 ? t("ckDoor", { w: cm(doors[0]) }) : t("ckDoors", { list: cm(doors.join(", ")) }));
+function checkRow(c, p) {
+  const main = { room: () => t("ckRoom"), floor: () => t("ckFloor", { gap: cm(c.gap) }), walls: () => t("ckWalls"), pieces: () => t("ckPieces"),
+    doors: () => (c.state === "na" ? t("ckNoDoors") : doorsText(c.doors)), way: () => (c.state === "na" ? t("ckWayUnset") : t("ckWay")) }[c.key]();
+  const said = (c.issues || []).map((i) => issueText(i, CAT)), more = [];
+  if (c.state === "bad" || c.state === "warn") {
+    if (c.key === "room") more.push(t("ckRoomBad", { n: cm(c.over) }));
+    if (c.key === "floor") more.push(c.shaped ? t("ckShapeBad") : t("ckFloorBad", { gap: cm(c.gap) }));
+    if (c.key === "walls") more.push(...said);
+    if (c.key === "pieces" && !c.together) more.push(...(said.length ? said : [t("ckPiecesBad")]));
+    if (c.key === "doors") more.push(...(c.together ? [t("ckTogether")] : said.length ? said : [t("ckDoorBad")]));
+    if (c.key === "way") more.push(wayText(p));
+  }
+  const [cls, word] = CK[c.state];
+  return `<li class="ck ${c.state}"><span class="${cls}" aria-hidden="true"></span><span><span class="sr">${t(word)}: </span>${esc(main)}${more.length ? `<small>${more.map(esc).join(" ")}</small>` : ""}</span></li>`;
+}
+/** Opens the sheet for a piece (p, and it when placed) or, with neither, for a room: the open one or `room`. */
+function openFitWhy({ p = null, it = null, room: r = room() } = {}) {
+  if (!r) return;
+  const dl = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const facts = dl(t("fitRoomLbl"), `<span dir="auto">${esc(r.name)}</span> · <span class="num">${r.w} × ${cm(r.d)}</span>`) + dl(t("fitFromLbl"), t(ORIGIN[roomOrigin(r)]));
+  const foot = `<p class="fine">${t("fitNotYet")}</p><p class="fine">${t("fitAccuracy")}</p>`;
+  let title, body;
+  if (p) {
+    const rep = fitReport(r, p, it, U.home && U.home.entrance), [cls, word] = (it ? PLACED : FIT)[rep.verdict];
+    title = t(rep.placed && rep.verdict === "big" ? "fitWhyBad" : { fits: "fitWhyFits", tight: "fitWhyTight", big: "fitWhyBig" }[rep.verdict]);
+    body = `<p class="fitverdict"><span class="${cls}">${word}</span><b dir="auto">${esc(pName(p))}</b></p>
+      <dl class="fitfacts">${facts}${dl(t("fitPieceLbl"), `<span class="num">${sizeFoot(p)}</span>`)}</dl>
+      <h3 class="fithead lbl">${t("fitChecked")}</h3>
+      <ul class="fitchecks">${rep.checks.map((c) => checkRow(c, p)).join("")}</ul>
+      ${rep.rug ? `<p class="fine">${t("ckRug")}</p>` : ""}
+      ${rep.spare ? `<p class="fitspare num">${esc(t("fitSpare", { across: cm(rep.spare.across), deep: cm(rep.spare.deep) }))}</p>` : ""}${foot}`;
+  } else {
+    const rep = roomReport(r), need = rep.rows.filter((x) => x.verdict !== "fits");
+    title = t("fitWhyRoom");
+    body = `<dl class="fitfacts">${facts}</dl>
+      <h3 class="fithead lbl">${t("fitEachPiece")}</h3>
+      <ul class="fitchecks plain"><li>${t("ckWalls")}</li><li>${t("ckPieces")}</li><li>${esc(rep.doors.length ? doorsText(rep.doors) : t("ckNoDoors"))}</li></ul>
+      ${need.length ? `<ul class="fitchecks">${need.map((x) => { const [cls, word] = PLACED[x.verdict];
+        return `<li class="ck ${x.verdict === "big" ? "bad" : "warn"}"><span class="${cls}" aria-hidden="true"></span><span><span class="sr">${word}: </span><b dir="auto">${esc(x.p ? pName(x.p) : "")}</b><small>${x.issues.map((i) => esc(issueText(i, CAT))).join(" ")}</small></span></li>`; }).join("")}</ul>`
+      : rep.rows.length ? `<p class="fitverdict"><span class="fit">${t("everythingFits")}</span></p>` : ""}${foot}`;
+  }
+  $("#fitTitle").textContent = title;
+  $("#fitBody").innerHTML = body;
+  if (!$("#fitDlg").open) $("#fitDlg").showModal();
+  $("#fitBody").scrollTop = 0;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-fit]"); if (!b) return;
+  const [kind, id] = b.dataset.fit.split(":"), r = room();
+  if (kind === "cat" && CAT[id]) openFitWhy({ p: CAT[id] });
+  if (kind === "piece" && r) { const it = r.items.find((i) => i.u === U.sel); if (it && prodOf(it)) openFitWhy({ p: prodOf(it), it }); }
+  if (kind === "room") openFitWhy();
+  if (kind === "idea") { const o = IDEAS.find((x) => x.id === id); if (o) openFitWhy({ room: ideaRoom(o, lang) }); }
+});
+$("#fitClose").onclick = () => $("#fitDlg").close();
+$("#fitDlg").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 /* ---------- tabs ---------- */
 function setMTab(tab, nav = "push") {
@@ -1845,7 +1913,7 @@ function listText(home) {
   const { by, total } = basketData(home);
   let out = t("listTitle", { home: home.name }) + "\n";
   for (const [ret, arr] of Object.entries(by)) { out += `\n${retailer(ret)}\n`; for (const x of arr) out += `  ${pName(x.p)} (${x.p.w}x${cm(x.p.d)}, ${x.room}${x.opt ? `, ${colourName(x.opt.name)}` : ""}) — ${AED(x.p.price)}\n`; }
-  return out + `\n${t("total")}: ${AED(total)}\n`;
+  return out + `\n${t("total")}: ${AED(total)}\n${t("totalNote")}\n`;
 }
 function copy(text, msg) {
   const fallback = () => { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch { /* blocked */ } ta.remove(); toast(ok ? msg : t("copyBlocked")); };
