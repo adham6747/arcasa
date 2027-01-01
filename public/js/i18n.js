@@ -115,6 +115,14 @@ const S = {
   deleteNote: ["Deleting your account removes every saved home and share link for good.", "حذف حسابك يزيل كل المنازل المحفوظة وروابط المشاركة نهائيًا."],
   deleteAccount: ["Delete account", "حذف الحساب"],
   privacy: ["Privacy policy", "سياسة الخصوصية"],
+  privacyShort: ["Privacy", "الخصوصية"],
+  about: ["About", "عن أركاسا"],
+  whatsApp: ["WhatsApp", "واتساب"],
+  aboutTitle: ["About Arcasa", "عن أركاسا"],
+  aboutWho: ["Made by {company} in {city}.", "من تطوير {company} في {city}."],
+  aboutWhoNoCity: ["Made by {company}.", "من تطوير {company}."],
+  aboutTool: ["Arcasa is a planning tool: it checks that furniture fits your rooms before you buy it.", "أركاسا أداة للتخطيط: تتحقق من أن الأثاث يناسب غرفك قبل أن تشتريه."],
+  aboutBuy: ["You buy from the retailers, not from Arcasa. Arcasa doesn't sell furniture.", "تشتري من المتاجر نفسها، لا من أركاسا. أركاسا لا تبيع الأثاث."],
   confirmDeleteAcct: ["Delete your Arcasa account? All your saved homes and share links will be removed for good. This cannot be undone.", "هل تريد حذف حسابك في أركاسا؟ ستُحذف جميع منازلك المحفوظة وروابط المشاركة نهائيًا، ولا يمكن التراجع عن ذلك."],
   enterPassConfirm: ["Enter your password to confirm.", "أدخل كلمة المرور للتأكيد."],
   acctDeleted: ["Your account has been deleted.", "تم حذف حسابك."],
@@ -672,6 +680,9 @@ const S = {
   dimD: ["410 cm", "410 سم"],
   cheaperN: ["{n} similar for less", "بدائل أرخص: {n}"],
 };
+
+/** True when a key has both its English and its Arabic text. */
+export const hasBoth = (key) => !!(S[key] && S[key][0] && S[key][1]);
 
 /** Translate a key, filling {placeholders} from vars. Unknown keys return the key, so gaps are visible. */
 export function t(key, vars = {}) {

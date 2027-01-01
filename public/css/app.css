@@ -692,6 +692,19 @@ dialog.ideadlg{width:min(620px,calc(100vw - 24px))}
 .listsum b{font-size:var(--fs-l);font-weight:500;letter-spacing:-.01em}
 
 
+/* ---------- the footer: who makes Arcasa, how to reach them, About and Privacy ---------- */
+.sitefoot{margin-top:40px;padding-top:14px;border-top:1px solid var(--rule);font-size:var(--fs-s);color:var(--ink-2)}
+.footwho{letter-spacing:.02em;font-weight:500;color:var(--ink)}
+.footlinks{display:flex;flex-wrap:wrap;column-gap:22px;margin-top:2px}
+.footlink{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--ink-2);font-size:var(--fs-s);font-weight:500;letter-spacing:.02em;
+  text-decoration:underline;text-decoration-color:var(--edge);text-decoration-thickness:1px;text-underline-offset:4px;transition:color .15s var(--ease),text-decoration-color .15s var(--ease)}
+.footlink:hover{color:var(--ink);text-decoration-color:currentColor}
+.pane.rooms .sitefoot{margin-top:12px}
+.aboutdlg .dbody{gap:12px;padding-bottom:28px}
+.aboutdlg .aboutwho{font-weight:600}
+.aboutcontact{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.aboutpriv{align-self:flex-start;min-height:44px;display:inline-flex;align-items:center}
+
 /* ---------- toast ---------- */
 .toast{position:fixed;inset-inline:16px;margin-inline:auto;width:fit-content;max-width:min(480px,calc(100vw - 32px));bottom:calc(16px + var(--tab-h) + env(safe-area-inset-bottom,0px));
   background:var(--ink);color:var(--sheet);padding:12px 18px;border-radius:var(--r);font-weight:500;z-index:60;box-shadow:var(--float);animation:toastIn .35s var(--ease) both}
@@ -775,13 +788,14 @@ dialog.ideadlg{width:min(620px,calc(100vw - 24px))}
   .home-cover #roomStrip{grid-column:2;grid-row:2 / span 2;margin-top:0;justify-self:end;width:min(52vw,720px);justify-content:flex-end}
   /* the welcome is a split: the room fills the left side top to bottom, signing in sits on the right */
   .welcome{max-width:none;margin:calc(-1 * max(8px,env(safe-area-inset-top,0px))) calc(-1 * var(--pad)) -40px;padding:0;min-height:100dvh;
-    grid-template-columns:minmax(0,1.2fr) minmax(440px,1fr);grid-template-rows:auto 1fr auto auto 1.3fr;
-    grid-template-areas:"hero top" "hero ." "hero intro" "hero body" "hero .";column-gap:0}
+    grid-template-columns:minmax(0,1.2fr) minmax(440px,1fr);grid-template-rows:auto 1fr auto auto 1.3fr auto;
+    grid-template-areas:"hero top" "hero ." "hero intro" "hero body" "hero ." "hero foot";column-gap:0}
   .wc-hero{grid-area:hero;margin:0;position:sticky;top:0;height:100dvh}
   .wc-hero img{width:100%;height:100%;aspect-ratio:auto;border-radius:0;object-position:50% 60%}
   .wc-hero .placard{inset-inline-start:clamp(24px,3vw,40px);inset-block-end:clamp(24px,3vw,40px);padding:14px 18px 12px}
   .wc-hero .placard>span:first-child{font-size:var(--fs-m);font-weight:500;letter-spacing:0}
-  .wc-top,.wc-intro,.welcome .welcome-body{width:min(100% - 2 * clamp(32px,5vw,72px),440px);justify-self:center}
+  .wc-top,.wc-intro,.welcome .welcome-body,.welcome .sitefoot{width:min(100% - 2 * clamp(32px,5vw,72px),440px);justify-self:center}
+  .welcome .sitefoot{grid-area:foot;margin:0 0 24px}
   .wc-top{grid-area:top;padding-top:20px}
   .wc-intro{grid-area:intro}
   .wc-intro{padding-top:40px}

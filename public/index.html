@@ -110,6 +110,7 @@
     </div>
     <p class="fine" id="serverState"></p>
   </div>
+  <footer class="sitefoot" data-sitefoot></footer>
 </section>
 
 <!-- Homes -->
@@ -138,6 +139,7 @@
   </section>
   <p class="fine center samplelink"><span data-i18n="or">or</span> <button class="linkbtn" type="button" id="sampleBtn" data-i18n="exploreSample">explore a furnished sample flat</button></p>
   <p class="fine center" data-i18n="sampleNote">Sample catalog: retailers and prices are placeholders.</p>
+  <footer class="sitefoot" data-sitefoot></footer>
 </section>
 
 <!-- A home: rooms, plan, furniture, list -->
@@ -161,6 +163,7 @@
       </div>
       <div id="roomEdit"></div>
       <div id="entranceEdit"></div>
+      <footer class="sitefoot" data-sitefoot></footer>
     </section>
 
     <section class="pane plan" aria-label="Room plan" data-i18n-attr="aria-label:tabPlan">
@@ -269,6 +272,12 @@
     </div>
     <a class="linkbtn" href="/privacy.html" data-i18n="privacy">Privacy policy</a>
   </div>
+</dialog>
+
+<!-- About: who makes Arcasa, what it is, and who you buy from (brand.js) -->
+<dialog id="aboutDlg" class="sheetdlg aboutdlg" aria-labelledby="aboutTitle">
+  <div class="dhead"><h2 id="aboutTitle" data-i18n="aboutTitle">About Arcasa</h2><button class="iconbtn" id="aboutClose" type="button" aria-label="Close" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+  <div class="dbody" id="aboutBody"></div>
 </dialog>
 
 <!-- Your own piece -->

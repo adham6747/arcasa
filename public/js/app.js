@@ -18,6 +18,7 @@ import { IDEAS, ideaRoom } from "./ideas.js";
 import { lin, prepareRenderer, addLights, environmentFor } from "./look.js";
 import { startSpot, keepInside, walkPath, lookDir, lookBy, walkFov, walkTime, ease, eyeHeight } from "./walk.js";
 import { roomPieces, placePiece, roomShell } from "./room3d.js";
+import { brandLines } from "./brand.js";
 
 const $ = (s) => document.querySelector(s);
 // The iPhone app never zooms the page itself. The website keeps pinch to zoom, for anyone who needs bigger text.
@@ -304,6 +305,26 @@ function showBuilding(r) {
     setTimeout(() => { box.hidden = true; box.classList.remove("leaving"); }, reduce ? 0 : 420);
   }, hold));
 }
+
+/* ---------- who makes Arcasa: the footer and the About sheet (brand.js; an empty value hides its line) ---------- */
+const BR = brandLines(lang);
+const contactLinks = (cls) => (BR.email ? `<a class="${cls}" href="${esc(BR.mailto)}"><span dir="ltr">${esc(BR.email)}</span></a>` : "")
+  + (BR.wa ? `<a class="${cls}" href="${esc(BR.wa)}" target="_blank" rel="noopener">${t("whatsApp")}</a>` : "");
+const footerMarkup = () => `${BR.company ? `<p class="footwho">${esc([BR.company, BR.city].filter(Boolean).join(" · "))}</p>` : ""}
+  <div class="footlinks">${contactLinks("footlink")}<button class="footlink" type="button" data-about>${t("about")}</button><a class="footlink" href="/privacy.html">${t("privacyShort")}</a></div>`;
+document.querySelectorAll("[data-sitefoot]").forEach((f) => (f.innerHTML = footerMarkup()));
+function openAbout() {
+  const who = BR.company ? t(BR.city ? "aboutWho" : "aboutWhoNoCity", { company: BR.company, city: BR.city || "" }) : "";
+  const contact = contactLinks("btn");
+  $("#aboutBody").innerHTML = `${who ? `<p class="aboutwho">${esc(who)}</p>` : ""}<p>${t("aboutTool")}</p><p>${t("aboutBuy")}</p>
+    <p class="fine">${t("sampleNote")}</p>
+    ${contact ? `<div class="aboutcontact">${contact}</div>` : ""}
+    <a class="linkbtn aboutpriv" href="/privacy.html">${t("privacy")}</a>`;
+  $("#aboutDlg").showModal();
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-about]")) openAbout(); });
+$("#aboutClose").onclick = () => $("#aboutDlg").close();
+$("#aboutDlg").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 /* ---------- auth ---------- */
 // Modes: "in" (sign in), "up" (create account), "forgot" (ask for a reset link), "reset" (new password from a link).
