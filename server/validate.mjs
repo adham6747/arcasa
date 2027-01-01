@@ -38,7 +38,8 @@ const int = (v, min, max, label) => {
 };
 const WALLS = ["N", "S", "E", "W"];
 /** How a room was measured: Apple RoomPlan, tapping the corners, or the website's sandbox scanner. */
-const SOURCES = ["roomplan", "corners", "sandbox"];
+const SOURCES = ["roomplan", "autoscan", "corners", "sandbox"];
+const ACC = [1, 100]; // cm: how sure an Auto Scan is of its sizes, ±
 
 /* A photo finish: a colour, and optionally a small JPEG texture sample made in the app (finish.js). */
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -138,13 +139,15 @@ export function validateHome(input) {
       if (!Object.hasOwn(ROOM_TYPES, r.type)) bad("A room type is not valid.");
       room.type = r.type;
     }
-    // A scanned room also keeps its ceiling height, its real floor outline and how it was measured. All optional.
+    // A scanned room also keeps its ceiling height, its real floor outline, how it was measured and, from Auto Scan, how
+    // sure it is of its sizes. All optional.
     if (r.h !== undefined && r.h !== null) room.h = int(r.h, ...ROOM_LIMITS.h, `${label} ceiling height`);
     if (r.outline !== undefined && r.outline !== null) room.outline = outline(r.outline, room, label);
     if (r.source !== undefined && r.source !== null) {
       if (!SOURCES.includes(r.source)) bad(`${label} has an unknown scan source.`);
       room.source = r.source;
     }
+    if (r.acc !== undefined && r.acc !== null) room.acc = int(r.acc, ...ACC, `${label} scan accuracy`);
     const doors = r.doors ?? [], windows = r.windows ?? [], items = r.items ?? [];
     if (!Array.isArray(doors) || doors.length > ROOM_LIMITS.doors) bad(`${label} can have up to ${ROOM_LIMITS.doors} doors.`);
     if (!Array.isArray(windows) || windows.length > ROOM_LIMITS.windows) bad(`${label} can have up to ${ROOM_LIMITS.windows} windows.`);

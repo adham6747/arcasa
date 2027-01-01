@@ -51,6 +51,15 @@ const SEED_CLEAR = 20; // cm: where the phone went, this near a wall, isn't take
 const DEFAULT_H = 270; // cm: the ceiling, until it's seen
 const MOST_LINES = 30;
 const WEIGHT = { wall: 3, window: 2, door: 2, none: 1.5 }; // per sample every 4 cm along an upright plane
+// How sure the scan is of each wall (docs/AUTOSCAN-MATH.md §14). Feature points: as sure as their spread across the wall
+// over the square root of how many there are. An ARKit wall patch is one measurement, however many 4 cm samples it's
+// sampled into, so its share doesn't get surer with length: it's taken to be off by PATCH_SD (an allowance: how far
+// ARKit's patches sit from the real wall hasn't been measured yet).
+const PATCH_SD = 1.5; // cm
+const SE_MIN = 0.3; // cm: never surer of a wall than this
+// ARKit's own measuring: how far off its distances are, as a share of the length (one standard deviation). Not measured
+// yet, so this is an allowance until scanned rooms are checked against a tape measure (docs/AUTOSCAN-PLAN.md §6).
+export const SCALE = 0.01;
 
 /* ---------- what was seen ---------- */
 
@@ -164,13 +173,17 @@ export function mainDirection(cells) {
  */
 function measureLine(pts, n, c, scale = PLAIN) {
   const d = [n[1], -n[0]], along = [], tops = [];
-  let w = 0, pw = 0;
+  let w = 0, pw = 0, so = 0, pso = 0, psoo = 0;
   for (const p of pts) {
-    if (Math.abs(n[0] * p.u + n[1] * p.v - c) > TOL) continue;
+    const o = n[0] * p.u + n[1] * p.v - c;
+    if (Math.abs(o) > TOL) continue;
     along.push([d[0] * p.u + d[1] * p.v, p.w, p.pw || 0]);
     tops.push(p.top);
     w += p.w;
     pw += p.pw || 0;
+    so += o * p.w;
+    const k = p.w - (p.pw || 0); // the spot's feature points
+    pso += o * k; psoo += o * o * k;
   }
   tops.sort((a, b) => a - b);
   along.sort((a, b) => a[0] - b[0]);
@@ -214,8 +227,24 @@ function measureLine(pts, n, c, scale = PLAIN) {
   for (let i = 1; i < spots.length; i++) gaps.push(spots[i][0] - spots[i - 1][0]);
   const k = (f) => (along.length ? along[Math.min(along.length - 1, Math.floor(along.length * f))][0] : 0);
   return { n, c, d, cover, valid, weight, join: scale.join, run: cover.reduce((t, [lo, hi]) => t + hi - lo, 0), long, best, thin, thinRoom, lean,
-    top: tops.length ? tops[Math.floor(tops.length * 0.8)] : 0, w, pw, gap: median(gaps), spread: k(0.95) - k(0.05) };
+    top: tops.length ? tops[Math.floor(tops.length * 0.8)] : 0, w, pw, gap: median(gaps), spread: k(0.95) - k(0.05), se: sure(w, pw, so, pso, psoo) };
 }
+
+/**
+ * How sure a wall's line is of where it is, in cm (one standard deviation). The line sits at the weighted middle of its
+ * spots, feature points (weight 1 each) and wall patch samples together, so its error is theirs in that mix: the points'
+ * spread over the square root of how many there are, and PATCH_SD for the patches, which doesn't shrink with more
+ * samples of the same patch. Plus how far the line sits from the spots' middle, if it isn't there.
+ */
+function sure(w, pw, so, pso, psoo) {
+  if (!w) return TOL;
+  const np = w - pw, pm = np ? pso / np : 0, spread2 = np ? Math.max(0, psoo / np - pm * pm) : 0;
+  // A spread from one or two points says little: as sure as TOL then.
+  const pointVar = np >= 3 ? np * spread2 : np * TOL * TOL;
+  const mean = so / w;
+  return Math.max(SE_MIN, Math.sqrt((pointVar + pw * pw * PATCH_SD * PATCH_SD) / (w * w) + mean * mean));
+}
+const spreadOf = (a) => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length); };
 const PLAIN = { join: JOIN, D: 0, inside: [] };
 const FAR_APART = { ...PLAIN, join: JOIN_MOST };
 
@@ -509,6 +538,10 @@ export function findLines(cells, phi, inside = []) {
       if ([...walls, ...steps].some((M) => parallel(M, { n }) && Math.abs(M.c * (M.n[0] * n[0] + M.n[1] * n[1]) - c0) < 10)) continue;
       const R = measureLine(pts, n, c0, scale), X = cross(R, A), Y = cross(R, B);
       if (!X || !Y) continue;
+      // How sure its place is: from the spots between the two halves when there are some (a median's spread), else it
+      // could be anywhere in the gap between where the two were last seen, guessed halfway or at the inner one's end.
+      R.se = near.length >= 3 ? Math.max(SE_MIN, (1.25 * spreadOf(near)) / Math.sqrt(near.length)) : near.length ? TOL / Math.sqrt(near.length)
+        : Math.max(SE_MIN, Math.abs(f - e) / Math.sqrt(f - e <= MEETS * 1.5 ? 12 : 3));
       // Seen from one to the other, so the outline takes it as readily as a wall that was seen.
       const [s0, s1] = [alongOf(R, X), alongOf(R, Y)].sort((p, q) => p - q);
       R.cover = [...R.cover, [s0, s1]].sort((p, q) => p[0] - q[0]).reduce((out, iv) => {
@@ -699,7 +732,7 @@ export function closeOutline(lines, seeds, bounds) {
   const len = (sd) => Math.hypot(sd.q[0] - sd.p[0], sd.q[1] - sd.p[1]);
   const perimeter = sides.reduce((t, sd) => t + len(sd), 0), missing = gaps.reduce((t, [p, q]) => t + Math.hypot(q[0] - p[0], q[1] - p[1]), 0);
   return {
-    outline, gaps,
+    outline, gaps, tags: sides.map((sd) => sd.tag),
     seen: sides.map((sd) => (typeof sd.tag === "string" ? 0 : Math.min(1, sd.seen / Math.max(1, len(sd))))),
     missing: perimeter ? missing / perimeter : 1,
     closed: !gaps.length && Math.abs(area2(outline)) / 2 >= 15000,
@@ -732,6 +765,7 @@ export function solveRoom(raw) {
   const all = [...uv, ...seeds], bounds = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [u, v] of all) { bounds[0] = Math.min(bounds[0], u); bounds[1] = Math.min(bounds[1], v); bounds[2] = Math.max(bounds[2], u); bounds[3] = Math.max(bounds[3], v); }
   const shape = closeOutline(lines, clear.length ? clear : seeds, bounds);
+  const sd = shape ? sideSpread(shape, lines) : [];
   const ends = (L, lo, hi) => [...toXZ([L.n[0] * L.c + L.d[0] * lo, L.n[1] * L.c + L.d[1] * lo]), ...toXZ([L.n[0] * L.c + L.d[0] * hi, L.n[1] * L.c + L.d[1] * hi])];
   return {
     phi, floor: ev.floor, height: ev.height, sureHeight: ev.sure,
@@ -741,7 +775,35 @@ export function solveRoom(raw) {
     seen: shape ? shape.seen : [],
     missing: shape ? shape.missing : 1,
     closed: !!(shape && shape.closed),
+    sd, acc: shape && shape.closed ? roomAcc(shape.outline, sd) : null,
   };
+}
+
+/**
+ * How sure each side's length is, in cm (one standard deviation, from the fit alone): a side runs between the walls at
+ * its two ends, so it's as sure as they are, more so where they cross it square. Null for a side by one never seen.
+ */
+function sideSpread({ tags }, lines) {
+  const m = tags.length, seen = (k) => typeof k !== "string";
+  return tags.map((k, i) => {
+    const a = tags[(i - 1 + m) % m], b = tags[(i + 1) % m];
+    if (!seen(k) || !seen(a) || !seen(b)) return null;
+    const L = lines[k], end = (M) => M.se / Math.max(0.2, Math.abs(L.n[0] * M.n[1] - L.n[1] * M.n[0]));
+    return Math.hypot(end(lines[a]), end(lines[b]));
+  });
+}
+
+/**
+ * The room's sizes are within about ±acc cm, in whole cm: twice the spread of its least sure side (95%), the fit and
+ * ARKit's own measuring (SCALE of the side's length) together. Only asked for a room seen all round.
+ */
+function roomAcc(outline, sd) {
+  let top = 0;
+  outline.forEach((p, i) => {
+    const q = outline[(i + 1) % outline.length];
+    if (sd[i] !== null) top = Math.max(top, 2 * Math.hypot(sd[i], SCALE * Math.hypot(q[0] - p[0], q[1] - p[1])));
+  });
+  return Math.max(1, Math.ceil(top));
 }
 
 /** What the scan screen draws while the user walks: the same as solveRoom, in whole centimetres. */
@@ -768,5 +830,5 @@ export function autoRoom(raw, names) {
     return { cx: (p[0] + q[0]) / 2, cz: (p[1] + q[1]) / 2, yaw: Math.atan2(q[1] - p[1], q[0] - p[0]), w: Math.hypot(q[0] - p[0], q[1] - p[1]), ...(solved.sureHeight && { h: solved.height }) };
   });
   const room = convertRoomPlan({ walls, floors: [O] }, names);
-  return { solved, room: room && { ...room, source: "autoscan" }, closed: solved.closed };
+  return { solved, room: room && { ...room, source: "autoscan", ...(solved.acc && { acc: solved.acc }) }, closed: solved.closed };
 }

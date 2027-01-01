@@ -117,6 +117,7 @@ export function reviewScan({ raw, room, note = "", debug = false, toast = () => 
     <label class="field">${t("roomName")}<input data-name dir="auto" maxlength="40" value="${esc(room.name)}"></label>
     <dl class="kv"><dt>${t("scWidth")}</dt><dd class="mono">${cm(room.w)}</dd><dt>${t("scDepth")}</dt><dd class="mono">${cm(room.d)}</dd>
       ${room.h ? `<dt>${t("scCeiling")}</dt><dd class="mono">${cm(room.h)}</dd>` : ""}
+      ${room.acc ? `<dt>${t("scAccuracy")}</dt><dd class="mono">±${cm(room.acc)}</dd>` : ""}
       <dt>${t("scFloorArea")}</dt><dd class="mono">${(floorArea(room) / 10000).toFixed(1)} ${m2}</dd>
       <dt>${t("scDoors")}</dt><dd class="mono">${room.doors.length}</dd><dt>${t("scWindows")}</dt><dd class="mono">${room.windows.length}</dd></dl>
     ${note ? `<p class="fine scannote">${esc(note)}</p>` : ""}
@@ -167,6 +168,7 @@ export function reviewRescan({ old, raw, room, note = "", debug = false, toast =
   const { card, close } = sheet(t("rsTitle", { room: old.name }), `<h2 dir="auto">${esc(t("rsTitle", { room: old.name }))}</h2>
     <dl class="kv"><dt>${t("scWidth")}</dt><dd class="mono">${pair(c.w, true)}</dd><dt>${t("scDepth")}</dt><dd class="mono">${pair(c.d, true)}</dd>
       ${c.h[1] != null ? `<dt>${t("scCeiling")}</dt><dd class="mono">${pair(c.h, true)}</dd>` : ""}
+      ${room.acc ? `<dt>${t("scAccuracy")}</dt><dd class="mono">±${cm(room.acc)}</dd>` : ""}
       <dt>${t("scDoors")}</dt><dd class="mono">${pair(c.doors)}</dd><dt>${t("scWindows")}</dt><dd class="mono">${pair(c.windows)}</dd>
       ${room.source === "corners" || room.source === "autoscan" ? "" : `<dt>${t("scFurnFound")}</dt><dd class="mono">${c.found}</dd>`}</dl>
     ${note ? `<p class="fine scannote">${esc(note)}</p>` : ""}

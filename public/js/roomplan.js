@@ -263,7 +263,7 @@ export function applyRescan(old, scan, newId) {
     doors: scan.doors.map((o) => ({ ...o })), windows: scan.windows.map((o) => ({ ...o })),
     items: [...(old.items || []).filter((it) => !it.scanned), ...(scan.items || []).map((it) => copyPiece(it, newId()))],
   };
-  for (const k of ["h", "outline", "source"]) {
+  for (const k of ["h", "outline", "source", "acc"]) {
     if (scan[k] === undefined) delete out[k];
     else out[k] = Array.isArray(scan[k]) ? scan[k].map((p) => (Array.isArray(p) ? [...p] : p)) : scan[k];
   }

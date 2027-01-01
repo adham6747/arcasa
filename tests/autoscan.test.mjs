@@ -1,7 +1,7 @@
 // Auto Scan: walls from what the phone saw (public/js/autoscan.js), on made-up scans of rooms whose real shape is known.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { solveRoom, liveView, autoRoom, mainDirection, findLines, closeOutline, MOST_MISSING } from "../public/js/autoscan.js";
+import { solveRoom, liveView, autoRoom, mainDirection, findLines, closeOutline, MOST_MISSING, SCALE } from "../public/js/autoscan.js";
 
 const RAD = Math.PI / 180;
 function rng(seed) {
@@ -311,4 +311,55 @@ test("quick enough to run while the user walks: a big scan in well under a secon
   const ms = performance.now() - t0;
   assert.ok(s.closed);
   assert.ok(ms < 900, `${Math.round(ms)} ms`);
+});
+
+/* ---------- how sure a scan is (docs/AUTOSCAN-MATH.md §14) ---------- */
+
+test("how sure a scan is: each side from the walls at its ends, and the room's sizes within about twice that, ARKit's scale included", () => {
+  const raw = scanOf(RECT, { turn: 0.3, at: [50, -20], seed: 5 }), s = solveRoom(raw);
+  assert.ok(s.closed);
+  assert.equal(s.sd.length, s.outline.length);
+  for (const sd of s.sd) assert.ok(sd > 0 && sd < 1.5, `a side's spread: ${sd}`);
+  // The longest side (420 cm) sets it: ARKit's allowance alone is twice SCALE of it, and the fit adds a little.
+  const least = Math.ceil(2 * SCALE * 420);
+  assert.ok(s.acc >= least && s.acc <= least + 2, `±${s.acc} cm`);
+  assert.equal(autoRoom(raw).room.acc, s.acc);
+  // A side never seen: the room is still offered, with that side to check, but with no ± (that length is a guess).
+  const open = autoRoom(scanOf(RECT, { hide: [{ wall: 2, from: -1, to: 999 }], seed: 5 }));
+  assert.equal(open.closed, false);
+  assert.equal(open.solved.acc, null);
+  assert.ok(open.room && !("acc" in open.room));
+});
+
+test("fewer points, or only ARKit's wall patches, make a scan less sure of its walls", () => {
+  const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  const dense = solveRoom(scanOf(RECT, { step: 4, seed: 3 })), sparse = solveRoom(scanOf(RECT, { step: 24, noise: 3, seed: 3 }));
+  assert.ok(dense.closed && sparse.closed);
+  assert.ok(med(sparse.sd) > med(dense.sd), `sparse ${med(sparse.sd)} cm, dense ${med(dense.sd)} cm`);
+  // Each patch is one measurement, however long: walls found from patches alone are no surer than a patch is.
+  const planes = [[[0, 0], [420, 0]], [[420, 0], [420, 350]], [[420, 350], [0, 350]], [[0, 350], [0, 0]]].map(([a, b]) => ({ kind: "wall", a, b }));
+  const flat = solveRoom(scanOf(RECT, { planes, pointsOn: false, strays: 0, seed: 11 }));
+  assert.ok(flat.closed);
+  for (const sd of flat.sd) assert.ok(sd >= 1.5, `a side's spread from patches alone: ${sd}`);
+});
+
+test("the real lengths are within twice the spread it gives nearly every time", () => {
+  const L = [[0, 0], [500, 0], [500, 300], [300, 300], [300, 450], [0, 450]];
+  let sides = 0, within = 0;
+  for (const O of [RECT, L]) for (let seed = 1; seed <= 20; seed++) {
+    const R = rng(seed * 17 + O.length), turn = R() * Math.PI * 2;
+    const s = solveRoom(scanOf(O, { turn, seed, noise: 1 + R() * 2, step: 5 + R() * 8, strays: Math.floor(R() * 500) }));
+    if (!s.closed || s.outline.length !== O.length) continue;
+    const truth = corners(O, turn);
+    const near = (x) => truth.reduce((b, c) => (Math.hypot(c[0] - x[0], c[1] - x[1]) < Math.hypot(b[0] - x[0], b[1] - x[1]) ? c : b));
+    s.outline.forEach((p, i) => {
+      const q = s.outline[(i + 1) % s.outline.length], a = near(p), b = near(q);
+      const e = Math.abs(Math.hypot(q[0] - p[0], q[1] - p[1]) - Math.hypot(b[0] - a[0], b[1] - a[1]));
+      sides++;
+      if (e <= 2 * s.sd[i]) within++;
+    });
+  }
+  // 92% when written (the bench's own scans: 86–96% by kind); it should never fall far.
+  assert.ok(sides >= 150, `${sides} sides`);
+  assert.ok(within / sides >= 0.85, `${within} of ${sides}`);
 });

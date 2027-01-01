@@ -2,7 +2,9 @@
 // `npm test`. Many shapes and sizes (rectangles small to large, walls that turn in or out, steps, boxed corners, angled
 // entrances with and without doors, L, U, bays, trapezoids), each scanned several ways: dense, normal and sparse
 // feature points, ARKit's wall patches with few points, and wall patches alone. A room comes out right when it has as
-// many corners as the real one and each is within 6 cm.
+// many corners as the real one and each is within 6 cm. For the rooms that come out right, it also checks how sure
+// Auto Scan says each side's length is (the fit alone: these made-up scans have no ARKit scale error in them): the
+// real length should be within twice that nearly every time.
 //
 //   node scripts/autoscan-bench.mjs [name filter] [--seeds=N] [--list]
 //     the table; --list lists every room that came out wrong
@@ -148,6 +150,7 @@ add("vestibule", [[0, 0], [380, 0], [450, 70], [450, 300], [420, 300], [420, 380
 /* ---------- scoring ---------- */
 const place = (O, turn, at) => O.map(([x, z]) => [at[0] + x * Math.cos(turn) - z * Math.sin(turn), at[1] + x * Math.sin(turn) + z * Math.cos(turn)]);
 const nearest = (p, list) => Math.min(...list.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+const nearestAt = (p, list) => list.reduce((best, q, i) => (Math.hypot(p[0] - q[0], p[1] - q[1]) < Math.hypot(p[0] - list[best][0], p[1] - list[best][1]) ? i : best), 0);
 const area = (P) => Math.abs(P.reduce((t, p, i) => { const q = P[(i + 1) % P.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
 
 const KINDS = {
@@ -186,7 +189,7 @@ for (const room of ROOMS) {
       const R = rng(seed * 131 + room.name.length * 7 + kind.length), turn = R() * 2 * Math.PI, at = [R() * 400 - 200, R() * 400 - 200];
       const raw = scan(room.O, { ...k, seed: seed + 1000 * kind.length, turn, at, doors: room.doors || [], furniture: room.furniture || [] });
       const s = solveRoom(raw), truth = place(room.O, turn, at);
-      const T = (total[kind] ||= { n: 0, exact: 0, close: 0, room: 0, errs: [], areaErr: [] });
+      const T = (total[kind] ||= { n: 0, exact: 0, close: 0, room: 0, errs: [], areaErr: [], sides: 0, within: 0, sds: [], lenErrs: [], accs: [] });
       T.n++;
       const got = s && s.outline;
       const offered = autoRoom(raw).room;
@@ -194,7 +197,19 @@ for (const room of ROOMS) {
       let err = Infinity;
       if (got) err = Math.max(...truth.map((p) => nearest(p, got)), ...got.map((p) => nearest(p, truth)));
       const exact = got && got.length === truth.length && err < 6;
-      if (exact) T.exact++;
+      if (exact) {
+        T.exact++;
+        // Each side's length against the real one, and how sure Auto Scan said it was.
+        got.forEach((p, i) => {
+          const sd = s.sd && s.sd[i];
+          if (sd === null || sd === undefined) return;
+          const q = got[(i + 1) % got.length], a = truth[nearestAt(p, truth)], b = truth[nearestAt(q, truth)];
+          const e = Math.abs(Math.hypot(q[0] - p[0], q[1] - p[1]) - Math.hypot(b[0] - a[0], b[1] - a[1]));
+          T.sides++; if (e <= 2 * sd) T.within++;
+          T.sds.push(sd); T.lenErrs.push(e);
+        });
+        if (s.acc) T.accs.push(s.acc);
+      }
       if (s && s.closed) T.close++;
       if (got) { T.errs.push(err); T.areaErr.push(Math.abs(area(got) - area(truth)) / area(truth)); }
       if (!exact) fails.push(`${kind.padEnd(13)} ${room.name.padEnd(28)} #${seed}: ${got ? got.length : "-"} corners (${truth.length}), off ${got ? err.toFixed(0) : "-"} cm${s && s.closed ? "" : ", open"}`);
@@ -206,6 +221,10 @@ const pct = (a, n) => ((100 * a) / n).toFixed(0).padStart(3) + "%";
 console.log("kind           rooms  right shape  closed  offered  median corner err  median area err");
 for (const [kind, T] of Object.entries(total)) {
   console.log(`${kind.padEnd(14)} ${String(T.n).padStart(5)}  ${pct(T.exact, T.n)}         ${pct(T.close, T.n)}    ${pct(T.room, T.n)}     ${med(T.errs).toFixed(1).padStart(6)} cm         ${(100 * med(T.areaErr)).toFixed(1)}%`);
+}
+console.log("\nhow sure (rooms that came out right)   sides  real length within ±2 spread  median spread  median length err  median room ±");
+for (const [kind, T] of Object.entries(total)) {
+  console.log(`${kind.padEnd(38)} ${String(T.sides).padStart(5)}  ${pct(T.within, T.sides || 1).padStart(28)}  ${med(T.sds).toFixed(1).padStart(10)} cm  ${med(T.lenErrs).toFixed(1).padStart(14)} cm  ${String(med(T.accs)).padStart(10)} cm`);
 }
 const all = Object.values(total).reduce((a, T) => ({ n: a.n + T.n, exact: a.exact + T.exact }), { n: 0, exact: 0 });
 console.log(`ALL ${all.exact}/${all.n} right (${pct(all.exact, all.n)}), ${((performance.now() - t0) / 1000).toFixed(1)} s`);

@@ -202,7 +202,7 @@ test("a scanned room goes through the server with its ceiling, outline, source a
   assert.deepEqual(out.items[0].own, scan.items[0].own);
   // Rooms without them stay as they were.
   const plain = validateHome(sampleHome("en")).rooms[0];
-  for (const k of ["h", "outline", "source"]) assert.equal(k in plain, false, k);
+  for (const k of ["h", "outline", "source", "acc"]) assert.equal(k in plain, false, k);
   assert.equal(plain.items.some((it) => "scanned" in it), false);
 });
 
@@ -213,9 +213,13 @@ test("the server keeps an outline inside its room and refuses broken scan fields
     outline: [{ outline: "square" }, { outline: [[0, 0], [1, 1]] }, { outline: Array.from({ length: 65 }, (_, i) => [i, i]) }, { outline: [[0, 0], [400, 0], ["400", 300]] }, { outline: [[0, 0], [400, 0], [400, NaN]] }, { outline: [[0, 0], [400, 0], [400, 300, 1]] }],
     "scan source": [{ source: "lidar" }, { source: 3 }],
     "ceiling height": [{ h: 90 }, { h: 900 }, { h: "tall" }],
+    "scan accuracy": [{ acc: 0 }, { acc: 500 }, { acc: "close" }],
   };
   for (const [what, cases] of Object.entries(refuse)) for (const c of cases) assert.throws(() => validateHome(home(c)), new RegExp(what === "outline" ? "outline" : what), JSON.stringify(c));
-  for (const source of ["roomplan", "corners", "sandbox"]) assert.equal(validateHome(home({ source })).rooms[0].source, source);
+  for (const source of ["roomplan", "autoscan", "corners", "sandbox"]) assert.equal(validateHome(home({ source })).rooms[0].source, source);
+  // An Auto Scan room keeps how sure it is of its sizes.
+  assert.equal(validateHome(home({ source: "autoscan", acc: 9 })).rooms[0].acc, 9);
+  assert.equal(validateHome(home({ source: "autoscan", acc: 8.6 })).rooms[0].acc, 9, "rounded, as every size is");
   // Only a real true marks a piece as scanned.
   const it = { u: "a", sku: "c1", x: 0, y: 0, rot: 0 };
   assert.equal("scanned" in validateHome(home({ items: [{ ...it, scanned: "yes" }] })).rooms[0].items[0], false);
@@ -263,7 +267,11 @@ test("updating a room after a rescan replaces scanned pieces and leaves planned 
   assert.ok(issues(tooFar, tooFar.items[0]).some((i) => i.code === "wall"));
   // A scan with no ceiling or outline (an older room format) drops the old ones rather than keeping stale values.
   const bare = applyRescan(old, { w: 400, d: 300, doors: [], windows: [], items: [] }, () => "x");
-  for (const k of ["h", "outline", "source"]) assert.equal(k in bare, false, k);
+  for (const k of ["h", "outline", "source", "acc"]) assert.equal(k in bare, false, k);
+  // How sure an Auto Scan is goes with its sizes: a new Auto Scan brings its own, a LiDAR rescan drops the old one.
+  const auto = applyRescan(old, { ...scan, source: "autoscan", acc: 8 }, () => "x");
+  assert.deepEqual([auto.source, auto.acc], ["autoscan", 8]);
+  assert.equal("acc" in applyRescan(auto, scan, () => "x"), false);
 });
 
 test("a piece copied from a scan keeps its size and mark, and nothing else", () => {

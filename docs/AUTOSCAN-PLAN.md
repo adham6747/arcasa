@@ -222,6 +222,17 @@ Built, not yet tried on a real phone. The iPhone part compiles only on the GitHu
   (tapped twice when a side is missing).
 - **Keyframes:** 512 px JPEGs with their camera pose and intrinsics, in the app's Caches folder (`autoscan/scan-…`,
   with `frames.json`). Only the latest scan's are kept; a cancelled scan's are deleted. Nothing is uploaded.
+- **How sure (January 2027, `docs/AUTOSCAN-MATH.md` §14):** each wall's position gets a standard deviation: its
+  feature points' spread over the square root of how many there are, and for ARKit's wall patches an allowance of
+  1.5 cm (`PATCH_SD`) that doesn't shrink with more samples of the same patch, since a patch is one measurement. A
+  side's length is as sure as the two walls at its ends. A room seen all round gets `acc`: twice its least sure side's
+  spread (about 95%), with ARKit's own scale error on top, taken as 1% of the length (`SCALE`). That 1% is an allowance,
+  not a measurement: the tape test in section 6 should replace it. The review cards show "Accuracy ±N cm", and the fit
+  sheet says "Auto Scan measured this room to within about ±N cm" instead of the general line. The server keeps `acc`
+  (1–100) and now accepts `source: "autoscan"`, which it used to refuse, so signed-in users couldn't save these rooms.
+  On the bench, with no scale error in its made-up scans, the real length of a side is within twice its spread for
+  94% (dense), 90% (normal), 86% (sparse) and 96% (wall patches) of the sides of rooms that came out right. A typical
+  4.5 m room shows about ±10 cm, nearly all of it the 1% allowance: the fit itself adds well under 2 cm.
 - **Not done yet:** depth (step 3), doors and windows (step 4: ARKit's door and window planes count as wall, but
   aren't made into doors and windows yet), furniture (step 5), Android (step 6).
 - **Unknowns for the phone test:** how many usable points ARKit gives high on plain white walls; whether the page's

@@ -20,7 +20,7 @@ import { startSpot, keepInside, walkPath, lookDir, lookBy, walkFov, walkTime, ea
 import { roomPieces, placePiece, roomShell } from "./room3d.js";
 import { brandLines } from "./brand.js";
 import { routePath, parseRoute } from "./route.js";
-import { fitReport, roomReport, roomOrigin } from "./fitwhy.js";
+import { fitReport, roomReport, roomOrigin, scanAccuracy } from "./fitwhy.js";
 
 const $ = (s) => document.querySelector(s);
 // The iPhone app never zooms the page itself. The website keeps pinch to zoom, for anyone who needs bigger text.
@@ -1342,7 +1342,9 @@ function openFitWhy({ p = null, it = null, room: r = room() } = {}) {
   if (!r) return;
   const dl = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   const facts = dl(t("fitRoomLbl"), `<span dir="auto">${esc(r.name)}</span> · <span class="num">${r.w} × ${cm(r.d)}</span>`) + dl(t("fitFromLbl"), t(ORIGIN[roomOrigin(r)]));
-  const foot = `<p class="fine">${t("fitNotYet")}</p><p class="fine">${t("fitAccuracy")}</p>`;
+  const acc = scanAccuracy(r);
+  // (The number and its unit on one line.)
+  const foot = `<p class="fine">${t("fitNotYet")}</p><p class="fine">${acc ? t("fitAccuracyScan", { n: cm(acc).replace(" ", "\u00a0") }) : t("fitAccuracy")}</p>`;
   let title, body;
   if (p) {
     const rep = fitReport(r, p, it, U.home && U.home.entrance), [cls, word] = (it ? PLACED : FIT)[rep.verdict];

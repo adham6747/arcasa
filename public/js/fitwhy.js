@@ -39,6 +39,11 @@ const sizeAt = (p, rot) => (rot % 180 ? { w: p.d, d: p.w } : { w: p.w, d: p.d })
  *   spare    { across, deep }: cm the room has beyond the piece's size (or its footprint, placed), in a plain
  *            rectangular room when it fits there; else null
  */
+/** How sure an Auto Scan room is of its sizes, ± cm, when it says; else null (typed, LiDAR, tapped or older rooms). */
+export function scanAccuracy(r) {
+  return r && r.source === "autoscan" && Number.isInteger(r.acc) && r.acc > 0 ? r.acc : null;
+}
+
 export function fitReport(r, p, it = null, entrance = null) {
   const rug = isRug(p), shaped = isShaped(r), checks = [], doors = (r.doors || []).map((d) => d.w);
   let verdict, spare = null;

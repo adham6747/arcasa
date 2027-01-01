@@ -1,7 +1,7 @@
 // Why a fit badge says what it says (public/js/fitwhy.js): the same checks geometry.js makes, with its numbers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fitReport, roomReport, roomOrigin } from "../public/js/fitwhy.js";
+import { fitReport, roomReport, roomOrigin, scanAccuracy } from "../public/js/fitwhy.js";
 import { CAT, CATALOG } from "../public/js/catalog.js";
 import { catFit, SPOT_MARGIN } from "../public/js/geometry.js";
 import { sampleHome } from "../public/js/sample.js";
@@ -118,4 +118,10 @@ test("a room's pieces, the ones needing attention first", () => {
   const rep = roomReport(r);
   assert.deepEqual(rep.rows.map((x) => [x.it.u, x.verdict]), [["b", "big"], ["a", "fits"]]);
   assert.equal(rep.origin, "typed");
+});
+
+test("the accuracy line: an Auto Scan room says how sure it is; every other room keeps the general line", () => {
+  assert.equal(scanAccuracy(room(420, 350, { source: "autoscan", acc: 9 })), 9);
+  for (const r of [room(420, 350), room(420, 350, { source: "roomplan", acc: 9 }), room(420, 350, { source: "autoscan" }), room(420, 350, { source: "autoscan", acc: "9" }), null])
+    assert.equal(scanAccuracy(r), null, JSON.stringify(r));
 });
