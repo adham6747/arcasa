@@ -101,7 +101,7 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     x.fillStyle = "rgba(18,17,15,0.85)";
     const r = 18;
     x.beginPath(); x.moveTo(r, 0); x.lineTo(w - r, 0); x.quadraticCurveTo(w, 0, w, r); x.lineTo(w, h - r); x.quadraticCurveTo(w, h, w - r, h); x.lineTo(r, h); x.quadraticCurveTo(0, h, 0, h - r); x.lineTo(0, r); x.quadraticCurveTo(0, 0, r, 0); x.fill();
-    x.fillStyle = "#F1ECE3"; x.textBaseline = "middle"; x.fillText(text, 18, h / 2 + 2);
+    x.fillStyle = "#F5F5F2"; x.textBaseline = "middle"; x.fillText(text, 18, h / 2 + 2);
     const tex = new THREE.CanvasTexture(c);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     sp.scale.set(w * 0.3, h * 0.3, 1);
@@ -130,7 +130,7 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     mats.floor.opacity = cam ? 0.1 : 1; mats.floor.color.set(cam ? 0xffffff : 0xc8b08a);
     mats.door.opacity = cam ? 0.35 : 1; mats.win.opacity = cam ? 0.35 : 0.85;
     for (const m of mats.items) m.opacity = cam ? 0.42 : 1;
-    renderer.setClearColor(0x0b1214, cam ? 0 : 1);
+    renderer.setClearColor(0x0f1115, cam ? 0 : 1);
     video.hidden = !cam;
     $("[data-cam]").textContent = cam ? t("scHideCam") : t("scShowCam");
   }

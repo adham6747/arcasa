@@ -151,7 +151,7 @@ function angledLabelBox(p, f, rot) {
   const across = Math.min(w / c, d / sn) * 0.8 * k, up = Math.min(d / c, w / sn) * 0.55 * k;
   return { x: cx - across / 2, y: cy - up / 2, w: across, d: up };
 }
-/** The twist handle on the selected piece: a bronze knob off its front edge, or its back when the front is out of view. */
+/** The twist handle on the selected piece: a navy knob off its front edge, or its back when the front is out of view. */
 function turnHandle(r, it, p, u) {
   const a = rectOf(it), cx = a.x + a.w / 2, cy = a.y + a.d / 2, th = (normRot(it.rot) * Math.PI) / 180;
   const fx = Math.sin(th), fy = Math.cos(th), reach = p.d / 2 + u * 3.2;
@@ -159,10 +159,10 @@ function turnHandle(r, it, p, u) {
   let hx = cx + fx * reach, hy = cy + fy * reach, ex = cx + fx * (p.d / 2), ey = cy + fy * (p.d / 2);
   if (!inView(hx, hy)) { hx = cx - fx * reach; hy = cy - fy * reach; ex = cx - fx * (p.d / 2); ey = cy - fy * (p.d / 2); }
   const R = u * 1.35, ic = u * 1.5;
-  return `<g class="turnh" data-turn="1" role="presentation"><line x1="${r1(ex)}" y1="${r1(ey)}" x2="${r1(hx)}" y2="${r1(hy)}" stroke="var(--bronze)" stroke-width="${r1(u * 0.18)}" stroke-dasharray="${r1(u * 0.4)} ${r1(u * 0.3)}"/>`
+  return `<g class="turnh" data-turn="1" role="presentation"><line x1="${r1(ex)}" y1="${r1(ey)}" x2="${r1(hx)}" y2="${r1(hy)}" stroke="var(--accent)" stroke-width="${r1(u * 0.18)}" stroke-dasharray="${r1(u * 0.4)} ${r1(u * 0.3)}"/>`
     + `<circle cx="${r1(hx)}" cy="${r1(hy)}" r="${r1(u * 2.2)}" fill="transparent"/>`
-    + `<circle cx="${r1(hx)}" cy="${r1(hy)}" r="${r1(R)}" fill="var(--bronze)" stroke="var(--sheet)" stroke-width="${r1(u * 0.18)}"/>`
-    + `<use href="#i-rotate" x="${r1(hx - ic / 2)}" y="${r1(hy - ic / 2)}" width="${r1(ic)}" height="${r1(ic)}" fill="none" stroke="var(--on-bronze)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    + `<circle cx="${r1(hx)}" cy="${r1(hy)}" r="${r1(R)}" fill="var(--accent)" stroke="var(--sheet)" stroke-width="${r1(u * 0.18)}"/>`
+    + `<use href="#i-rotate" x="${r1(hx - ic / 2)}" y="${r1(hy - ic / 2)}" width="${r1(ic)}" height="${r1(ic)}" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 }
 /** A turn snapped to 15° steps, or to lie along one of the room's walls when it's within 4° of one. */
 function snapTurn(r, deg) {
@@ -240,7 +240,7 @@ function homeThumb(home) {
   });
   return `<svg viewBox="0 0 ${x - gap} ${H}" preserveAspectRatio="${isAr ? "xMaxYMax" : "xMinYMax"} meet" aria-hidden="true">${parts.join("")}</svg>`;
 }
-/* The key strip: every room of the home drawn to one shared scale, bottom-aligned, the current one in bronze.
+/* The key strip: every room of the home drawn to one shared scale, bottom-aligned, the current one in navy.
    Each room is a button that switches to it; a room too small to tap still gets a 44 px target. */
 function keyStrip(el, H) {
   const rooms = U.home ? U.home.rooms : [];
@@ -269,7 +269,7 @@ function freeArea(r) {
   return Math.max(0, floorArea(r) - used) / 10000;
 }
 
-/* Scan complete: walls draw, furniture settles in, a bronze rule runs. Resolves when it's done. */
+/* Scan complete: walls draw, furniture settles in, a navy rule runs. Resolves when it's done. */
 function showBuilding(r) {
   const box = $("#buildOverlay"), svgEl = box.querySelector(".building-plan");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -292,7 +292,7 @@ function showBuilding(r) {
     ${shaped ? `<path class="bp-wall" d="${polyPath(r.outline)}"` : `<rect class="bp-wall" width="${r.w}" height="${r.d}"`} stroke-width="${wt}" style="--len:${Math.ceil(len) + 20}"/>`;
   $("#buildText").innerHTML = `${esc(t("settingUpRoom", { room: isAr ? r.name : r.name.toLowerCase() }))}<small>${r.w} × ${cm(r.d)}${items.length ? ` · ${esc(t("placing", { pieces: count(items.length, "piece") }))}` : ""}</small>`;
   box.classList.remove("leaving"); box.hidden = false;
-  // Hold until the walls are drawn and the furniture has settled, longer when there is more of it; the bronze rule runs that long.
+  // Hold until the walls are drawn and the furniture has settled, longer when there is more of it; the navy rule runs that long.
   const hold = reduce ? 700 : Math.max(2800, 1500 + items.length * 140 + 700);
   box.style.setProperty("--hold", `${hold}ms`);
   const bar = box.querySelector(".buildbar i"); bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = "";
@@ -426,12 +426,20 @@ function renderHomes(homes) {
       <div class="row"><button class="btn small danger ghost${armed ? " armed" : ""}" data-del="${h.id}" type="button">${armed ? t("tapAgainDelete") : t("del")}</button></div>
     </article>`;
   }).join("")
-    : `<div class="emptyhomes"><svg class="eh-art" viewBox="-14 -14 548 438" aria-hidden="true"><rect width="520" height="410" class="wp-floor"/><rect x="150" y="300" width="214" height="88" rx="16" class="wp-pc on"/><rect x="197" y="205" width="120" height="60" rx="10" class="wp-pc"/><rect x="167" y="15" width="180" height="40" rx="6" class="wp-pc"/><rect x="420" y="190" width="72" height="76" rx="14" class="wp-pc"/><circle cx="62" cy="62" r="34" class="wp-pc"/><rect x="-7" y="-7" width="534" height="424" class="wp-wall"/></svg><div class="eh-text"><h2>${t("noHomesTitle")}</h2><p>${t("noHomesP")}</p></div></div>`;
+    : emptyHomes();
   U.lastList = homes;
+}
+/** No homes yet: what to do, and the furnished sample flat as a card of its own, its rooms drawn to one scale. */
+function emptyHomes() {
+  const s = sampleHome(lang);
+  return `<div class="emptyhomes"><div class="eh-text"><h2>${t("noHomesTitle")}</h2><p>${t("noHomesP")}</p></div>
+    <button class="samplecard" type="button" data-sample><span class="thumb">${homeThumb(s)}</span><span class="hn" dir="auto">${esc(s.name)}</span>
+    <span class="go"><span class="cap">${t("exploreSample")}</span><svg class="ic flip" aria-hidden="true"><use href="#i-arrow"/></svg></span></button></div>`;
 }
 $("#homesList").addEventListener("click", async (e) => {
   const o = e.target.closest("[data-open]"), d = e.target.closest("[data-del]");
   if (o) return openHome(o.dataset.open);
+  if (e.target.closest("[data-sample]")) return createAndOpen(sampleHome(lang));
   if (d) {
     const id = d.dataset.del;
     if (U.confirm !== "del:" + id) { U.confirm = "del:" + id; renderHomes(U.lastList); setTimeout(() => { if (U.confirm === "del:" + id) { U.confirm = null; renderHomes(U.lastList); } }, 4000); return; }
@@ -712,15 +720,15 @@ function planMarkup(r, opts = {}) {
   const keyNo = new Map(r.items.filter((i) => prodOf(i)).map((i, n) => [i.u, n + 1])), KF = Math.max(r.w, r.d) / 26;
   for (const it of ordered) {
     const p = prodOf(it), f = footprintOf(p, it), a = f.box, iss = issues(r, it), bad = iss.some((i) => i.lvl === "bad"), warn = iss.length && !bad, on = opts.edit && U.sel === it.u;
-    const stroke = bad ? "var(--big)" : warn ? "var(--tight)" : on ? "var(--bronze)" : "var(--wall)", color = colorOf(it), dim = selOn && !on;
+    const stroke = bad ? "var(--big)" : warn ? "var(--tight)" : on ? "var(--accent)" : "var(--wall)", color = colorOf(it), dim = selOn && !on;
     const fo = on ? 0.95 : dim ? 0.1 : p.cat === "rug" ? 0.35 : 0.5;
     s += `<g data-uid="${esc(it.u)}" class="pc${on ? " on" : ""}${U.fresh === it.u ? " fresh" : ""}" style="cursor:${opts.edit ? "grab" : "default"}">`;
-    // A selected piece with a problem keeps its status dashes and gains a soft bronze halo, so both read.
-    if (on && (bad || warn)) s += shapeEl(p, it, `fill="none" stroke="var(--bronze)" stroke-opacity=".3" stroke-width="12"`);
+    // A selected piece with a problem keeps its status dashes and gains a soft navy halo, so both read.
+    if (on && (bad || warn)) s += shapeEl(p, it, `fill="none" stroke="var(--accent)" stroke-opacity=".3" stroke-width="12"`);
     s += shapeEl(p, it, `fill="${color}" fill-opacity="${fo}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : dim ? 0.4 : 0.6}" stroke-width="${on ? 4 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""} stroke-linejoin="round"`);
     const { lab, ok, lb } = labels.get(it.u);
     // Labels sit on the piece's colour as drawn (its tint over the floor): light text on dark, dark on light.
-    const fill = dim ? "var(--ink-2)" : p.cat === "rug" ? "var(--ink)" : mixLum(color, floorHex, fo) < 0.5 ? "#F4EFE7" : "#24221F";
+    const fill = dim ? "var(--ink-2)" : p.cat === "rug" ? "var(--ink)" : mixLum(color, floorHex, fo) < 0.5 ? "#FFFFFF" : "#23262B";
     if (p.cat !== "rug" && f.kind !== "round") {
       // The front edge (where you sit or open a door), matching the way the 3D model faces: drawn in the piece's own
       // frame and turned with it. On an L it runs along the front of the back run, short of the return.
@@ -766,7 +774,7 @@ function planMarkup(r, opts = {}) {
   if (opts.edit && U.sel) {
     const it = r.items.find((i) => i.u === U.sel);
     if (it) {
-      // The selected piece's size, in a bronze pill where it covers the least of the other pieces: above, below, right
+      // The selected piece's size, in a navy pill where it covers the least of the other pieces: above, below, right
       // or left of it, or in the open corner of an L. Never over the piece itself; drawn last so nothing covers it.
       const p = prodOf(it), f = footprintOf(p, it), a = f.box, F = Math.max(fs * 0.7, minU);
       const txt = isQuarter(it.rot) ? sizeFoot(p, a.w, a.d) : `${sizeFoot(p)} · ${normRot(it.rot)}°`;
@@ -785,7 +793,7 @@ function planMarkup(r, opts = {}) {
       const own = f.rects || [f.hull || a], floor = { x: 0, y: 0, w: r.w, d: r.d };
       const cost = (b) => own.reduce((n, o) => n + over(b, o) * 20, 0) + others.reduce((n, o) => n + over(b, o), 0) + (b.w * b.d - over(b, floor)) * 0.3;
       const at = spots.reduce((best, b) => (cost(b) < cost(best) ? b : best), spots[0]);
-      s += `<g class="readout" aria-hidden="true"><rect x="${r1(at.x)}" y="${r1(at.y)}" width="${r1(pw)}" height="${r1(ph)}" rx="${r1(ph / 2)}" fill="var(--bronze)"/><text x="${r1(at.x + pw / 2)}" y="${r1(at.y + ph / 2)}" text-anchor="middle" dominant-baseline="central" font-family="Alexandria, sans-serif" font-weight="500" font-size="${r1(F)}" fill="var(--on-bronze)">${esc(txt)}</text></g>`;
+      s += `<g class="readout" aria-hidden="true"><rect x="${r1(at.x)}" y="${r1(at.y)}" width="${r1(pw)}" height="${r1(ph)}" rx="${r1(ph / 2)}" fill="var(--accent)"/><text x="${r1(at.x + pw / 2)}" y="${r1(at.y + ph / 2)}" text-anchor="middle" dominant-baseline="central" font-family="Alexandria, sans-serif" font-weight="500" font-size="${r1(F)}" fill="var(--on-accent)">${esc(txt)}</text></g>`;
       s += turnHandle(r, it, p, minU || fs * 0.6);
     }
   }
@@ -1117,7 +1125,7 @@ function renderInspector() {
     ${U.canWalk && n ? `<button class="btn small walkhere" id="walkHereBtn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-ar"/></svg>${t("wSee")}</button>` : ""}`;
   if (U.canScan) $("#rescanBtn").onclick = () => realScan(r);
   if (U.canWalk && n) $("#walkHereBtn").onclick = () => stepInside({ room: r, pieces: walkPieces(r), toast,
-    colours: { accent: tok("--bronze"), bad: tok("--big"), ink: tok("--wall"), ground: "#d3ccbf", sky: "#e4e9ec" } }); // daylight outside, in either theme
+    colours: { accent: tok("--dark-accent"), bad: tok("--big"), ink: tok("--wall"), ground: "#d3ccbf", sky: "#e4e9ec" } }); // daylight outside; light navy marks a piece over the camera
   if (U.canTap) $("#rescanTapBtn").onclick = () => noLidarScan(r);
 }
 
@@ -1294,7 +1302,7 @@ function build3D() {
   T.sun.position.set(r.w / 2 - S * 0.45, S * 1.3, r.d / 2 + S * 0.6); T.sun.target.position.set(r.w / 2, 0, r.d / 2);
   sc.left = sc.bottom = -S * 0.85; sc.right = sc.top = S * 0.85; sc.near = 1; sc.far = S * 4; sc.updateProjectionMatrix();
   // The furniture: the same models "Step inside" shows (room3d.js).
-  for (const { it, group, hit } of roomPieces(r, { sel: U.sel, accent: tok("--bronze"), bad: tok("--big") })) { g.add(group); T.groups[it.u] = group; T.pick.push(hit); }
+  for (const { it, group, hit } of roomPieces(r, { sel: U.sel, accent: tok("--accent"), bad: tok("--big") })) { g.add(group); T.groups[it.u] = group; T.pick.push(hit); }
   T.r.setClearColor(tok("--ground"));
   // A room made smaller under you while walking: you step back inside it.
   if (T.walk && T.walk.room === r.id) Object.assign(T.walk, keepInside(r, T.walk.x, T.walk.y));

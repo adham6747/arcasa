@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Arcasa</title>
 <meta name="description" content="Scan your home, place UAE furniture that fits, and leave with a plan and shopping list.">
-<meta name="theme-color" content="#E4DED3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1E1C19" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F7F7F4">
+<meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -64,6 +64,7 @@
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18M8.5 7L4 12l4.5 5zM15.5 7L20 12l-4.5 5z"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><rect x="3.5" y="6.5" width="17" height="11" rx="3"/></symbol>
   <symbol id="i-round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
@@ -75,35 +76,38 @@
 
 <!-- Welcome and sign in -->
 <section id="authView" class="welcome" hidden>
-  <div class="cover welcome-cover">
-    <div class="wc-top">
-      <h1 class="wordmark" data-i18n="brand">Arcasa</h1>
-      <button class="langbtn" type="button" data-setlang data-i18n="switchLang" data-i18n-attr="aria-label:switchLangAria" aria-label="Switch to Arabic" lang="ar">العربية</button>
-    </div>
-    <!-- A room from the sample flat, furnished and rendered by Arcasa's own 3D view. -->
-    <figure class="wc-hero">
-      <img src="/img/welcome-room.webp" width="1200" height="936" alt="" decoding="async" fetchpriority="high">
-      <figcaption><span class="num" data-i18n="heroCaption">Living room · 480 × 420 cm</span> <span class="fit" data-i18n="everythingFits">Everything fits</span></figcaption>
-    </figure>
-    <p class="lede" data-i18n="lede">Furnish your home knowing every piece fits. Scan a room, try real furniture in it, and leave with a plan and a shopping list.</p>
+  <header class="wc-top">
+    <p class="wordmark" data-i18n="brand">Arcasa</p>
+    <button class="langbtn" type="button" data-setlang data-i18n="switchLang" data-i18n-attr="aria-label:switchLangAria" aria-label="Switch to Arabic" lang="ar">العربية</button>
+  </header>
+  <!-- A room idea made only of catalog pieces, furnished and rendered by Arcasa's own 3D view, with its placard. -->
+  <figure class="wc-hero">
+    <img src="/img/welcome-room.webp" width="1200" height="936" alt="" decoding="async" fetchpriority="high">
+    <figcaption class="placard"><span class="num" data-i18n="heroCaption">Living room · 480 × 420 cm</span><span class="fit" data-i18n="everythingFits">Everything fits</span></figcaption>
+  </figure>
+  <div class="wc-intro">
+    <h1 class="wc-head" data-i18n="ledeHead">Furnish your home knowing every piece fits.</h1>
+    <p class="lede" data-i18n="ledeBody">Scan a room, try real furniture in it, and leave with a plan and a shopping list.</p>
   </div>
   <div class="welcome-body">
-    <div class="seg" id="authTabs" role="group" aria-label="Account" data-i18n-attr="aria-label:account">
-      <button id="tabIn" aria-pressed="true" type="button" data-i18n="signIn">Sign in</button>
-      <button id="tabUp" aria-pressed="false" type="button" data-i18n="createAccount">Create account</button>
-    </div>
-    <div class="authhead" id="authHead" hidden><h2 id="authTitle"></h2><p class="fine" id="authLede"></p></div>
-    <form id="authForm" class="stack" novalidate>
-      <label class="field" id="nameField" hidden><span data-i18n="yourName">Your name</span><input id="aName" autocomplete="name" maxlength="60"></label>
-      <label class="field" id="emailField"><span data-i18n="email">Email</span><input id="aEmail" type="email" autocomplete="email" inputmode="email" required></label>
-      <label class="field" id="passField"><span id="passLabel" data-i18n="password">Password</span><input id="aPass" type="password" autocomplete="current-password" required></label>
-      <button class="linkbtn forgotbtn" id="forgotBtn" type="button" data-i18n="forgotPass">Forgot password?</button>
-      <p class="err" id="aErr" role="alert"></p>
-      <p class="fine authok" id="aOk" role="status" hidden></p>
-      <button class="btn primary big" id="aSubmit" type="submit">Sign in</button>
-      <button class="btn ghost" id="authBack" type="button" data-i18n="backToSignIn" hidden>Back to sign in</button>
-    </form>
     <button class="btn big" id="guestBtn" type="button" data-i18n="tryGuest">Try it without an account</button>
+    <div class="authcard">
+      <div class="seg" id="authTabs" role="group" aria-label="Account" data-i18n-attr="aria-label:account">
+        <button id="tabIn" aria-pressed="true" type="button" data-i18n="signIn">Sign in</button>
+        <button id="tabUp" aria-pressed="false" type="button" data-i18n="createAccount">Create account</button>
+      </div>
+      <div class="authhead" id="authHead" hidden><h2 id="authTitle"></h2><p class="fine" id="authLede"></p></div>
+      <form id="authForm" class="stack" novalidate>
+        <label class="field" id="nameField" hidden><span data-i18n="yourName">Your name</span><input id="aName" autocomplete="name" maxlength="60"></label>
+        <label class="field" id="emailField"><span data-i18n="email">Email</span><input id="aEmail" type="email" autocomplete="email" inputmode="email" required></label>
+        <label class="field" id="passField"><span id="passLabel" data-i18n="password">Password</span><input id="aPass" type="password" autocomplete="current-password" required></label>
+        <button class="linkbtn forgotbtn" id="forgotBtn" type="button" data-i18n="forgotPass">Forgot password?</button>
+        <p class="err" id="aErr" role="alert"></p>
+        <p class="fine authok" id="aOk" role="status" hidden></p>
+        <button class="btn primary big" id="aSubmit" type="submit">Sign in</button>
+        <button class="btn ghost" id="authBack" type="button" data-i18n="backToSignIn" hidden>Back to sign in</button>
+      </form>
+    </div>
     <p class="fine" id="serverState"></p>
   </div>
 </section>
@@ -132,7 +136,7 @@
     <p class="note" data-i18n="ideasLead">Furnished rooms where every piece fits. Open one and make it yours.</p>
     <div id="ideasList" class="idealist"></div>
   </section>
-  <p class="fine center"><span data-i18n="or">or</span> <button class="linkbtn" type="button" id="sampleBtn" data-i18n="exploreSample">explore a furnished sample flat</button></p>
+  <p class="fine center samplelink"><span data-i18n="or">or</span> <button class="linkbtn" type="button" id="sampleBtn" data-i18n="exploreSample">explore a furnished sample flat</button></p>
   <p class="fine center" data-i18n="sampleNote">Sample catalog: retailers and prices are placeholders.</p>
 </section>
 

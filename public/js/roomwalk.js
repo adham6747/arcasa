@@ -73,10 +73,10 @@ export function mapCard(r, size = 112) {
   const wall = Math.max(2, 12 * scale);
   const outline = `M${P.map(([x, y]) => at(x, y)).join("L")}Z`;
   const doors = (r.doors || []).map((o) => openingSeg(r, o)).filter(Boolean).map((o) => `M${at(o.x1, o.y1)}L${at(o.x2, o.y2)}`).join("");
-  const you = `<g class="you" transform="translate(-99 -99)"><path d="M0 0L-7 -12A14 14 0 0 1 7 -12Z" fill="#d3a96c" opacity=".55"/><circle r="4" fill="#d3a96c" stroke="#191714" stroke-width="1.5"/></g>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="12" fill="#191714"/>`
-    + `<path d="${outline}" fill="#2a2722" stroke="#e8e2d8" stroke-width="${n1(wall)}" stroke-linejoin="miter"/>`
-    + (doors ? `<path d="${doors}" stroke="#2a2722" stroke-width="${n1(wall + 1)}"/>` : "") + `${you}</svg>`;
+  const you = `<g class="you" transform="translate(-99 -99)"><path d="M0 0L-7 -12A14 14 0 0 1 7 -12Z" fill="#9DB2E6" opacity=".55"/><circle r="4" fill="#9DB2E6" stroke="#0F1115" stroke-width="1.5"/></g>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="12" fill="#0F1115"/>`
+    + `<path d="${outline}" fill="#1C2029" stroke="#F5F5F2" stroke-width="${n1(wall)}" stroke-linejoin="miter"/>`
+    + (doors ? `<path d="${doors}" stroke="#1C2029" stroke-width="${n1(wall + 1)}"/>` : "") + `${you}</svg>`;
   return { svg, frame: { scale, ox, oy, size } };
 }
 

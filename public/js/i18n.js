@@ -42,7 +42,8 @@ export const fmtDate = (d, long = false) => new Date(d).toLocaleDateString(isAr 
 const S = {
   brand: ["Arcasa", "أركاسا"],
   // welcome and sign in
-  lede: ["Furnish your home knowing every piece fits. Scan a room, try real furniture in it, and leave with a plan and a shopping list.", "أثّث منزلك وأنت واثق أن كل قطعة تناسبه. امسح الغرفة، وجرّب فيها أثاثًا حقيقيًا، واخرج بمخطط وقائمة مشتريات."],
+  ledeHead: ["Furnish your home knowing every piece fits.", "أثّث منزلك وأنت واثق أن كل قطعة تناسبه."],
+  ledeBody: ["Scan a room, try real furniture in it, and leave with a plan and a shopping list.", "امسح الغرفة، وجرّب فيها أثاثًا حقيقيًا، واخرج بمخطط وقائمة مشتريات."],
   signIn: ["Sign in", "تسجيل الدخول"],
   createAccount: ["Create account", "إنشاء حساب"],
   yourName: ["Your name", "اسمك"],

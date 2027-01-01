@@ -1,6 +1,6 @@
 // A room in three.js, as the 3D view, its Walk and "Step inside" (walking through it with the phone) all show it:
 // the floor, walls and ceiling (roomShell), and each piece's real-looking model at its catalog size with a soft
-// shadow under it, outlined on the floor when it's selected (bronze) or doesn't fit (brick) (roomPieces).
+// shadow under it, outlined on the floor when it's selected (navy) or doesn't fit (brick) (roomPieces).
 // Plan cm, in the room's 3D frame: x across, y up, z down the plan.
 import { prodOf, rectOf, issues, sideOf, shapeOf, footprintOf, lCorners, turnPoint, roomPoly, wallsOf, openingSeg, offsetPoly, isShaped } from "./geometry.js";
 import { furnitureModel } from "./models.js";
@@ -46,7 +46,7 @@ function contactShadows(p, it, h) {
  * userData.u is the piece's u) that is what a tap or a pointing phone picks, so thin legs and gaps are easy to pick.
  * sel: the selected piece's u; accent and bad: the CSS colours for its outline and for one that doesn't fit.
  */
-export function roomPieces(r, { sel = null, accent = "#d3a96c", bad = "#b4533c" } = {}) {
+export function roomPieces(r, { sel = null, accent = "#1E2A4A", bad = "#B4462E" } = {}) {
   const out = [];
   for (const it of r.items) {
     const p = prodOf(it); if (!p) continue;
@@ -63,7 +63,7 @@ export function roomPieces(r, { sel = null, accent = "#d3a96c", bad = "#b4533c" 
     // A soft shadow where it meets the floor (the light's shadow alone leaves pieces looking like they float).
     if (p.cat !== "rug") { const cs = contactShadows(p, it, h); cs.rotation.y = model.rotation.y; group.add(cs); }
     if (on || wrong) {
-      // The piece's own outline on the floor (a circle, an L or a box), with a soft fill: bronze when selected, brick when it doesn't fit.
+      // The piece's own outline on the floor (a circle, an L or a box), with a soft fill: navy when selected, brick when it doesn't fit.
       const pts = outline(p, it, a), c = on ? accent : bad, y = p.cat === "rug" ? h + 0.4 : 0.8;
       const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map((v) => new THREE.Vector3(v.x, y + 0.4, v.y))), new THREE.LineBasicMaterial({ color: lin(c), transparent: true, opacity: on ? 0.95 : 0.8, toneMapped: false }));
       const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((v) => new THREE.Vector2(v.x, -v.y)))), new THREE.MeshBasicMaterial({ color: lin(c), transparent: true, opacity: on ? 0.22 : 0.16, depthWrite: false, toneMapped: false }));
