@@ -62,6 +62,7 @@ const S = {
   saveNewPass: ["Save new password", "حفظ كلمة المرور الجديدة"],
   passChanged: ["Password changed. You're signed in.", "تم تغيير كلمة المرور. أنت مسجّل الدخول الآن."],
   tryGuest: ["Try it without an account", "جرّبه دون حساب"],
+  haveAccount: ["Have an account?", "لديك حساب؟"],
   offlineTry: ["You're offline. You can still try Arcasa without an account.", "أنت غير متصل. لا يزال بإمكانك تجربة أركاسا دون حساب."],
   serverDown: ["The Arcasa server isn't reachable from this address. Accounts need the site deployed on Netlify with its functions.", "خادم أركاسا غير متاح من هذا العنوان. تحتاج الحسابات إلى نشر الموقع على Netlify مع وظائفه."],
   switchLang: ["العربية", "English"],

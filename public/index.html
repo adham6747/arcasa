@@ -90,8 +90,10 @@
     <p class="lede" data-i18n="ledeBody">Scan a room, try real furniture in it, and leave with a plan and a shopping list.</p>
   </div>
   <div class="welcome-body">
-    <button class="btn big" id="guestBtn" type="button" data-i18n="tryGuest">Try it without an account</button>
-    <div class="authcard">
+    <button class="btn primary big" id="guestBtn" type="button" data-i18n="tryGuest">Try it without an account</button>
+    <p class="wc-sample" id="wcSampleRow"><span data-i18n="or">or</span> <button class="linkbtn" type="button" id="wcSample" data-i18n="exploreSample">explore a furnished sample flat</button></p>
+    <p class="haveacct" id="haveAcct"><span data-i18n="haveAccount">Have an account?</span> <button class="linkbtn" type="button" id="showSignIn" data-i18n="signIn">Sign in</button></p>
+    <div class="authcard" id="authCard" hidden>
       <div class="seg" id="authTabs" role="group" aria-label="Account" data-i18n-attr="aria-label:account">
         <button id="tabIn" aria-pressed="true" type="button" data-i18n="signIn">Sign in</button>
         <button id="tabUp" aria-pressed="false" type="button" data-i18n="createAccount">Create account</button>
@@ -415,7 +417,7 @@
     if (document.querySelector("#authView:not([hidden]), .page:not([hidden])")) return;
     var box = document.createElement("div");
     box.style.cssText = "max-width:420px;margin:40px auto;padding:20px;font:16px/1.5 Alexandria,system-ui,sans-serif";
-    box.innerHTML = "<p><strong>Arcasa didn't start.</strong> This usually happens right after an update.</p><button type='button' style='font:inherit;padding:12px 18px;border-radius:10px;border:0;background:#8C6A3E;color:#FBF7F0'>Reload the app</button>";
+    box.innerHTML = "<p><strong>Arcasa didn't start.</strong> This usually happens right after an update.</p><button type='button' style='font:inherit;padding:12px 18px;border-radius:10px;border:0;background:#1E2A4A;color:#FFFFFF'>Reload the app</button>";
     box.querySelector("button").onclick = function () {
       var jobs = [];
       if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }));

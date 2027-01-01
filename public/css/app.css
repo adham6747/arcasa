@@ -602,6 +602,12 @@ html[lang="ar"] .wc-head{line-height:1.3;max-width:15ch}
 .authok{color:var(--ink);font-size:var(--fs-m)}
 #authBack{align-self:center}
 #serverState:empty{display:none}
+.wc-sample{margin-top:-2px;text-align:center;color:var(--ink-2)}
+.wc-sample .linkbtn,.haveacct .linkbtn{min-height:44px}
+.haveacct{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;margin-top:6px;padding-top:6px;border-top:1px solid var(--rule);color:var(--ink-2)}
+/* once the form is open, its own button leads and the guest button steps back to an ordinary one */
+.welcome.signing #guestBtn{background:var(--sheet);border-color:var(--edge);color:var(--ink)}
+.welcome.signing #guestBtn:hover{background:var(--hover)}
 @media (max-width:479px){
   .wc-hero{margin-inline:calc(-1 * var(--pad))}
   .wc-hero img{border-radius:0}

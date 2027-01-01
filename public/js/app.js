@@ -346,6 +346,7 @@ function setAuthMode(m) {
   $("#forgotBtn").hidden = m !== "in";
   $("#authBack").hidden = tabs;
   $("#guestBtn").hidden = !tabs;
+  $("#wcSampleRow").hidden = !tabs;
   $("#passLabel").textContent = t(m === "reset" ? "newPassword" : "password");
   $("#aSubmit").textContent = t({ in: "signIn", up: "createAccount", forgot: "sendResetLink", reset: "saveNewPass" }[m]);
   $("#aPass").autocomplete = newPass ? "new-password" : "current-password";
@@ -360,8 +361,16 @@ $("#authBack").onclick = () => {
   if (resetToken) { resetToken = null; history.replaceState(null, "", "/"); }
   setAuthMode("in");
 };
-function showAuth(mode = "in") {
-  show("authView"); setAuthMode(mode);
+/* Signing in is the quieter path: a line under the guest button that opens the form. The form opens by itself when
+   it's what the visit is for: creating an account, a reset link, or a session that ended. */
+function setAuthOpen(open) {
+  $("#authCard").hidden = !open;
+  $("#haveAcct").hidden = open;
+  $("#authView").classList.toggle("signing", open); // the form's own button leads then, and the guest button steps back
+}
+$("#showSignIn").onclick = () => { setAuthOpen(true); setAuthMode("in"); $("#aEmail").focus(); };
+function showAuth(mode = "in", open = mode !== "in") {
+  show("authView"); setAuthMode(mode); setAuthOpen(open);
   api("/health").then(() => ($("#serverState").textContent = ""), (e) => {
     $("#serverState").textContent = e.offline ? t("offlineTry") : t("serverDown");
   });
@@ -401,6 +410,7 @@ $("#authForm").addEventListener("submit", async (e) => {
   } finally { btn.disabled = false; }
 });
 $("#guestBtn").onclick = () => { LS.set("arcasa.guest", true); openHomes(); };
+$("#wcSample").onclick = (e) => { e.currentTarget.disabled = true; LS.set("arcasa.guest", true); createAndOpen(sampleHome(lang)).finally(() => (e.currentTarget.disabled = false)); };
 async function importGuestHomes() {
   const g = Object.values(guestHomes());
   if (!g.length) return;
@@ -426,7 +436,7 @@ async function openHomes(resume = false) {
   let homes;
   await saver.idle(); // a home just left may still be saving
   try { homes = await repo.list(() => toast(t("offlineHomes"))); }
-  catch (e) { if (e.status === 401) return showAuth(); $("#homesList").innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
+  catch (e) { if (e.status === 401) return showAuth("in", true); $("#homesList").innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
   const last = LS.get("arcasa.lastHome", null);
   if (resume && last && homes.some((h) => h.id === last)) return openHome(last);
   renderHomes(homes);
@@ -533,7 +543,7 @@ $("#deleteAccount").onclick = async () => {
 async function openHome(id, preloaded) {
   let home = preloaded;
   if (!home) {
-    try { home = await repo.get(id); } catch (e) { if (e.status === 401) return showAuth(); toast(e.message); return openHomes(); }
+    try { home = await repo.get(id); } catch (e) { if (e.status === 401) return showAuth("in", true); toast(e.message); return openHomes(); }
   }
   if (!home) { toast(t("homeUnavailable")); LS.del("arcasa.lastHome"); return openHomes(); }
   U.home = home; U.active = home.rooms[0] ? home.rooms[0].id : null; U.sel = null;
@@ -1750,7 +1760,7 @@ async function boot() {
   }
   if (signedIn()) {
     try { const me = await api("/me"); session.set({ ...session.get(), user: me.user }); }
-    catch (e) { if (e.status === 401) return showAuth(); }
+    catch (e) { if (e.status === 401) return showAuth("in", true); }
     return openHomes(true);
   }
   if (LS.get("arcasa.guest", false)) return openHomes(true);
