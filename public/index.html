@@ -36,11 +36,15 @@
       <path class="sh-door" d="M0 300A90 90 0 0 1 90 390"/>
       <path class="sh-line" pathLength="1" d="M0 300V0H520V410H0V390"/>
     </svg>
+    <p class="splash-head" id="splashHead" data-i18n="ledeHead">Furnish your home knowing every piece fits.</p>
     <p class="splash-text" id="splashText" data-i18n="loadingApp">Loading your home</p>
   </div>
 </div>
 <script>
-  if (document.documentElement.lang === "ar") document.getElementById("splashText").textContent = "جارٍ تجهيز منزلك";
+  if (document.documentElement.lang === "ar") {
+    document.getElementById("splashHead").textContent = "أثّث منزلك وأنت واثق أن كل قطعة تناسبه.";
+    document.getElementById("splashText").textContent = "جارٍ تجهيز منزلك";
+  }
   // Never leave the splash up if the app script fails to start.
   setTimeout(function () { var s = document.getElementById("splash"); if (s) s.remove(); }, 12000);
 </script>
