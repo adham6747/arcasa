@@ -464,7 +464,6 @@ kbd{font:500 var(--fs-s) var(--font);border:1px solid var(--rule);border-radius:
 .sharecard{display:flex;flex-direction:column;gap:14px;padding-top:4px}
 .sharebox{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sharebox .input{flex:1 1 200px}
-.actions2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .list .subtitle{padding-bottom:8px;border-bottom:1px solid var(--ink);color:var(--ink)}
 
 /* ---------- tab bar: a white sheet along the bottom, the current tab in navy ---------- */
@@ -710,6 +709,20 @@ dialog.ideadlg{width:min(620px,calc(100vw - 24px))}
 .aboutdlg .aboutwho{font-weight:600}
 .aboutcontact{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .aboutpriv{align-self:flex-start;min-height:44px;display:inline-flex;align-items:center}
+
+/* the list says it's a preview, then what works today, then each piece's Buy button, marked as coming */
+.preview{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--r);background:var(--track);color:var(--ink)}
+.preview .ic{flex:none;width:20px;height:20px;margin-top:1px;color:var(--ink-2)}
+.preview p{line-height:1.45}
+.preview b{font-weight:600}
+.listacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.listacts .btn{padding:0 12px;white-space:normal;text-align:center;line-height:1.25}
+.retailer .endcol{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.retailer .buy{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.buybtn{min-height:30px;padding:0 12px;border:1px dashed var(--field-edge);border-radius:var(--r);background:transparent;color:var(--ink-2);font-size:var(--fs-s);font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.buybtn:disabled{opacity:1;cursor:default}
+.retailer .buy small{font-size:var(--fs-s);color:var(--ink-2);letter-spacing:.02em;white-space:nowrap}
+@media (max-width:359px){.retailer .sw{width:56px;height:44px;border-radius:8px}.retailer li{gap:10px}}
 
 /* ---------- toast ---------- */
 .toast{position:fixed;inset-inline:16px;margin-inline:auto;width:fit-content;max-width:min(480px,calc(100vw - 32px));bottom:calc(16px + var(--tab-h) + env(safe-area-inset-bottom,0px));

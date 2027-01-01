@@ -1192,14 +1192,20 @@ function renderBasket() {
   const { by, total, n, mine } = basketData(U.home);
   $("#mCount").textContent = n ? String(n) : "";
   const shops = Object.keys(by).length;
+  // A preview, said plainly at the top: the retailers and prices are samples, and buying comes later. What works today
+  // (sharing the list, saving it as a PDF) sits right under it; each piece's Buy button is there, marked as coming.
+  const buy = `<span class="buy"><button class="buybtn" type="button" disabled>${t("buy")}</button><small>${t("comingSoon")}</small></span>`;
   $("#basket").innerHTML = `<p class="listmeta num">${count(n, "piece")}${shops ? ` · ${count(shops, "retailer")}` : ""}</p>
+    <div class="preview" role="note">${icon("info")}<p><b>${t("previewTitle")}</b> <span>${t("previewNote")}</span></p></div>
+    ${n ? `<div class="listacts"><button class="btn" type="button" id="shareListBtn">${icon("share")}<span>${t("shareList")}</span></button><button class="btn" type="button" id="pdfBtn">${icon("doc")}<span>${t("savePdf")}</span></button></div>` : ""}
     ${n ? Object.entries(by).map(([ret, arr]) => `<section class="retailer"><div class="rh"><h3>${esc(retailer(ret))}</h3><span class="price">${AED(arr.reduce((s, x) => s + x.p.price, 0))}</span></div>
-      <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}${x.opt ? ` · ${esc(colourName(x.opt.name))}` : ""}</small>${wayText(x.p) ? `<small class="waywarn">${esc(wayText(x.p))}</small>` : ""}</span><span class="price">${num(x.p.price)}</span></li>`).join("")}</ul></section>`).join("")
+      <ul>${arr.map((x) => `<li>${fpSwatch({ ...x.p, color: x.color })}<span class="t">${esc(pName(x.p))}<small dir="auto">${esc(x.room)}${x.opt ? ` · ${esc(colourName(x.opt.name))}` : ""}</small>${wayText(x.p) ? `<small class="waywarn">${esc(wayText(x.p))}</small>` : ""}</span><span class="endcol"><span class="price">${num(x.p.price)}</span>${buy}</span></li>`).join("")}</ul></section>`).join("")
       : `<p class="empty">${t("noFurniturePlaced")}</p>`}
     ${n ? `<div class="listsum"><span class="lbl">${t("total")}</span><b class="num">${AED(total)}</b></div>` : ""}
     ${mine.length ? `<section class="retailer mine"><div class="rh"><h3>${t("ownListTitle")}</h3><span class="fine">${t("ownListNote")}</span></div>
       <ul>${mine.map((x) => `<li>${fpSwatch(lookOf(x.it))}<span class="t"><span dir="auto">${esc(x.p.name)}</span><small><span dir="auto">${esc(x.room)}</span> · ${shapeOf(x.p) !== "box" ? `${shapeName(x.p)} · ` : ""}${sizeText(x.p)}</small></span></li>`).join("")}</ul></section>` : ""}
     <p class="fine">${t("commissionNote")}</p>`;
+  if (n) { $("#shareListBtn").onclick = shareList; $("#pdfBtn").onclick = savePdf; }
 }
 
 /* ---------- tabs ---------- */
@@ -1698,12 +1704,24 @@ function renderShareBox() {
     catch (e) { toast(e.message); }
   };
 }
-$("#sheetBtn").onclick = () => {
+function openSheet() {
   $("#sheetDoc").innerHTML = sheetMarkup(U.home, { editable: true });
   const pn = $("#pName");
   if (pn) pn.addEventListener("input", (e) => { U.home.partner.name = e.target.value.slice(0, 60); scheduleSave(); $("#sheetBrand").textContent = t("preparedBy", { name: U.home.partner.name || t("yourStudio") }); });
   $("#sheet").hidden = false; $("#sheet").scrollTop = 0;
-};
+}
+$("#sheetBtn").onclick = openSheet;
+/** The list as a PDF: the layout sheet, which has the plans and the list, and the browser's print dialog, where "Save as PDF" is. */
+function savePdf() { openSheet(); setTimeout(() => window.print(), 250); }
+/** The list to send: the phone's share sheet where there is one, else copied as text. A shared home's link goes with it. */
+async function shareList() {
+  const text = listText(U.home) + (signedIn() && U.home.shareToken ? `\n${publicOrigin()}/share/${U.home.shareToken}\n` : "");
+  if (navigator.share) {
+    try { await navigator.share({ title: t("listTitle", { home: U.home.name }), text }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; } // closed without sharing; anything else, copy instead
+  }
+  copy(text, t("listCopied"));
+}
 $("#sheetClose").onclick = () => ($("#sheet").hidden = true);
 $("#printBtn").onclick = () => window.print();
 function planJSON(home) {
@@ -1730,7 +1748,6 @@ function copy(text, msg) {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(msg), fallback); else fallback();
 }
 $("#copyList").onclick = () => copy(listText(U.home), t("listCopied"));
-$("#copyListBtn").onclick = () => copy(listText(U.home), t("listCopied"));
 $("#copyJson").onclick = () => copy(planJSON(U.home), t("dataCopied"));
 
 /* ---------- public share page ---------- */
