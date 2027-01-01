@@ -14,6 +14,12 @@
   to = "/index.html"
   status = 200
 
+# A home, room and tab (/home/<id>/<room>/<tab>) open the app on that screen, after a refresh too.
+[[redirects]]
+  from = "/home/*"
+  to = "/index.html"
+  status = 200
+
 # Password reset links (/reset#token) open the app, which shows the new-password form.
 [[redirects]]
   from = "/reset"

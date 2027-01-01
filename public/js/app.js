@@ -19,6 +19,7 @@ import { lin, prepareRenderer, addLights, environmentFor } from "./look.js";
 import { startSpot, keepInside, walkPath, lookDir, lookBy, walkFov, walkTime, ease, eyeHeight } from "./walk.js";
 import { roomPieces, placePiece, roomShell } from "./room3d.js";
 import { brandLines } from "./brand.js";
+import { routePath, parseRoute } from "./route.js";
 
 const $ = (s) => document.querySelector(s);
 // The iPhone app never zooms the page itself. The website keeps pinch to zoom, for anyone who needs bigger text.
@@ -95,6 +96,105 @@ function show(id) {
   $("#sheet").hidden = true;
   window.scrollTo(0, 0);
 }
+
+/* ---------- the address: Back steps back through the app, and a refresh opens the same screen ----------
+   Each home, room and tab has an address (route.js). Going to another one adds a step to the browser's history, and
+   Back and Forward come back through popstate. An open dialog or the layout sheet adds a step too, so Back closes it
+   first; closed any other way, its step is taken away again. Each step records its place (n) and the place of the
+   homes list the visit to this home began from (homes), so the app's own back arrow rewinds to that list.
+   history.back() finishes later, so address changes made meanwhile wait for it (settled). */
+const H = { off: false, skip: 0, after: null, later: [], open: [], t: 0, ov: 0 };
+if ("scrollRestoration" in history) history.scrollRestoration = "manual"; // each screen sets its own scroll
+const step = () => { const s = history.state && history.state.arcasa ? history.state : {}; return { arcasa: 1, n: s.n | 0, homes: typeof s.homes === "number" ? s.homes : -1, dlgs: Array.isArray(s.dlgs) ? s.dlgs : [] }; };
+/** The screen you're on, as route.js names it. */
+function here() {
+  if (!U.home || $("#editorView").hidden) return { view: "start" };
+  const r = room();
+  return { view: "home", id: U.home.id, room: r ? r.id : null, tab: U.mtab || "rooms" };
+}
+function settled(fn) { if (H.skip || H.after) H.later.push(fn); else fn(); }
+function flushLater() { for (const fn of H.later.splice(0)) fn(); }
+/** Takes away the step on top; the popstate it causes is ours, not a Back to act on. */
+function stepBack() {
+  H.skip++; history.back();
+  clearTimeout(H.t); H.t = setTimeout(() => { if (H.skip) { H.skip = 0; if (!H.after) flushLater(); } }, 1000); // in case it never comes
+}
+/** The dialogs and the layout sheet: each open one has a step in the history. */
+const overlayKey = (el) => el.id || (el.id = "overlay" + ++H.ov);
+const openOverlays = () => [...document.querySelectorAll("dialog[open]"), ...($("#sheet").hidden ? [] : [$("#sheet")])].map(overlayKey);
+function reconcile() {
+  if (H.off) return;
+  const now = openOverlays();
+  for (const k of H.open.filter((k) => !now.includes(k))) { // closed here, with its step still in the history: take it away
+    H.open = H.open.filter((x) => x !== k);
+    if (step().dlgs.includes(k)) stepBack();
+  }
+  for (const k of now.filter((k) => !H.open.includes(k))) {
+    H.open.push(k);
+    const dlgs = [...H.open];
+    settled(() => { const s = step(); history.pushState({ ...s, n: s.n + 1, dlgs }, "", location.href); });
+  }
+}
+new MutationObserver((list) => { if (list.some((m) => m.target.tagName === "DIALOG" || m.target.id === "sheet")) reconcile(); })
+  .observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open", "hidden"] });
+/** Puts the screen you're on in the address bar: as a new step ("push") or in place of this one ("replace"). */
+function syncRoute(mode = "push") {
+  if (H.off || resetToken) return; // share and reset links keep their own addresses
+  reconcile(); // a dialog closed just now gives its step back first
+  const r = here(), path = routePath(r);
+  settled(() => {
+    const s = step(), from = parseRoute(location.pathname).view, url = path + location.search;
+    if (path === location.pathname && history.state && history.state.arcasa) return;
+    if (mode === "push" && r.view === "home" && path !== location.pathname) history.pushState({ arcasa: 1, n: s.n + 1, homes: from === "start" ? s.n : s.homes, dlgs: [] }, "", url);
+    else history.replaceState({ ...s, homes: r.view === "home" && from === "home" ? s.homes : -1 }, "", url);
+  });
+}
+/** Back to your homes from a home: rewinds the history to where this visit began, so Back from the list leaves. */
+function toStart() {
+  settled(() => {
+    const s = step(), to = s.homes >= 0 ? s.homes : 0;
+    const land = () => { history.replaceState({ arcasa: 1, n: to, homes: -1, dlgs: [] }, "", "/" + location.search); showStart(); };
+    if (H.off || s.n <= to) return land();
+    H.after = land;
+    setTimeout(() => { if (H.after === land) { H.after = null; land(); flushLater(); } }, 1000);
+    history.go(to - s.n);
+  });
+}
+const showStart = () => (signedIn() || LS.get("arcasa.guest", false) ? openHomes() : showAuth());
+/** Leaves the open home: saves it, and asks first when its changes couldn't be kept. False means stay. */
+async function leaveHome() {
+  if (!U.home) return true;
+  const saving = doSave();
+  if (!signedIn()) await saving; // only this device has a guest's home, and storing it is instant
+  if (U.save.lost && !confirm(t("leaveUnsaved"))) return false;
+  U.home = null; U.save.lost = false; LS.del("arcasa.lastHome");
+  return true;
+}
+/** Opens the screen an address names: Back, Forward, or a link. */
+async function goTo(r) {
+  if (r.view === "home" && U.home && U.home.id === r.id && !$("#editorView").hidden) {
+    if (r.room && U.home.rooms.some((x) => x.id === r.room)) U.active = r.room;
+    U.sel = null; setMTab(r.tab, null); renderEditor(); window.scrollTo(0, 0);
+    return;
+  }
+  if (!(await leaveHome())) return syncRoute("push"); // staying: this home goes back in the address
+  if (r.view === "home" && (signedIn() || LS.get("arcasa.guest", false))) return openHome(r.id, null, { room: r.room, tab: r.tab, nav: "replace" });
+  showStart();
+}
+window.addEventListener("popstate", () => {
+  if (H.off) return;
+  if (H.skip) { H.skip--; if (!H.skip && !H.after) flushLater(); return; }
+  if (H.after) { const land = H.after; H.after = null; land(); flushLater(); return; }
+  const want = step().dlgs; // Back closes what this step didn't have open
+  for (const k of [...H.open].reverse()) {
+    if (want.includes(k)) continue;
+    H.open = H.open.filter((x) => x !== k);
+    const el = document.getElementById(k);
+    if (el && el.tagName === "DIALOG") el.close(); else if (el) el.hidden = true;
+  }
+  const r = parseRoute(location.pathname);
+  if (routePath(r) !== routePath(here())) goTo(r);
+});
 let tt;
 function toast(m, ms = 3200) { const t = $("#toast"); t.hidden = true; void t.offsetWidth; t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), ms); }
 const icon = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -370,7 +470,7 @@ function setAuthOpen(open) {
 }
 $("#showSignIn").onclick = () => { setAuthOpen(true); setAuthMode("in"); $("#aEmail").focus(); };
 function showAuth(mode = "in", open = mode !== "in") {
-  show("authView"); setAuthMode(mode); setAuthOpen(open);
+  show("authView"); setAuthMode(mode); setAuthOpen(open); syncRoute("replace");
   api("/health").then(() => ($("#serverState").textContent = ""), (e) => {
     $("#serverState").textContent = e.offline ? t("offlineTry") : t("serverDown");
   });
@@ -424,7 +524,7 @@ async function importGuestHomes() {
 
 /* ---------- homes ---------- */
 async function openHomes(resume = false) {
-  show("homesView");
+  show("homesView"); syncRoute("replace");
   const s = session.get();
   $("#who").textContent = s ? t("signedInAs", { email: s.user.email }) : t("guestWho");
   $("#signOut").textContent = s ? t("signOut") : t("signInOrCreate");
@@ -540,13 +640,13 @@ $("#deleteAccount").onclick = async () => {
 };
 
 /* ---------- editor ---------- */
-async function openHome(id, preloaded) {
+async function openHome(id, preloaded, { room: rid = null, tab = "rooms", nav = "push" } = {}) {
   let home = preloaded;
   if (!home) {
     try { home = await repo.get(id); } catch (e) { if (e.status === 401) return showAuth("in", true); toast(e.message); return openHomes(); }
   }
   if (!home) { toast(t("homeUnavailable")); LS.del("arcasa.lastHome"); return openHomes(); }
-  U.home = home; U.active = home.rooms[0] ? home.rooms[0].id : null; U.sel = null;
+  U.home = home; U.active = home.rooms.some((r) => r.id === rid) ? rid : home.rooms[0] ? home.rooms[0].id : null; U.sel = null;
   LS.set("arcasa.lastHome", home.id);
   show("editorView");
   $("#homeName").value = home.name;
@@ -557,15 +657,16 @@ async function openHome(id, preloaded) {
   // Edits still waiting from an earlier visit, or a new guest home this device had no space for.
   U.save.edited = unsaved(home.id); U.save.lost = false;
   if (U.save.edited) { setSaveState("saving", t("saving")); doSave(); } else setSaveState("", signedIn() ? t("saved") : t("savedDevice"));
-  setMTab("rooms");
+  setMTab(tab, null);
+  syncRoute(nav);
   renderFilters();
   renderEditor();
 }
+let leavingHome = false;
 $("#backBtn").onclick = async () => {
-  const saving = doSave();
-  if (!signedIn()) await saving; // only this device has a guest's home, and storing it is instant
-  if (U.save.lost && !confirm(t("leaveUnsaved"))) return;
-  U.home = null; U.save.lost = false; LS.del("arcasa.lastHome"); openHomes();
+  if (leavingHome || H.after) return;
+  leavingHome = true;
+  try { if (await leaveHome()) toStart(); } finally { leavingHome = false; }
 };
 /* The home name is a textarea so long names wrap; keep it one logical line and sized to its text. */
 const fitName = () => { for (const ta of [$("#homeName"), $("#homeNameAr")]) { ta.style.height = "auto"; if (ta.scrollHeight) ta.style.height = ta.scrollHeight + "px"; } };
@@ -591,6 +692,7 @@ function renderEditor() {
   $("#three").hidden = !r || U.mode !== "3d";
   if (r) { renderPlan(); if (U.mode === "3d") build3D(); }
   renderRoomsPane(); renderCatalog(); renderInspector(); renderBoard(); renderBasket();
+  syncRoute("replace");
 }
 
 /* ---------- rooms pane: the area schedule ---------- */
@@ -937,6 +1039,7 @@ for (const id of ["#roomStrip", "#planStrip"]) $(id).addEventListener("click", (
   const b = e.target.closest("[data-room]"); if (!b) return;
   U.active = b.dataset.room; U.sel = null; sfx.pick();
   if (id === "#roomStrip") { setMTab("plan"); window.scrollTo(0, 0); }
+  syncRoute();
   renderEditor();
   const again = $(`${id} [data-room="${U.active}"]`); if (again && id === "#planStrip") again.focus();
 });
@@ -1209,7 +1312,7 @@ function renderBasket() {
 }
 
 /* ---------- tabs ---------- */
-function setMTab(tab) {
+function setMTab(tab, nav = "push") {
   U.mtab = tab; $("#app").dataset.mtab = tab;
   requestAnimationFrame(fitName); // the title changes size between tabs
   document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mtab === tab));
@@ -1217,6 +1320,7 @@ function setMTab(tab) {
   if (tab === "list") renderShareBox();
   if (U.home) requestAnimationFrame(renderTabs); // the key strips measure their width now that they are visible
   if (tab === "plan" || U.mode !== "3d") requestAnimationFrame(() => { if (U.mode === "3d") draw3D(); else renderPlan(); }); // measured now that it's visible; leaving Plan lifts the fade
+  if (nav && U.home) syncRoute(nav);
 }
 document.querySelector(".tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-mtab]"); if (b) { setMTab(b.dataset.mtab); window.scrollTo(0, 0); } });
 
@@ -1768,19 +1872,22 @@ async function openShare(token) {
 async function boot() {
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
   const m = location.pathname.match(/^\/share\/([\w-]+)/);
-  if (m) return openShare(m[1]);
+  if (m) { H.off = true; return openShare(m[1]); }
   // A password reset link: /reset#token
   if (location.pathname === "/reset" && /^#[\w-]{20,64}$/.test(location.hash)) {
     resetToken = location.hash.slice(1);
     showAuth("reset");
     return;
   }
+  if (step().dlgs.length) stepBack(); // reloaded with a dialog open (the language switch): the dialog's step goes with it
+  const r = parseRoute(location.pathname);
+  const open = () => (r.view === "home" ? openHome(r.id, null, { room: r.room, tab: r.tab, nav: "replace" }) : openHomes(true));
   if (signedIn()) {
     try { const me = await api("/me"); session.set({ ...session.get(), user: me.user }); }
     catch (e) { if (e.status === 401) return showAuth("in", true); }
-    return openHomes(true);
+    return open();
   }
-  if (LS.get("arcasa.guest", false)) return openHomes(true);
+  if (LS.get("arcasa.guest", false)) return open();
   showAuth();
 }
 

@@ -41,7 +41,7 @@ createServer(async (req, res) => {
     return;
   }
   let path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "");
-  if (!path || path.startsWith("share") || path === "reset") path = "index.html";
+  if (!path || path.startsWith("share") || path.startsWith("home/") || path === "reset") path = "index.html";
   const file = join(pub, path);
   if (!file.startsWith(pub)) { res.writeHead(403).end(); return; }
   try {
