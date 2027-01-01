@@ -233,8 +233,19 @@ Built, not yet tried on a real phone. The iPhone part compiles only on the GitHu
   On the bench, with no scale error in its made-up scans, the real length of a side is within twice its spread for
   94% (dense), 90% (normal), 86% (sparse) and 96% (wall patches) of the sides of rooms that came out right. A typical
   4.5 m room shows about ±10 cm, nearly all of it the 1% allowance: the fit itself adds well under 2 cm.
-- **Not done yet:** depth (step 3), doors and windows (step 4: ARKit's door and window planes count as wall, but
-  aren't made into doors and windows yet), furniture (step 5), Android (step 6).
+- **Doors and windows, from ARKit (step 4's first half, January 2027, `docs/AUTOSCAN-MATH.md` §7, §8, §11):** a patch
+  ARKit names door or window becomes one where it lies along a wall of the outline, turned its way (within 15°), in
+  it: up to 25 cm behind it (a closed door is often set back) and at most 6 cm in front. Its ends are put on that wall,
+  and patches of one kind on one wall that overlap or come within 10 cm are joined, as ARKit often makes one door out
+  of two patches; only what they make together has to be 40 cm wide, the app's narrowest opening. A door's patch has to reach from below 80 cm to above 150 cm; higher up and not reaching down, it's a
+  cupboard. An open door's leaf and a wardrobe's doors stand in the room, so they aren't taken for doors, and nothing
+  past the room is either. They go through the same conversion as a LiDAR scan's, so the plan draws them and the fit
+  check keeps the door's swing clear. On the bench (which now gives the rooms with doors and windows ARKit's patches
+  for them, closed doors, open leaves and windows, drawn from their own random numbers), every door and window ARKit
+  named was found where it is, its middle within 15 cm and its width within 20: 49 of 49 with some feature points, 44
+  of 44 with patches only, and none found that isn't there. Still to do: doors ARKit doesn't name (the detector, or a
+  gap in the wall with the floor going on through it), an open door seen only as its leaf, and balcony doors.
+- **Not done yet:** depth (step 3), the detector's doors and windows (step 4), furniture (step 5), Android (step 6).
 - **Unknowns for the phone test:** how many usable points ARKit gives high on plain white walls; whether the page's
   JavaScript keeps running behind the full-screen camera (if not, the plan stays on ARKit's planes, the scan still
   finishes with Done, and the walls are found afterwards); floor-to-ceiling glass, which becomes a gap.

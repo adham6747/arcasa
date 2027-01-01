@@ -363,3 +363,38 @@ test("the real lengths are within twice the spread it gives nearly every time", 
   assert.ok(sides >= 150, `${sides} sides`);
   assert.ok(within / sides >= 0.85, `${within} of ${sides}`);
 });
+
+/* ---------- doors and windows from ARKit's named patches ---------- */
+
+test("doors and windows: ARKit's patches in a wall become that wall's, one door even from two patches", () => {
+  // RECT is 420 × 350, seen from above with z down: the wall along z = 0 is north, the one at x = 420 east.
+  const planes = [
+    { kind: "door", a: [80, -2], b: [112, -2], y0: 2, y1: 205 }, // one door from 80 to 165 cm, in two patches (one too short to
+    { kind: "door", a: [108, -3], b: [165, -3], y0: 5, y1: 200 }, // be a door by itself), set back in its wall
+    { kind: "window", a: [422, 100], b: [422, 250], y0: 90, y1: 210 },
+  ];
+  const { room } = autoRoom(scanOf(RECT, { planes, seed: 4 }));
+  assert.ok(room);
+  assert.equal(room.doors.length, 1);
+  const [door] = room.doors, [win] = room.windows;
+  assert.equal(door.wall, "N");
+  assert.ok(Math.abs(door.off - 80) <= 4 && Math.abs(door.w - 85) <= 4, JSON.stringify(door));
+  assert.equal(room.windows.length, 1);
+  assert.equal(win.wall, "E");
+  assert.ok(Math.abs(win.off - 100) <= 4 && Math.abs(win.w - 150) <= 4, JSON.stringify(win));
+});
+
+test("an open door's leaf, a wardrobe's doors, a cupboard and things seen past the room aren't doors or windows", () => {
+  const planes = [
+    { kind: "door", a: [3, 335], b: [88, 335], y0: 2, y1: 205 }, // a leaf hinged 15 cm from a corner: along the south wall, in front of it
+    { kind: "door", a: [300, 347], b: [300, 262], y0: 2, y1: 205 }, // a leaf square to the south wall
+    { kind: "door", a: [150, 200], b: [250, 200], y0: 2, y1: 215 }, // a wardrobe's doors, in the middle of the room
+    { kind: "door", a: [200, -1], b: [260, -1], y0: 140, y1: 220 }, // a cupboard high on the north wall: it doesn't reach down
+    { kind: "window", a: [60, 351], b: [90, 351], y0: 100, y1: 180 }, // 30 cm of glass on the south wall: too narrow for a window
+    { kind: "window", a: [440, -30], b: [520, -30], y0: 90, y1: 200 }, // seen through the window, past the room
+  ];
+  const { room, closed } = autoRoom(scanOf(RECT, { planes, seed: 4 }));
+  assert.ok(room && closed);
+  assert.ok(Math.abs(room.w - 420) <= 4 && Math.abs(room.d - 350) <= 4, `${room.w} × ${room.d}`);
+  assert.deepEqual([room.doors, room.windows], [[], []]);
+});

@@ -814,12 +814,79 @@ export function liveView(raw) {
   return { walls: s.walls.map(r), outline: s.outline ? s.outline.map(r) : [], gaps: s.gaps.map(r), closed: s.closed };
 }
 
+/* ---------- doors and windows (docs/AUTOSCAN-MATH.md §7, §8 and §11, from ARKit's named patches) ---------- */
+
+const OPEN_NEAR = 25; // cm: how far behind the outline's wall ARKit's door or window patch can be (set back in the wall)
+const OPEN_IN = 6; // cm: and how far in front of it, in the room: farther, it's an open leaf or a wardrobe standing there
+const OPEN_TURN = 0.26; // sin 15°: how far it can be turned from that wall
+const DOOR_TALL = 150; // cm above the floor a door's patch reaches up to at least, and
+const DOOR_LOW = 80; // cm it comes down to at most: higher up and not reaching down, it's a cupboard
+const OPEN_JOIN = 10; // cm: patches of one kind on one wall this close are one door or window
+const OPEN_PIECE = 20; // cm: a shorter patch's direction can't be trusted; longer ones are kept even when short of a
+//                         door, as ARKit can cut one door into pieces, and only what they make together has to be wide enough
+
+/**
+ * The doors and windows ARKit named, on the outline's walls, as RoomPlan's are ({ cx, cz, yaw, w, h }, cm on the floor).
+ * A patch that lies along a wall, turned its way and in it (a closed door is often set back into its wall, by more when
+ * it opens away from the room), becomes a stretch of that wall, and stretches of one kind that overlap or nearly touch
+ * are one: ARKit often makes one door out of two patches. An open door's leaf and a wardrobe's doors stand in the room,
+ * even when a leaf hinged by a corner runs along the next wall, so neither is taken for a door in a wall.
+ */
+export function openingsOf(raw, outline) {
+  const out = { doors: [], windows: [] };
+  if (!raw || !Array.isArray(raw.planes) || !Array.isArray(outline) || outline.length < 3 || !fin(raw.floorY)) return out;
+  const turn = Math.sign(area2(outline)) || 1; // which way round the outline goes, so which side of each wall is the room
+  const sides = outline.map((p, i) => {
+    const q = outline[(i + 1) % outline.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+    return { p, len, u, inward: [-u[1] * turn, u[0] * turn] };
+  });
+  const found = new Map(); // "side kind" → [[from, to, height]], cm along the side
+  for (const pl of raw.planes) {
+    if (!pl || (pl.kind !== "door" && pl.kind !== "window")) continue;
+    const { a, b } = pl;
+    if (!Array.isArray(a) || !Array.isArray(b) || ![a[0], a[1], b[0], b[1]].every(fin)) continue;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < OPEN_PIECE) continue;
+    if (pl.kind === "door" && !(fin(pl.y0) && fin(pl.y1) && pl.y1 - raw.floorY >= DOOR_TALL && pl.y0 - raw.floorY <= DOOR_LOW)) continue;
+    const dir = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let best = null;
+    sides.forEach((s, i) => {
+      if (Math.abs(dir[0] * s.u[1] - dir[1] * s.u[0]) > OPEN_TURN) return;
+      const into = (mid[0] - s.p[0]) * s.inward[0] + (mid[1] - s.p[1]) * s.inward[1], off = Math.abs(into);
+      if (into > OPEN_IN || into < -OPEN_NEAR) return;
+      const ta = (a[0] - s.p[0]) * s.u[0] + (a[1] - s.p[1]) * s.u[1], tb = (b[0] - s.p[0]) * s.u[0] + (b[1] - s.p[1]) * s.u[1];
+      const lo = Math.max(0, Math.min(ta, tb)), hi = Math.min(s.len, Math.max(ta, tb));
+      if (hi - lo < Math.max(0.5 * len, OPEN_PIECE)) return; // mostly past the end of this wall
+      if (!best || off < best.off) best = { i, off, lo, hi };
+    });
+    if (!best) continue;
+    const key = `${best.i} ${pl.kind}`, h = fin(pl.y0) && fin(pl.y1) && pl.y1 > pl.y0 ? pl.y1 - pl.y0 : 0;
+    if (!found.has(key)) found.set(key, []);
+    found.get(key).push([best.lo, best.hi, h]);
+  }
+  for (const [key, list] of found) {
+    const [i, kind] = key.split(" "), s = sides[+i], merged = [];
+    list.sort((x, y) => x[0] - y[0]);
+    for (const sp of list) {
+      const last = merged[merged.length - 1];
+      if (last && sp[0] <= last[1] + OPEN_JOIN) { last[1] = Math.max(last[1], sp[1]); last[2] = Math.max(last[2], sp[2]); } else merged.push([...sp]);
+    }
+    for (const [lo, hi, h] of merged) {
+      if (hi - lo < ROOM_LIMITS.opening[0]) continue;
+      const t = (lo + hi) / 2;
+      out[kind === "door" ? "doors" : "windows"].push({ cx: s.p[0] + s.u[0] * t, cz: s.p[1] + s.u[1] * t, yaw: Math.atan2(s.u[1], s.u[0]), w: hi - lo, ...(h && { h }) });
+    }
+  }
+  return out;
+}
+
 /** Most of the outline has to be real wall for the room to be worth offering: one side may be missing, no more. */
 export const MOST_MISSING = 0.35;
 
 /**
- * The Arcasa room a scan describes, through the same conversion as a LiDAR scan (roomplan.js), marked as an Auto Scan:
- * { solved, room }. room is null when too little of the outline was seen; closed says whether all of it was.
+ * The Arcasa room a scan describes, through the same conversion as a LiDAR scan (roomplan.js), marked as an Auto Scan,
+ * with the doors and windows ARKit named: { solved, room }. room is null when too little of the outline was seen;
+ * closed says whether all of it was.
  */
 export function autoRoom(raw, names) {
   const solved = solveRoom(raw);
@@ -829,6 +896,7 @@ export function autoRoom(raw, names) {
     const q = O[(i + 1) % O.length];
     return { cx: (p[0] + q[0]) / 2, cz: (p[1] + q[1]) / 2, yaw: Math.atan2(q[1] - p[1], q[0] - p[0]), w: Math.hypot(q[0] - p[0], q[1] - p[1]), ...(solved.sureHeight && { h: solved.height }) };
   });
-  const room = convertRoomPlan({ walls, floors: [O] }, names);
+  const { doors, windows } = openingsOf(raw, O);
+  const room = convertRoomPlan({ walls, floors: [O], doors, windows }, names);
   return { solved, room: room && { ...room, source: "autoscan", ...(solved.acc && { acc: solved.acc }) }, closed: solved.closed };
 }
