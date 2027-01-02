@@ -1,7 +1,8 @@
 // AR in Chrome on Android, through WebXR: what the measuring tools (measurexr.js) and "Step inside" (walkxr.js)
 // share. It asks for the session (from a tap: Chrome only starts AR from one), puts the page's own words and buttons
-// over the screen through the DOM overlay, sets three.js (already loaded for the 3D view) up to draw there, and tells
+// over the screen through the DOM overlay, sets three.js (loaded on first need, three-load.js) up to draw there, and tells
 // the caller each frame where the phone is and, when asked for, what's under the crosshair.
+import { needThree } from "./three-load.js";
 
 /** Resolves true when this browser can do AR: Chrome on an Android phone with Google's AR services. */
 export async function xrSupported() {
@@ -60,7 +61,7 @@ export function openXR({ root, L = {}, wire, begin, each, hitTest = "required", 
       session = s;
       session.addEventListener("end", () => { ended = true; finish(() => reject(cancelled())); }); // Android's back button
       if (!session.domOverlayState) throw new Error(L.noOverlay || "This browser can't show the measuring buttons over the camera.");
-      const T = window.THREE;
+      const T = (await needThree()) && window.THREE; // loading while the camera starts: the session was asked for straight from the tap
       if (!T) throw new Error(L.noAr || "This phone can't measure with its camera in the browser.");
       root.hidden = false;
       // A context made for WebXR from the start, so three.js doesn't have to convert one.

@@ -14,6 +14,7 @@ import { startSpot } from "./walk.js";
 import { mapCard, HOLD } from "./roomwalk.js";
 import { roomPieces, roomShell } from "./room3d.js";
 import { packRoom } from "./meshpack.js";
+import { needThree } from "./three-load.js";
 import { autoRoom, liveView } from "./autoscan.js";
 import { t, cm, m2 } from "./i18n.js";
 
@@ -454,7 +455,8 @@ async function walkIn({ room, pieces, colours }) {
     if (engine.web) {
       await xrWalk({ room, pieces, colours, labels: L });
     } else {
-      // SceneKit can't read three.js: the room goes across as plain meshes (meshpack.js).
+      // SceneKit can't read three.js: the room goes across as plain meshes (meshpack.js), built with it.
+      if (!(await needThree())) throw new Error(t("need3dNet"));
       const shell = roomShell(room, { ink: colours.ink, ground: colours.ground });
       shell.ceiling.visible = true; // you're inside it
       const parts = [{ u: null, object: shell.group }, ...roomPieces(room, colours).map(({ it, group }) => ({ u: it.u, object: group }))];

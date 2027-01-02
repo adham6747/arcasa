@@ -22,6 +22,7 @@ import { brandLines } from "./brand.js";
 import { routePath, parseRoute } from "./route.js";
 import { fitReport, roomReport, roomOrigin, scanAccuracy } from "./fitwhy.js";
 import { startTheme, setTheme, themeChoice } from "./theme.js";
+import { needThree } from "./three-load.js";
 
 const $ = (s) => document.querySelector(s);
 // The iPhone app never zooms the page itself. The website keeps pinch to zoom, for anyone who needs bigger text.
@@ -1408,14 +1409,16 @@ function init3D() {
   const box = $("#three");
   if (!window.THREE) { toast(t("need3dNet")); return false; }
   T.r = prepareRenderer(new THREE.WebGLRenderer({ antialias: true }));
-  T.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  T.r.shadowMap.enabled = true; T.r.shadowMap.type = THREE.PCFSoftShadowMap;
+  T.r.setPixelRatio(fullRatio());
+  // Shadows are drawn again only when something that casts them changes (build3D, a piece moving, a wall
+  // dropping to its stub), not on every turn of the view.
+  T.r.shadowMap.enabled = true; T.r.shadowMap.type = THREE.PCFSoftShadowMap; T.r.shadowMap.autoUpdate = false;
   box.prepend(T.r.domElement);
   T.scene = new THREE.Scene();
   T.cam = new THREE.PerspectiveCamera(42, 1, 5, 20000);
   // Soft studio reflections, a sky, and a warm key light that casts soft shadows; it is aimed at each room in build3D.
   T.scene.environment = environmentFor(T.r);
-  T.sun = addLights(T.scene).sun;
+  T.sun = addLights(T.scene, { shadowSize: 1024 }).sun;
   T.group = new THREE.Group(); T.scene.add(T.group);
   T.theta = 0.65; T.phi = 0.95; T.zoom = 1;
   notes3D();
@@ -1455,7 +1458,7 @@ function init3D() {
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) moved = true;
     if (U.walk) {
-      if (pts.size === 1 && moved && T.walk) { Object.assign(T.walk, lookBy(T.walk, e.clientX - prev.x, e.clientY - prev.y, { w: c.clientWidth, h: c.clientHeight, fov: (T.cam.fov * Math.PI) / 180 })); draw3D(); }
+      if (pts.size === 1 && moved && T.walk) { Object.assign(T.walk, lookBy(T.walk, e.clientX - prev.x, e.clientY - prev.y, { w: c.clientWidth, h: c.clientHeight, fov: (T.cam.fov * Math.PI) / 180 })); moving(); draw3D(); }
       return;
     }
     if (drag && pts.size === 1) {
@@ -1463,7 +1466,7 @@ function init3D() {
       const a = rectOf(drag.it);
       let x = Math.round((fp.x + drag.ox) / 5) * 5, y = Math.round((fp.z + drag.oy) / 5) * 5;
       x = Math.max(-a.w * 0.6, Math.min(r.w - a.w * 0.4, x)); y = Math.max(-a.d * 0.6, Math.min(r.d - a.d * 0.4, y));
-      if (x !== drag.it.x || y !== drag.it.y) { if (!drag.lifted) { drag.lifted = true; sfx.lift(); } drag.it.x = x; drag.it.y = y; placeGroup(drag.it); draw3D(); }
+      if (x !== drag.it.x || y !== drag.it.y) { if (!drag.lifted) { drag.lifted = true; sfx.lift(); } drag.it.x = x; drag.it.y = y; placeGroup(drag.it); moving(); draw3D(); }
       return;
     }
     if (pts.size === 2 && twist3) {
@@ -1483,7 +1486,7 @@ function init3D() {
       T.theta -= (e.clientX - prev.x) * 0.008;
       T.phi = Math.max(0.2, Math.min(1.45, T.phi - (e.clientY - prev.y) * 0.006));
     }
-    draw3D();
+    moving(); draw3D();
   });
   const up = (e) => {
     pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
@@ -1495,7 +1498,7 @@ function init3D() {
     start = null;
   };
   c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
-  c.addEventListener("wheel", (e) => { if (U.walk) return; e.preventDefault(); T.zoom = Math.max(0.35, Math.min(1.6, T.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); draw3D(); }, { passive: false });
+  c.addEventListener("wheel", (e) => { if (U.walk) return; e.preventDefault(); T.zoom = Math.max(0.35, Math.min(1.6, T.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); moving(); draw3D(); }, { passive: false });
   new ResizeObserver(() => { if (U.mode === "3d") draw3D(); }).observe(box);
   T.ok = true;
   return true;
@@ -1503,6 +1506,21 @@ function init3D() {
 const tok = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#888";
 function placeGroup(it) {
   const g = T.groups[it.u]; if (g) placePiece(g, it);
+  T.r.shadowMap.needsUpdate = true;
+}
+/* While a finger or the mouse moves the view it draws at 1.25x, about half the GPU work of 2x; a moment after it
+   stops, one sharp frame at the full resolution. */
+const fullRatio = () => Math.min(2, window.devicePixelRatio || 1);
+function moving() {
+  if (!T.ok || fullRatio() <= 1.25) return;
+  if (!T.low) { T.low = true; T.r.setPixelRatio(1.25); }
+  clearTimeout(T.settle);
+  T.settle = setTimeout(() => { T.low = false; T.r.setPixelRatio(fullRatio()); draw3D(); }, 180);
+}
+/** Draws the shadows again when a wall or the ceiling has appeared or gone since the last frame. */
+function shadowsIfChanged() {
+  const sig = (T.walls || []).map((wl) => (wl.full.visible ? 1 : 0)).join("") + (T.ceiling && T.ceiling.visible ? "c" : "");
+  if (sig !== T.shadowSig) { T.shadowSig = sig; T.r.shadowMap.needsUpdate = true; }
 }
 function build3D() {
   if (!T.ok) return;
@@ -1524,6 +1542,7 @@ function build3D() {
   T.r.setClearColor(tok("--ground"));
   // A room made smaller under you while walking: you step back inside it.
   if (T.walk && T.walk.room === r.id) Object.assign(T.walk, keepInside(r, T.walk.x, T.walk.y));
+  T.r.shadowMap.needsUpdate = true;
   draw3D();
 }
 onTextureLoad(() => draw3D()); // a photo finish's texture has loaded: show it
@@ -1544,6 +1563,7 @@ function draw3D() {
   T.cam.lookAt(cx, cy, cz);
   // Walls between the camera and the room drop to their stubs.
   for (const wl of T.walls || []) { const out = (T.cam.position.x - wl.x) * wl.nx + (T.cam.position.z - wl.y) * wl.ny < 0; wl.full.visible = !out; wl.stub.visible = out; }
+  shadowsIfChanged();
   T.r.render(T.scene, T.cam);
 }
 /* The walk: the 3D view's other camera, at eye height where you stand (T.walk, plan cm), looking where you look.
@@ -1555,6 +1575,7 @@ function drawWalk(r, w, h) {
   T.cam.position.set(W.x, eye, W.y); T.cam.lookAt(W.x + d.x, eye + d.y, W.y + d.z);
   for (const wl of T.walls || []) { wl.full.visible = true; wl.stub.visible = false; }
   if (T.ceiling) T.ceiling.visible = true;
+  shadowsIfChanged();
   T.r.render(T.scene, T.cam);
 }
 /** A tap while walking: on a piece it picks it (or lets it go); anywhere else it walks there. */
@@ -1580,13 +1601,19 @@ function walkTo(r, x, y) {
     if (T.walk !== W || !U.walk || U.mode !== "3d") return; // left the walk, or the room
     if (t0 === null) t0 = now;
     const u = Math.min(1, (now - t0) / ms), k = ease(u);
-    W.x = from.x + (to.x - from.x) * k; W.y = from.y + (to.y - from.y) * k; draw3D();
+    W.x = from.x + (to.x - from.x) * k; W.y = from.y + (to.y - from.y) * k; moving(); draw3D();
     if (u < 1) T.walking = requestAnimationFrame(step);
   };
   T.walking = requestAnimationFrame(step);
 }
 /** Plan, 3D (the room from above, turning) or Walk (through it, at eye height). */
 function setView(v) {
+  if (v !== "2d" && !window.THREE) {
+    // The first time: three.js loads now (three-load.js); the button breathes until it's there.
+    const b = $(v === "walk" ? "#vWalk" : "#v3d"); b.setAttribute("aria-busy", "true");
+    needThree().then((ok) => { b.removeAttribute("aria-busy"); if (ok) setView(v); else toast(t("need3dNet")); });
+    return;
+  }
   if (v !== "2d" && !init3D()) return;
   U.mode = v === "2d" ? "2d" : "3d"; U.walk = v === "walk";
   for (const [id, on] of [["#v2d", v === "2d"], ["#v3d", v === "3d"], ["#vWalk", v === "walk"]]) $(id).setAttribute("aria-pressed", on);
@@ -1755,6 +1782,7 @@ async function launchScanner() {
   if (!U.home) return;
   const { lidar, corners } = await scanTools;
   if (lidar || corners) return realScan();
+  await needThree(); // the camera scanner draws with three.js; without it, it says so and opens the manual form
   openScanner({ toast, onManual: () => openScan("m"), onDone: placeScannedRoom });
 }
 async function placeScannedRoom(r) {

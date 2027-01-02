@@ -6,6 +6,7 @@
 import { CAT } from "./catalog.js";
 import { furnitureModel } from "./models.js";
 import { prepareRenderer, addLights, environmentFor } from "./look.js";
+import { needThree } from "./three-load.js";
 
 const SIZE = { w: 480, h: 360 }; // drawn at 2x for a 240 x 180 tile
 const done = new Map(); // key -> image URL
@@ -51,8 +52,10 @@ export function previewImg(p) {
 }
 
 function want(k, p) {
-  if (waiting.has(k) || !window.THREE) return;
+  if (waiting.has(k)) return;
   waiting.set(k, p);
+  // three.js loads on first need (three-load.js); if it can't, nothing renders and the footprint stays.
+  if (!window.THREE) { needThree().then((ok) => { if (ok && !timer && waiting.size) timer = requestAnimationFrame(pump); }); return; }
   if (!timer) timer = requestAnimationFrame(pump);
 }
 

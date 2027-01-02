@@ -27,7 +27,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const CELL = 50;
 
 export function openScanner({ onDone, onManual, toast = () => {} }) {
-  const THREE = window.THREE;
+  const THREE = window.THREE; // loaded by the caller (three-load.js)
   if (!THREE) { toast(t("scNeedNet")); if (onManual) onManual(); return; }
 
   const root = document.createElement("div");

@@ -5,6 +5,7 @@
 import { finishFromPixels, findPiece, dropBackdrop, TILE, RUG, MAX_TEX } from "./finish.js";
 import { furnitureModel } from "./models.js";
 import { prepareRenderer, addLights, environmentFor } from "./look.js";
+import { needThree } from "./three-load.js";
 import { t, pName, cm } from "./i18n.js";
 
 const WORK = 1600; // a photo is worked on at most this many pixels on its long side
@@ -273,7 +274,10 @@ function extract() {
 /** The piece itself, turned three-quarters to the viewer, wearing the finish as it would in the room. */
 function preview() {
   const THREE = window.THREE, slot = dlg.querySelector("[data-preview]");
-  if (!THREE) { slot.textContent = t("need3dNet"); slot.classList.add("none"); return; }
+  if (!THREE) {
+    needThree().then((ok) => { if (!S) return; if (ok) preview(); else { slot.textContent = t("need3dNet"); slot.classList.add("none"); } });
+    return;
+  }
   if (!PV) {
     const r = prepareRenderer(new THREE.WebGLRenderer({ antialias: true, alpha: true }));
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -330,5 +334,13 @@ function closed() {
   document.removeEventListener("paste", onPaste);
   if (S) { if (S.raf) cancelAnimationFrame(S.raf); if (S.tex) S.tex.dispose(); }
   dropModel();
+  freePreview();
   S = null;
+}
+/** The preview's WebGL context goes when the dialog closes: phones allow only a few at once, and each holds its own memory. */
+function freePreview() {
+  if (!PV) return;
+  if (PV.scene.environment) PV.scene.environment.dispose();
+  PV.r.dispose(); PV.r.forceContextLoss(); PV.r.domElement.remove();
+  PV = null;
 }

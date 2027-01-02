@@ -53,8 +53,14 @@ function surface(p, draw, k = 1, rough = 0.6, extra = {}) {
   return textured(draw(k === 1 ? p.color : tone(p.color, k)), rough, extra);
 }
 
-/* Photo textures arrive as data URLs; each becomes one shared texture, the least recently used dropped past 48. */
+/* Photo textures arrive as data URLs; each becomes one shared texture, the least recently used dropped past 24,
+   and all of them freed after the app has been in the background for 3 minutes (they load again when next drawn). */
 const PHOTO = new Map(), PHOTO_MAPS = new WeakSet(), loadedFns = new Set();
+let hiddenTimer = 0;
+globalThis.document?.addEventListener("visibilitychange", () => { // (no document in the tests)
+  clearTimeout(hiddenTimer);
+  if (document.visibilityState === "hidden") hiddenTimer = setTimeout(() => { PHOTO.forEach((tx) => tx.dispose()); PHOTO.clear(); }, 180000);
+});
 /** Runs fn whenever a photo texture finishes loading, so a view that already drew the piece can draw it again. */
 export function onTextureLoad(fn) { loadedFns.add(fn); }
 function photoTexture(src, whole) {
@@ -68,7 +74,7 @@ function photoTexture(src, whole) {
   img.onload = () => { tx.needsUpdate = true; loadedFns.forEach((fn) => fn()); };
   img.src = src;
   PHOTO.set(key, tx);
-  if (PHOTO.size > 48) { const [old, t0] = PHOTO.entries().next().value; PHOTO.delete(old); t0.dispose(); }
+  if (PHOTO.size > 24) { const [old, t0] = PHOTO.entries().next().value; PHOTO.delete(old); t0.dispose(); }
   return tx;
 }
 /** Texture coordinates in centimetres, projected along each face's main direction, so the texture keeps
