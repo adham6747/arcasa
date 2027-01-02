@@ -49,6 +49,13 @@ const MARGIN = 15; // cm round everything seen: a wall never seen ends up out he
 const REACH = 600; // cm past where the phone went: anything farther was seen through a door or a window
 const SEED_CLEAR = 20; // cm: where the phone went, this near a wall, isn't taken as inside the room
 const DEFAULT_H = 270; // cm: the ceiling, until it's seen
+const BEHIND = 15; // cm: what a mirror shows is more than this behind its wall (docs/AUTOSCAN-MATH.md §13)
+const MIRROR_PAST = 30; // cm: a mirror's wall is at least this far past anywhere the phone went
+const MIRROR_NEAR = 6; // cm: how near a spot behind it, reflected back, has to come to a spot seen in front
+const MIRROR_MATCH = 0.5; // of the weight behind it, at least this share reflects back onto what's in front
+const MIRROR_LEAST = 0.1; // and there's at least this share of all the weight behind it, and 10 × LEAST_WEIGHT
+const MIRROR_RUN = 100; // cm along the wall that what lands back in front covers: a room's worth, not a corner's
+const ACROSS = 0.1; // a pile the other way a tenth as heavy as the heaviest is a wall across
 const MOST_LINES = 30;
 const WEIGHT = { wall: 3, window: 2, door: 2, none: 1.5 }; // per sample every 4 cm along an upright plane
 // How sure the scan is of each wall (docs/AUTOSCAN-MATH.md §14). Feature points: as sure as their spread across the wall
@@ -304,6 +311,28 @@ function lineAt(pts, n, c0, scale) {
   return sw ? measureLine(pts, n, sc / sw, scale) : null;
 }
 
+/**
+ * Where a wall's spots say it is, robustly (Tukey's biweight, docs/AUTOSCAN-MATH.md §3): from c, the middle of the
+ * spots within TOL of it, each counting less the farther off it is, worked out again from where that lands until it
+ * stays put. A plain mean of the spots within TOL leans towards where it started, and towards a stray spot or two.
+ */
+function robustAt(pts, n, c) {
+  for (let it = 0; it < 8; it++) {
+    let sw = 0, sc = 0;
+    for (const p of pts) {
+      const o = n[0] * p.u + n[1] * p.v, r = (o - c) / TOL;
+      if (Math.abs(r) >= 1) continue;
+      const b = p.w * (1 - r * r) ** 2;
+      sw += b; sc += o * b;
+    }
+    if (!sw) return c;
+    const next = sc / sw, moved = Math.abs(next - c);
+    c = next;
+    if (moved < 0.01) break;
+  }
+  return c;
+}
+
 /** Where along one direction the spots pile up: the tops of a smoothed histogram, biggest first. */
 function piles(vals, ws) {
   let lo = Infinity, hi = -Infinity;
@@ -422,7 +451,7 @@ export function findLines(cells, phi, inside = []) {
   const need = Math.max(LEAST_WEIGHT, DENSE * scale.D * MIN_RUN);
   const lines = [];
   const parallelNear = (L) => lines.some((M) => parallel(M, L) && Math.abs(M.c * (M.n[0] * L.n[0] + M.n[1] * L.n[1]) - L.c) < MERGE);
-  const measured = found.map((L) => measureLine(pts, L.n, L.c, scale)).sort((a, b) => b.w - a.w);
+  const measured = found.map((L) => ({ ...measureLine(pts, L.n, L.c, scale), pile: true })).sort((a, b) => b.w - a.w);
   for (const L of measured) if (L.long >= MIN_RUN && L.thinRoom >= THIN && L.lean <= LEANS && !parallelNear(L)) lines.push(L);
   // Short ones: kept if they join two walls, or held back in case they turn out to be one half of a stepped wall.
   const maybe = [];
@@ -555,7 +584,10 @@ export function findLines(cells, phi, inside = []) {
       if (steps.length >= 16) break;
     }
   }
-  return [...walls, ...steps];
+  // Each square wall found where the spots piled up, put where its spots most surely say. The search above decides
+  // which walls there are with each at the plain middle of its spots, as a move of a cm or less tips a wall on the edge
+  // of counting one way or the other; this only moves the ones it kept, by about that.
+  return [...walls.map((L) => (L.pile ? measureLine(pts, L.n, robustAt(pts, L.n, L.c), scale) : L)), ...steps];
 }
 
 /**
@@ -746,21 +778,108 @@ export function closeOutline(lines, seeds, bounds) {
  * all in cm on the floor as the phone sent them; whether the outline is closed; and the ceiling's height, with whether
  * it was really seen. Null when there's nothing to go on.
  */
+/**
+ * What a mirror shows (docs/AUTOSCAN-MATH.md §13). ARKit puts what it sees in a mirror where it seems to be: this room,
+ * turned over, behind the mirror's wall. The glass itself shows next to nothing, so that wall may not be found at all;
+ * but reflected back across it (p' = p − 2(n·p − c)·n), most of what's behind lands on spots seen in front, which
+ * a real room behind a wall, or what's seen through a door, doesn't. Tried at each place the spots pile up (both
+ * ways) past anywhere the phone went, where a little of a wall was seen. Walls that run across it land on themselves
+ * across any line, so they're left out of the test; and the heaviest wall behind it that runs its way has to land on
+ * one in front too: the room's far wall, in a mirror. The best such place on each side wins. Returns the indexes of
+ * the spots behind the mirrors, and each mirror's wall: halfway between the spots behind and where they land in
+ * front, across as far along as they go ({ k: 0 when it runs along v, 1 along u, c, t0, t1 }).
+ */
+function mirrored(uv, cells, seeds) {
+  const out = new Set(), walls = [];
+  if (!seeds.length) return { out, walls };
+  const ws = cells.map((p) => p.w);
+  for (const k of [0, 1]) {
+    const o = uv.map((p) => p[k]), t = uv.map((p) => p[1 - k]);
+    // The walls that run across (the heaviest pile the other way, and any ACROSS as heavy): left out, as spots to test
+    // and as spots to land on.
+    const runs = piles(t, ws).map((at) => [at, t.reduce((s, b, i) => s + (Math.abs(b - at) <= TOL ? ws[i] : 0), 0)]);
+    const heaviest = Math.max(0, ...runs.map((r) => r[1])), across = runs.filter((r) => r[1] >= ACROSS * heaviest).map((r) => r[0]);
+    const mine = t.map((b) => !across.some((at) => Math.abs(b - at) <= TOL));
+    const total = ws.reduce((s, w, i) => s + (mine[i] ? w : 0), 0);
+    let lo = Infinity, hi = -Infinity;
+    for (const s of seeds) { lo = Math.min(lo, s[k]); hi = Math.max(hi, s[k]); }
+    const key = (a, b) => (Math.floor(a / MIRROR_NEAR) + 5e5) * 1e6 + (Math.floor(b / MIRROR_NEAR) + 5e5), grid = new Map();
+    o.forEach((a, i) => { const q = key(a, t[i]), g = grid.get(q); if (g) g.push(i); else grid.set(q, [i]); });
+    const nearest = (a, b) => { // the spot nearest (a, b), within MIRROR_NEAR, not on a wall across; -1 when there's none
+      const ga = Math.floor(a / MIRROR_NEAR), gb = Math.floor(b / MIRROR_NEAR);
+      let best = -1, bd = MIRROR_NEAR;
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) {
+        const g = grid.get((ga + x + 5e5) * 1e6 + (gb + y + 5e5));
+        if (g) for (const j of g) { const dd = Math.hypot(o[j] - a, t[j] - b); if (mine[j] && dd <= bd) { bd = dd; best = j; } }
+      }
+      return best;
+    };
+    const best = {};
+    for (const c of piles(o, ws)) {
+      const side = c > hi + MIRROR_PAST ? 1 : c < lo - MIRROR_PAST ? -1 : 0;
+      if (!side) continue;
+      let on = 0, behind = 0, back = 0;
+      const idx = [], mids = [], hit = new Set();
+      o.forEach((a, i) => {
+        if (!mine[i]) return;
+        const off = (a - c) * side;
+        if (Math.abs(off) <= TOL) on += ws[i];
+        else if (off > BEHIND) {
+          idx.push(i); behind += ws[i];
+          const j = nearest(2 * c - a, t[i]);
+          if (j >= 0) { back += ws[i]; hit.add(i); mids.push([(a + o[j]) / 2, ws[i], t[i]]); }
+        }
+      });
+      if (!(on >= LEAST_WEIGHT && behind >= Math.max(10 * LEAST_WEIGHT, MIRROR_LEAST * total) && back >= MIRROR_MATCH * behind)) continue;
+      if (best[side] && best[side].back >= back) continue;
+      // The heaviest wall behind that runs the mirror's way lands on one in front.
+      const far = piles(idx.map((i) => o[i]), idx.map((i) => ws[i]))[0];
+      if (far === undefined) continue;
+      let farW = 0, farBack = 0;
+      for (const i of idx) if (Math.abs(o[i] - far) <= TOL) { farW += ws[i]; if (hit.has(i)) farBack += ws[i]; }
+      if (!(farW > 0 && farBack >= MIRROR_MATCH * farW)) continue;
+      mids.sort((p, q) => p[0] - q[0]);
+      let acc = 0, mid = mids[0][0];
+      for (const [m, w] of mids) { acc += w; if (acc >= back / 2) { mid = m; break; } }
+      const ts = mids.map((p) => p[2]);
+      if (Math.max(...ts) - Math.min(...ts) < MIRROR_RUN) continue;
+      best[side] = { back, idx, wall: { k, c: mid, t0: Math.min(...ts), t1: Math.max(...ts) } };
+    }
+    for (const b of Object.values(best)) { for (const i of b.idx) out.add(i); walls.push(b.wall); }
+  }
+  return { out, walls };
+}
+
 export function solveRoom(raw) {
   const ev = evidence(raw);
   if (!ev || ev.cells.length < 3) return null;
   const phi = mainDirection(ev.cells), c = Math.cos(phi), s = Math.sin(phi);
   const toUV = ([x, z]) => [x * c + z * s, z * c - x * s], toXZ = ([u, v]) => [u * c - v * s, u * s + v * c];
-  const uv = ev.cells.map((p) => toUV([p.x, p.z]));
+  let uv = ev.cells.map((p) => toUV([p.x, p.z]));
   let seeds = ev.trail.map(toUV);
   if (!seeds.length) {
     let W = 0, mu = 0, mv = 0;
     ev.cells.forEach((p, i) => { W += p.w; mu += uv[i][0] * p.w; mv += uv[i][1] * p.w; });
     seeds = [[mu / W, mv / W]];
   }
-  const found = findLines(ev.cells, phi, seeds);
   const middle = seeds.reduce((m, p) => [m[0] + p[0] / seeds.length, m[1] + p[1] / seeds.length], [0, 0]);
-  const lines = againstWalls(found, middle);
+  let cells = ev.cells;
+  // What a mirror shows isn't in the room; the mirror's wall is, as surely as a wall patch, where the two meet.
+  const glass = mirrored(uv, cells, seeds);
+  if (glass.out.size) {
+    const keep = (_, i) => !glass.out.has(i);
+    cells = cells.filter(keep);
+    uv = uv.filter(keep);
+    for (const { k, c: at, t0, t1 } of glass.walls) {
+      const n = Math.max(1, Math.round((t1 - t0) / 4));
+      for (let j = 0; j <= n; j++) {
+        const t = t0 + ((t1 - t0) * j) / n, p = k === 0 ? [at, t] : [t, at], [x, z] = toXZ(p);
+        cells.push({ x, z, w: WEIGHT.wall, pw: WEIGHT.wall, top: ev.height });
+        uv.push(p);
+      }
+    }
+  }
+  const lines = againstWalls(findLines(cells, phi, seeds), middle);
   const clear = seeds.filter(([u, v]) => !lines.some((L) => onLine(L, { u, v }, SEED_CLEAR)));
   const all = [...uv, ...seeds], bounds = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [u, v] of all) { bounds[0] = Math.min(bounds[0], u); bounds[1] = Math.min(bounds[1], v); bounds[2] = Math.max(bounds[2], u); bounds[3] = Math.max(bounds[3], v); }

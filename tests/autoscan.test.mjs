@@ -398,3 +398,57 @@ test("an open door's leaf, a wardrobe's doors, a cupboard and things seen past t
   assert.ok(Math.abs(room.w - 420) <= 4 && Math.abs(room.d - 350) <= 4, `${room.w} × ${room.d}`);
   assert.deepEqual([room.doors, room.windows], [[], []]);
 });
+
+/* ---------- steadier walls, and mirrors ---------- */
+
+test("a wall stays put with a lighter line of spots just in front of it (a rail, a skirting)", () => {
+  // A rail 4 cm in front of the east wall, seen about a third as often as the wall. A plain average of the spots near
+  // the wall would pull it in by about a centimetre; the robust one doesn't.
+  const errs = [];
+  for (let seed = 1; seed <= 20; seed++) {
+    const extra = [];
+    for (let z = 3; z <= 347; z += 16) extra.push([416, 205 + (z % 40), z]);
+    const xs = solveRoom(scanOf(RECT, { extra, seed })).outline.map((p) => p[0]);
+    errs.push(Math.max(...xs) - Math.min(...xs) - 420);
+  }
+  const mean = errs.reduce((a, b) => a + b, 0) / errs.length;
+  assert.ok(Math.abs(mean) <= 0.3, `pulled in by ${mean.toFixed(2)} cm on average`);
+  assert.ok(errs.every((e) => Math.abs(e) <= 1), errs.map((e) => e.toFixed(2)).join(" "));
+});
+
+// A mirrored wardrobe on the east wall of RECT, 40 to 300 cm along it and 240 high. Its glass has no points of its
+// own, and what it shows (the other three walls, high up) seems to be behind it, as seen from the middle of the room.
+function mirrorScan(seed) {
+  const extra = [], mid = [210, 175];
+  let k = 0;
+  for (const [p, q] of [[[0, 0], [420, 0]], [[0, 350], [0, 0]], [[420, 350], [0, 350]]]) {
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    for (let t = 0; t <= len; t += 6) {
+      const x = p[0] + ((q[0] - p[0]) * t) / len, z = p[1] + ((q[1] - p[1]) * t) / len, rx = 840 - x;
+      const through = mid[1] + ((z - mid[1]) * (420 - mid[0])) / (rx - mid[0]); // where the sight line meets the glass
+      if (through < 40 || through > 300) continue;
+      k++;
+      extra.push([rx + ((k * 7919) % 13) / 6.5 - 1, 200 + ((k * 31) % 38), z + ((k * 104729) % 11) / 5.5 - 1]);
+    }
+  }
+  return scanOf(RECT, { seed, extra, hide: [{ wall: 1, from: 40, to: 300 }] });
+}
+
+test("a mirror: the room it shows behind the wall isn't taken for more room, and the wall is at the glass", () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const { room, closed, solved } = autoRoom(mirrorScan(seed));
+    assert.ok(room && closed, `seed ${seed}`);
+    assert.ok(Math.abs(room.w - 420) <= 3 && Math.abs(room.d - 350) <= 3, `seed ${seed}: ${room.w} × ${room.d}`);
+    assert.equal(solved.outline.length, 4);
+  }
+});
+
+test("a plain room the phone only walked half of isn't cut in two where a mirror could have been", () => {
+  // A rectangle is its own reflection across its middle: with no wall there, that's no mirror.
+  for (const seed of [1, 2, 3]) {
+    const raw = scanOf(RECT, { seed });
+    raw.trail = [[80, 80], [140, 80], [140, 175], [80, 175], [80, 270], [140, 270]].flat();
+    const { room } = autoRoom(raw);
+    assert.ok(room && Math.abs(room.w - 420) <= 3 && Math.abs(room.d - 350) <= 3, `seed ${seed}: ${room && room.w} × ${room && room.d}`);
+  }
+});

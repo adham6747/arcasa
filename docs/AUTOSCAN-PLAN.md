@@ -245,6 +245,27 @@ Built, not yet tried on a real phone. The iPhone part compiles only on the GitHu
   named was found where it is, its middle within 15 cm and its width within 20: 49 of 49 with some feature points, 44
   of 44 with patches only, and none found that isn't there. Still to do: doors ARKit doesn't name (the detector, or a
   gap in the wall with the floor going on through it), an open door seen only as its leaf, and balcony doors.
+- **Steadier walls (January 2027, `docs/AUTOSCAN-MATH.md` §3, §4):** each square wall the search keeps is then put at
+  a robust middle of its spots (Tukey's biweight within 5 cm, worked out again until it stays put) instead of the plain
+  average of the spots within 5 cm of where they piled up. The search itself keeps the plain average: in scans with
+  few points, moves of a centimetre or less tip walls on the edge of counting one way or the other (tried: about 180
+  scans flipped each way). Bench: corners 0.7 → 0.6 cm (dense) and 1.4 → 1.3 cm (normal), side lengths 0.3 → 0.2 cm
+  (dense), sides within twice their spread 94 → 98 % (dense), 89 → 92 % (normal), 88 → 90 % (sparse); rooms right the
+  same, within 3 scans of 3,360. Huber's weights and a plain average moved to where it lands did no better. Angled walls
+  already took their direction from a principal-axis fit of their spots, so §4 needed nothing new.
+- **Mirrors (§13):** ARKit puts what it sees in a mirror where it seems to be, so a mirrored wardrobe shows a second
+  room behind its wall, and the room came out twice as big. The glass shows next to nothing itself, so the wall it's on
+  often isn't found, and dropping what's more than 15 cm behind a wall can't start from it. Instead, at each place the
+  spots pile up past anywhere the phone went, what's behind is reflected back across (p' = p − 2(n·p − c)·n). When
+  most of it lands on spots seen in front, and the heaviest wall behind that runs its way lands on one in front too
+  (the room's far wall), it's a mirror: what's behind is dropped, and the mirror's wall goes halfway between the
+  reflections and what they reflect, as surely as a wall patch. Walls running across the line are left out of the
+  test, as they land on themselves across any line; and it takes a little wall at the line itself, because a rectangle
+  is its own reflection across its middle and a room the phone only walked half of mustn't be cut there. Bench, two
+  new rooms: a mirrored wardrobe (2.6 m of a 3.8 m wall, 2.4 m high) now comes out right in every dense and normal scan
+  (before, mostly twice as big) and 9 of 12 sparse ones; a floor-to-ceiling mirror across a whole wall only in dense
+  scans, as only 20 cm of wall shows at each end, in the corners. With wall patches and hardly any points, too little
+  is reflected to tell, and the room comes out as before. Rooms without mirrors: unchanged.
 - **Not done yet:** depth (step 3), the detector's doors and windows (step 4), furniture (step 5), Android (step 6).
 - **Unknowns for the phone test:** how many usable points ARKit gives high on plain white walls; whether the page's
   JavaScript keeps running behind the full-screen camera (if not, the plan stays on ARKit's planes, the scan still

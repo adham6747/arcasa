@@ -33,6 +33,9 @@ const wallDist = (O, x, z) => Math.min(...O.map((p, i) => segDist(x, z, p, O[(i 
  *   planes: chance each wall face gets an upright plane, with its ends `slop` cm off and up to `tilt` degrees off;
  *   doors: [{ wall, at, w }] (at: middle, cm along the wall), 205 high, the leaf open into the room half the time;
  *   windows: [{ wall, at, w, sill, top }];
+ *   mirrors: [{ wall, from, to, top }] (cm along the wall, and how high): the glass has no points of its own, and what
+ *   the phone sees in it, ARKit puts where it seems to be, behind the wall (reflected across it); a wall that's mostly
+ *   mirror gets no wall patch. Drawn from their own random numbers too.
  *   where ARKit makes wall patches (planes > 0) it also names some doors and windows: a closed door's patch lies in its
  *   wall, an open door's stands square into the room (ARKit can call the leaf a door), and a window's lies in its wall.
  *   These are drawn from their own random numbers, so the rest of each scan is the same with or without them.
@@ -40,7 +43,7 @@ const wallDist = (O, x, z) => Math.min(...O.map((p, i) => segDist(x, z, p, O[(i 
  */
 function scan(O, o = {}) {
   const { seed = 1, turn = 0, at = [0, 0], density = 20, gappy = 0.2, noise = 1, grow = 0.6, planes = 0, slop = 12, tilt = 0.8,
-    doors = [], windows = [], furniture = [], strays = 150, floor = -140, ceiling = 262, ceilingSeen = true, lowDensity = 12 } = o;
+    doors = [], windows = [], mirrors = [], furniture = [], strays = 150, floor = -140, ceiling = 262, ceilingSeen = true, lowDensity = 12 } = o;
   const R = rng(seed * 7919 + 17), c = Math.cos(turn), s = Math.sin(turn), W = ([x, z]) => [at[0] + x * c - z * s, at[1] + x * s + z * c];
   // Where the phone walked: spots 60–120 cm from the walls, all round.
   const xs = O.map((p) => p[0]), zs = O.map((p) => p[1]);
@@ -53,12 +56,13 @@ function scan(O, o = {}) {
   }
   if (!walk.length) for (let x = x0 + 10; x <= x1; x += 15) for (let z = z0 + 10; z <= z1; z += 15) if (inPoly(O, x, z) && wallDist(O, x, z) >= 40) walk.push([x, z]);
   const far = (x, z) => Math.min(...walk.map((p) => Math.hypot(p[0] - x, p[1] - z))) / 100; // metres
-  const pts = [];
-  const put = (x, y, z, nx, nz) => {
+  const pts = [], seen = []; // seen: every point put, where it really is (for the mirrors)
+  const put = (x, y, z, nx, nz, r = R) => {
     // Off along the wall's normal mostly (depth), a little along it.
-    const sd = noise + grow * Math.max(0, far(x, z) - 1), e = gauss(R) * sd, a = gauss(R) * sd * 0.3;
+    const sd = noise + grow * Math.max(0, far(x, z) - 1), e = gauss(r) * sd, a = gauss(r) * sd * 0.3;
     const [wx, wz] = W([x + nx * e - nz * a, z + nz * e + nx * a]);
     pts.push(wx, y, wz);
+    if (r === R) seen.push([x, y, z, nx, nz]);
   };
   const outPlanes = [], openLeaf = new Set(), named = []; // named: the openings ARKit made a patch in the wall for
   O.forEach((p, i) => {
@@ -69,23 +73,24 @@ function scan(O, o = {}) {
     let t = R() * 60;
     while (t < len) { const g = R() < gappy ? 20 + R() * 70 : 0; if (g) plain.push([t, t + g]); t += g + 30 + R() * 90; }
     const isPlain = (t) => plain.some(([a, b]) => t >= a && t <= b);
-    const dr = doors.filter((d) => d.wall === i);
+    const dr = doors.filter((d) => d.wall === i), mr = mirrors.filter((m) => m.wall === i);
     const inDoor = (t) => dr.some((d) => Math.abs(t - d.at) <= d.w / 2);
+    const inMirror = (t, y) => mr.some((m) => t >= m.from && t <= m.to && y < floor + m.top);
     const nBand = Math.round((len / 100) * density), nLow = Math.round((len / 100) * lowDensity);
     for (let k = 0; k < nBand; k++) {
       const t = R() * len;
       if (isPlain(t)) continue;
       const y = inDoor(t) ? floor + 208 + R() * (ceiling - 214) : floor + 192 + R() * (ceiling - 198);
-      put(p[0] + ux * t, y, p[1] + uz * t, nx, nz);
+      if (!inMirror(t, y)) put(p[0] + ux * t, y, p[1] + uz * t, nx, nz);
     }
-    for (let k = 0; k < nLow; k++) { const t = R() * len; if (!isPlain(t) && !inDoor(t)) put(p[0] + ux * t, floor + 20 + R() * 160, p[1] + uz * t, nx, nz); }
+    for (let k = 0; k < nLow; k++) { const t = R() * len, y = floor + 20 + R() * 160; if (!isPlain(t) && !inDoor(t) && !inMirror(t, y)) put(p[0] + ux * t, y, p[1] + uz * t, nx, nz); }
     // The plane on this face, if ARKit made one: ends off, a little turned and moved.
     if (R() < planes && len > 25) {
       const a0 = (R() - 0.5) * 2 * slop, b0 = (R() - 0.5) * 2 * slop, th = (R() - 0.5) * 2 * tilt * RAD, off = gauss(R) * 1;
       const mid = [(p[0] + q[0]) / 2 + nx * off, (p[1] + q[1]) / 2 + nz * off], L = len / 2;
       const du = ux * Math.cos(th) - uz * Math.sin(th), dz = ux * Math.sin(th) + uz * Math.cos(th);
       const A = [mid[0] - du * (L + a0), mid[1] - dz * (L + a0)], B = [mid[0] + du * (L + b0), mid[1] + dz * (L + b0)];
-      outPlanes.push({ kind: "wall", a: W(A), b: W(B), y0: floor + 10, y1: floor + ceiling - 5 });
+      if (mr.reduce((t, m) => t + m.to - m.from, 0) < len / 2) outPlanes.push({ kind: "wall", a: W(A), b: W(B), y0: floor + 10, y1: floor + ceiling - 5 });
     }
     // Open door leaves: upright, at right angles into the room, 205 high.
     for (const d of dr) if (R() < 0.5) {
@@ -124,6 +129,25 @@ function scan(O, o = {}) {
       put(p[0] + ux * t + inward * nx * f.deep, y, p[1] + uz * t + inward * nz * f.deep, nx, nz);
       // Its top, seen from below or the side: a few points at its height, across its depth.
       if (R() < 0.3) { const r = R() * f.deep; put(p[0] + ux * t + inward * nx * r, floor + f.high, p[1] + uz * t + inward * nz * r, nx, nz); }
+    }
+  }
+  // What's seen in the mirrors: each point the phone, from somewhere it went, sees in the glass, reflected across it.
+  if (mirrors.length) {
+    const R3 = rng(seed * 7919 + 4243);
+    for (const m of mirrors) {
+      const p = O[m.wall], q = O[(m.wall + 1) % O.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / len, uz = (q[1] - p[1]) / len;
+      const inward = inPoly(O, (p[0] + q[0]) / 2 - uz * 5, (p[1] + q[1]) / 2 + ux * 5) ? 1 : -1, nx = -uz * inward, nz = ux * inward; // into the room
+      for (const [x, y, z, ax, az] of seen) {
+        const o = (x - p[0]) * nx + (z - p[1]) * nz;
+        if (o < 10) continue; // the mirror's own wall, and anything behind it
+        const rx = x - 2 * o * nx, rz = z - 2 * o * nz, V = walk[Math.floor(R3() * walk.length)];
+        const ov = (V[0] - p[0]) * nx + (V[1] - p[1]) * nz, s = ov / (ov + o); // where the sight line meets the glass
+        const cx = V[0] + s * (rx - V[0]), cz = V[1] + s * (rz - V[1]), along = (cx - p[0]) * ux + (cz - p[1]) * uz, cy = s * y;
+        if (along < m.from || along > m.to || cy >= floor + m.top) continue;
+        // The reflected wall's normal, reflected.
+        const dn = ax * nx + az * nz;
+        put(rx, y, rz, ax - 2 * dn * nx, az - 2 * dn * nz, R3);
+      }
     }
   }
   // Strays anywhere in the room, and a light on the ceiling.
@@ -173,6 +197,8 @@ add("skewed 15°", skewed);
 add("door in a wall", rect(450, 380), { doors: [{ wall: 0, at: 80, w: 85 }, { wall: 2, at: 300, w: 90 }], windows: [{ wall: 1, at: 190, w: 150, sill: 90, top: 210 }] });
 add("doors and windows", rect(520, 410), { doors: [{ wall: 3, at: 60, w: 90 }, { wall: 0, at: 380, w: 160 }], windows: [{ wall: 1, at: 120, w: 120, sill: 95, top: 215 }, { wall: 1, at: 300, w: 120, sill: 95, top: 215 }, { wall: 2, at: 260, w: 240, sill: 0, top: 240 }] });
 add("wardrobe + shelf", rect(450, 380), { furniture: [{ wall: 1, from: 0, to: 180, deep: 60, high: 210 }, { wall: 3, from: 50, to: 250, deep: 32, high: 200 }] });
+add("mirror wardrobe", rect(450, 380), { mirrors: [{ wall: 1, from: 40, to: 300, top: 240 }] });
+add("mirror wall", rect(400, 350), { mirrors: [{ wall: 2, from: 20, to: 380, top: 262 }] });
 add("vestibule", [[0, 0], [380, 0], [450, 70], [450, 300], [420, 300], [420, 380], [0, 380]], { doors: [{ wall: 1, at: 50, w: 85 }] });
 
 /* ---------- scoring ---------- */
@@ -215,7 +241,7 @@ for (const room of ROOMS) {
   for (const [kind, k] of Object.entries(KINDS)) {
     for (let seed = 1; seed <= SEEDS; seed++) {
       const R = rng(seed * 131 + room.name.length * 7 + kind.length), turn = R() * 2 * Math.PI, at = [R() * 400 - 200, R() * 400 - 200];
-      const raw = scan(room.O, { ...k, seed: seed + 1000 * kind.length, turn, at, doors: room.doors || [], windows: room.windows || [], furniture: room.furniture || [] });
+      const raw = scan(room.O, { ...k, seed: seed + 1000 * kind.length, turn, at, doors: room.doors || [], windows: room.windows || [], mirrors: room.mirrors || [], furniture: room.furniture || [] });
       const s = solveRoom(raw), truth = place(room.O, turn, at);
       const T = (total[kind] ||= { n: 0, exact: 0, close: 0, room: 0, errs: [], areaErr: [], sides: 0, within: 0, sds: [], lenErrs: [], accs: [], named: 0, found: 0, wrong: 0 });
       T.n++;
