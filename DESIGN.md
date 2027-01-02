@@ -1,36 +1,66 @@
 ---
 name: Arcasa
-description: A calm gallery for your rooms. White walls, navy only for what you act on, and furniture you know will fit.
+description: A calm gallery for your rooms, in black and white with one ocean-blue light for what is live or current.
 colors:
-  accent: "#1E2A4A"
-  accent-hi: "#16203A"
-  accent-ink: "#1E2A4A"
-  on-accent: "#FFFFFF"
-  accent-soft: "#E4E8F1"
   ground: "#F7F7F4"
   sheet: "#FFFFFF"
   field: "#FFFFFF"
-  hover: "#EFEFEA"
-  track: "#EDEDE7"
-  ink: "#23262B"
-  ink-2: "#5E5A54"
-  rule: "#E5E5E0"
-  edge: "#D6D6CE"
-  field-edge: "#8C8780"
+  hover: "#EEEEEA"
+  track: "#EEEEEA"
+  raised: "#FFFFFF"
+  ink: "#0E1014"
+  ink-2: "#5B6068"
+  rule: "#E4E4E0"
+  edge: "#DADBD6"
+  field-edge: "#8A9099"
+  accent: "#0E1014"
+  accent-hi: "#2A2E35"
+  on-accent: "#FFFFFF"
+  blue: "#3D9BFF"
+  on-blue: "#0E1014"
+  accent-ink: "#1A66C4"
+  accent-soft: "rgba(61,155,255,.1)"
+  accent-line: "rgba(26,102,196,.35)"
   fits: "#2A6E4C"
   tight: "#7D5800"
   big: "#A33F29"
-  floor: "#F2F2ED"
-  dot: "#CFCFC7"
-  wall: "#23262B"
-  window: "#6F8CA6"
-  door: "#8C8780"
-  piece: "#D5D6D0"
-  piece-on: "#93A1C2"
+  floor: "#FFFFFF"
+  dot: "#DADBD6"
+  wall: "#0E1014"
+  window: "#5F7886"
+  door: "#6B6F76"
+  piece: "#E4E5E1"
+  piece-on: "#1A66C4"
+  ground-black: "#0B0D10"
+  sheet-black: "#16191F"
+  field-black: "#1C2027"
+  hover-black: "#20242C"
+  track-black: "#20242C"
+  raised-black: "#2E333B"
+  ink-black: "#F4F5F7"
+  ink-2-black: "#A3A8B0"
+  rule-black: "#2A2F37"
+  edge-black: "#2E333B"
+  field-edge-black: "#7A808A"
+  accent-black: "#3D9BFF"
+  accent-hi-black: "#5AAEFF"
+  on-accent-black: "#0B0D10"
+  accent-ink-black: "#6FB4FF"
+  accent-soft-black: "rgba(61,155,255,.16)"
+  fits-black: "#6FCF97"
+  tight-black: "#F2B84B"
+  big-black: "#FF8A80"
+  floor-black: "#16191F"
+  dot-black: "#2E333B"
+  wall-black: "#C9CDD3"
+  window-black: "#7FB2E0"
+  door-black: "#8A9099"
+  piece-black: "#2E333B"
+  piece-on-black: "#A3A8B0"
   dark: "#0F1115"
   dark-ink: "#F5F5F2"
-  dark-ink-2: "#A8A49C"
-  dark-accent: "#9DB2E6"
+  dark-ink-2: "#A3A8B0"
+  dark-accent: "#3D9BFF"
   print-paper: "#FFFFFF"
 typography:
   display:
@@ -100,6 +130,13 @@ components:
     height: "44px"
   button-primary-hover:
     backgroundColor: "{colors.accent-hi}"
+  button-primary-black:
+    backgroundColor: "{colors.accent-black}"
+    textColor: "{colors.on-accent-black}"
+    typography: "{typography.title}"
+    rounded: "{rounded.md}"
+    padding: "0 18px"
+    height: "44px"
   button-secondary:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink}"
@@ -129,7 +166,7 @@ components:
     padding: "0 14px"
     height: "48px"
   segmented-active:
-    backgroundColor: "{colors.sheet}"
+    backgroundColor: "{colors.raised}"
     textColor: "{colors.accent-ink}"
     typography: "{typography.title}"
     rounded: "{rounded.seg-inner}"
@@ -140,7 +177,18 @@ components:
     typography: "{typography.label}"
     height: "64px"
   tab-bar-active:
-    textColor: "{colors.accent-ink}"
+    textColor: "{colors.ink}"
+  count-badge:
+    backgroundColor: "{colors.blue}"
+    textColor: "{colors.on-blue}"
+    typography: "{typography.label}"
+    rounded: "{rounded.badge}"
+    height: "18px"
+  size-pill:
+    backgroundColor: "{colors.blue}"
+    textColor: "{colors.on-blue}"
+    typography: "{typography.label}"
+    rounded: "{rounded.lg}"
   placard:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink}"
@@ -177,75 +225,86 @@ components:
 
 **Creative North Star: "The Calm Gallery"**
 
-Arcasa hangs your rooms like a gallery hangs its prints: warm white walls, white sheets, and nothing loud, so the
-furniture and the rooms carry the colour. Navy is the one accent, kept for what you act on and whatever is current. It
-replaced The Unit Plan's stone, basalt and bronze in December 2026 (Option B in `docs/FRONTEND-DESIGN-OPTIONS.md`).
+Arcasa hangs your rooms like a gallery hangs its prints: plain walls, plain sheets and nothing loud, so the furniture
+and the rooms carry the colour. Since January 2027 the gallery is black and white with one light in it: the
+ocean-blue dot from the logo (`docs/whitemode.md`). Blue means live or current, exactly like the dot, so the one blue
+thing on a screen is where you are: the selected tab, the current room, the selected piece, whatever is running. It
+replaced the navy look of December 2026, which itself replaced The Unit Plan's stone, basalt and bronze.
+
+There are two appearances, chosen in Account > Appearance: **White** (white sheets on a white ground, black ink) and
+**Black** (black sheets on a black ground, white ink). **Auto**, the default, follows the phone: White when it is
+light, Black when it is dark. The page sets its appearance before the first paint (the script in `index.html`'s head,
+then `js/theme.js`), and the iPhone app follows it (`AppearancePlugin` in `MainViewController.swift`), so the status
+bar stays readable. The screens where the camera or the room is the star are dark in both: the camera scan, AR
+measuring, Auto Scan, "Step inside", and the note over the in-app Walk view. The layout sheet always prints White.
 
 What stayed from The Unit Plan is the product's own language: each room is a line in a schedule with its size, free
-floor, fit and cost; each room is a plan drawn in charcoal on a pale floor; rooms switch from a strip of plans drawn to
-one shared scale; fit is always a glyph, a colour and words.
-
-The app is **always light**. The phone's dark setting doesn't change it (the iPhone app sets `UIUserInterfaceStyle`
-to Light). Only the screens where the camera or the room is the star go dark: the camera scan, AR measuring, Auto
-Scan, "Step inside", and the note over the in-app Walk view.
+floor, fit and cost; each room is a plan drawn on a plain floor; rooms switch from a strip of plans drawn to one shared
+scale; fit is always a glyph, a colour and words.
 
 Arabic and English share one typeface, Alexandria, self-hosted as variable woff2 (weights 400 to 600) with Arabic,
 Latin and Latin-ext subsets. RTL is mirrored with logical properties throughout.
 
 **Key Characteristics:**
-- Warm white ground, white sheets with a soft shadow under them, charcoal ink, hairline rules inside sheets.
-- One accent, navy, for the main action and the current room, tab and piece; navy-soft tints what's selected.
+- Black and white, nothing else: white or black sheets with a soft shadow under them, hairline rules inside sheets.
+- One light, ocean blue, for what is live or current; in Black it also carries the main action.
 - Big, calm pictures: the welcome room edge to edge, the plan and the 3D room edge to edge on a phone.
-- The gallery placard: a small white label on a room's photo that says what it is, how big, and that it fits.
+- The gallery placard: a small label on a room's photo that says what it is, how big, and that it fits.
 - The key strip, the area schedule and the fixed fact line, unchanged.
-- Dark only for the camera and walking, with light navy there.
+- Dark only for the camera and walking in White; the same dark screens in Black.
 
 ## Colors
 
-The palette is warm white and charcoal, one navy accent, and three status colours deep enough to read at 12px on
-every surface they sit on.
+The palette is black, white and greys, one ocean-blue light, and three status colours deep (in White) or bright (in
+Black) enough to read at 12px on every surface they sit on. Every token has a White value and a Black value
+(`-black` in the frontmatter); `public/css/app.css` sets White on `:root` and Black on `:root[data-theme="black"]`,
+screen only.
 
 ### Primary
-- **Navy** (accent): the primary button, the add-to-room button, the current room's walls in the key strip, the
-  selected piece's outline, size pill and twist handle on the plan, the current-row dot, the active tab's words and
-  underline, count badges, switches when on, focus rings, text selection, the caret and the loading rule.
-- **Navy Pressed** (accent-hi): hover and press on navy fills.
-- **Navy Ink** (accent-ink): navy as text (links, the chosen segment, the current room's name).
-- **On Navy** (on-accent): white, for words and icons on navy.
-- **Navy Soft** (accent-soft): the tint behind the current room in the schedule and a chosen scan option.
+- **Ocean Blue** (blue, #3D9BFF in both): as a shape only: the current room's walls in the key strip, the selected
+  piece's outline, size pill and twist handle, the current-row dot, the dot under the active tab, count badges, the
+  chosen swatch's ring, a chosen scan option's edge, the loading and scan-complete rules, the saving dot, text
+  selection and the caret. Words on blue are black (on-blue): 6.6:1.
+- **Blue Ink** (accent-ink): blue as words: links, the chosen segment, the current room's name, focus rings. On white
+  it is the deeper #1A66C4 (5.2:1), because ocean blue is only 2.9:1 on white; on black it is #6FB4FF.
+- **Blue Soft** (accent-soft): the tint behind the current room in the schedule and a chosen scan option.
+- **Main Action** (accent, accent-hi, on-accent): in White, black with white words (the logo's black mark); in Black,
+  ocean blue with black words. Primary and add-to-room buttons, switches when on, an open tools button.
 
 ### Neutral
-- **Warm White** (ground): the page, and the 3D view's sky.
-- **Sheet** (sheet, field): cards, dialogs, the plan's stage, the tab bar, inputs. Pure white.
-- **Hover** (hover) and **Track** (track): the hover wash; the segmented control's track.
-- **Charcoal** (ink): text, walls, rules over schedules and tables, the toast.
+- **Ground** (ground): the page, and the 3D view's sky. #F7F7F4 / #0B0D10.
+- **Sheet** (sheet, field): cards, dialogs, the plan's stage, the tab bar, inputs. #FFFFFF / #16191F (#1C2027 fields).
+- **Hover**, **Track** and **Raised** (hover, track, raised): the hover wash; the segmented control's track; the chosen
+  segment lifting out of it.
+- **Ink** (ink): text, walls, rules over schedules and tables, the toast. #0E1014 / #F4F5F7.
 - **Second Ink** (ink-2): secondary text, fact lines, dimensions, column heads, idle tabs.
 - **Hairline** (rule) and **Edge** (edge): separators inside sheets; the 1px edge of secondary buttons and the
   language button.
-- **Field Edge** (field-edge): the edge of inputs (3.3:1 on the ground or more).
-- **Plan inks**: floor (a warm white a step darker than the ground, so a drawing reads on a white sheet), dot (50 cm
-  floor dots), wall, window (cool blue-grey double line), door (dashed swing), piece and piece-on (pale furniture
-  fills; light navy for the current room's pieces in the key strip).
+- **Field Edge** (field-edge): the edge of inputs (3.2:1 on white, 4.4:1 on the black sheet).
+- **Plan inks**: floor (white / the black sheet), dot (50 cm floor dots), wall, window (cool blue-grey double line),
+  door (dashed swing), piece and piece-on (pale furniture fills; the current room's pieces in the key strip are blue
+  ink in White, light grey in Black).
 
 ### Dark screens
-- **Dark** (dark), **Dark Ink** (dark-ink), **Dark Ink 2** (dark-ink-2), **Light Navy** (dark-accent): the camera
+- **Dark** (dark), **Dark Ink** (dark-ink), **Dark Ink 2** (dark-ink-2), **Ocean Blue** (dark-accent): the camera
   scanner, the Android measure overlay, the iPhone's native camera screens (`ARMeasurePlugin.swift`,
-  `RoomScanPlugin.swift`) and the "Step inside" map. The deep navy is too dark on black, so light navy marks what you
-  act on there.
+  `RoomScanPlugin.swift`) and the "Step inside" map, the same in both appearances. The live dot over the camera glows
+  like the logo's: a radial halo 4.2 times the dot's radius, screen-blended, never clipped.
 
 ### Status
-- **Green** (fits), **Amber** (tight), **Brick** (big): fit status, always with its glyph and words. Brick is also the
-  danger colour. They are a shade deeper than the design doc's first values so the 12px words pass 4.5:1 on the
-  navy-soft tint and the plan floor.
+- **Green** (fits), **Amber** (tight), **Brick** (big): fit status, always with its glyph and words, never blue. Brick
+  is also the danger colour. White keeps the deep shades that pass 4.5:1 on the blue-soft tint and the hover wash;
+  Black uses bright ones (9.3, 9.8 and 7.7:1 on the black sheet).
 
 ### Named Rules
-**The One Accent Rule.** Navy is the only accent. If something is navy it is the next thing to do or the thing you are
-on. Never decoration, never illustration.
+**The One Light Rule.** Ocean blue means live or current, like the dot in the logo. If something is blue it is where
+you are or what is running; in Black it is also the main action. Never decoration, never illustration, never fit.
 
-**The Logo Stays Out Rule.** The bronze and turquoise logo colours stay with the brand mark; none of them appears in
-the interface.
+**The Logo's Dot Rule.** The blue comes from the logo's dot and nowhere else; the old bronze, turquoise and navy stay
+out of the interface.
 
-**The Always Light Rule.** Screens are light whatever the phone is set to. Dark is for the camera and walking only.
+**The Two Appearances Rule.** White and Black are the whole set, with Auto following the phone. Every colour is a token
+with a value in both; nothing is written as a literal that only works in one.
 
 ## Typography
 
@@ -272,7 +331,7 @@ the interface.
 
 ## Layout
 
-Phone-first, one column, a 20px gutter (respecting safe areas), and the white tab bar fixed at the bottom (64px plus
+Phone-first, one column, a 20px gutter (respecting safe areas), and the tab bar fixed at the bottom (64px plus
 the safe area). On the editor one area owns each screen: Rooms (key strip and schedule), Plan (the plan or 3D room
 with one inspector beneath it), Furniture, List.
 
@@ -285,7 +344,7 @@ the wordmark, headline, lede, guest button and sign-in card, centred in 440px.
 rooms drawn to one scale, which opens it. The "or explore a furnished sample flat" line returns once there are homes.
 Room ideas are a rail of large photos on a phone (86% wide), three across on a wide screen.
 
-**The first room.** Under 1000px the plan's stage runs edge to edge, a white band between two hairlines, and the 3D
+**The first room.** Under 1000px the plan's stage runs edge to edge, a sheet-coloured band between two hairlines, and the 3D
 and Walk views fill it (62% of the screen's height). At 1000px and up the editor is two columns: the home and the open
 pane on the left (clamp(400px, 33vw, 480px)), the plan sticky on the right.
 
@@ -293,22 +352,25 @@ pane on the left (clamp(400px, 33vw, 480px)), the plan sticky on the right.
 **The One Area Rule.** Each screen has one working area; the home name steps down when the work is elsewhere.
 
 **The Key Strip Rule.** Every room drawn to one shared scale, bottom-aligned, in a row that scrolls sideways. The
-current room has navy walls and light navy pieces. Each room is a 44px target at least.
+current room has blue walls. Each room is a 44px target at least.
 
 ## Elevation & Depth
 
-Depth is a white sheet on a warm white wall. Sheets (the schedule, the plan's stage, home cards, product cards,
-retailer groups, the sign-in card, the tab bar) carry the soft lift shadow; rows inside them are separated by
-hairlines, never boxed. Floating layers (dialogs, the toast, the scanner's card) take the float shadow over a navy-grey
-scrim (rgba(17,21,30,.36)).
+Depth is a sheet on a wall: white on a white ground, or black on a black one. Sheets (the schedule, the plan's stage,
+home cards, product cards, retailer groups, the sign-in card, the tab bar) carry the soft lift shadow; rows inside them
+are separated by hairlines, never boxed. Floating layers (dialogs, the toast, the scanner's card) take the float shadow
+over a scrim (rgba(14,16,20,.36) in White, rgba(0,0,0,.6) in Black). Shadows and hairline rings are written as
+`rgb(var(--shade) / a)` and `rgb(var(--ink-rgb) / a)`, so each appearance sets their colour once.
 
 ### Shadow Vocabulary
-- **Lift** (`0 1px 2px rgba(23,28,40,.05), 0 10px 28px -14px rgba(23,28,40,.16)`): sheets.
-- **Float** (`0 24px 56px -22px rgba(23,28,40,.3), 0 2px 10px -4px rgba(23,28,40,.1)`): dialogs and the toast.
-- **Placard** (`0 1px 2px rgba(23,28,40,.08), 0 12px 28px -14px rgba(23,28,40,.35)`): the label on a photo.
+- **Lift** (`0 14px 32px -18px rgba(14,16,20,.22), 0 1px 3px -1px rgba(14,16,20,.08)`; Black
+  `0 14px 32px -18px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.03) inset`): sheets.
+- **Float** (`0 18px 40px -18px rgba(14,16,20,.28), 0 2px 8px -4px rgba(14,16,20,.12)`; Black
+  `0 18px 40px -18px rgba(0,0,0,.8), 0 2px 8px -4px rgba(0,0,0,.5)`): dialogs and the toast.
+- **Placard** (`0 1px 2px rgb(var(--shade) / .08), 0 12px 28px -14px rgb(var(--shade) / .35)`): the label on a photo.
 
 ### Named Rules
-**The Hairline Rule.** Rows are separated by 1px rules inside a sheet and never boxed. A charcoal rule opens a list or
+**The Hairline Rule.** Rows are separated by 1px rules inside a sheet and never boxed. An ink rule opens a list or
 table. Shadows belong to sheets, never to rows.
 
 ## Shapes
@@ -320,41 +382,44 @@ to edge. Round things are fully round. Plan walls are square-cornered; pieces ar
 ## Components
 
 ### Buttons
-- **Primary:** navy fill, white words, 44px (52px full width). One per screen: the next thing to do.
-- **Secondary:** white with a 1px edge, charcoal words; hover is the hover wash; press nudges down 1px.
+- **Primary:** the main action: black with white words in White, ocean blue with black words in Black. 44px (52px full
+  width). One per screen: the next thing to do.
+- **Secondary:** the sheet with a 1px edge, ink words; hover is the hover wash; press nudges down 1px.
 - **Ghost:** no edge, second ink. **Danger:** brick edge and words; armed, it fills brick.
-- **Links:** navy words with a soft navy underline that firms on hover.
-- **Focus:** a 2px navy ring, offset 2px, on everything.
+- **Links:** blue-ink words with a soft blue underline that firms on hover.
+- **Focus:** a 2px blue-ink ring, offset 2px, on everything.
 
 ### Segmented control and switch
-- **Segmented:** a quiet track; the chosen segment lifts out as a white sheet with navy words (600).
-- **Switch:** 44 × 26; navy when on, the knob white.
+- **Segmented:** a quiet track; the chosen segment lifts out (raised: white in White, #2E333B in Black) with blue-ink
+  words (600). Account > Appearance is one: Auto, White, Black.
+- **Switch:** 44 × 26; the main-action colour when on, the knob the sheet's colour.
 
 ### Inputs
-White, a 1px field-edge border, 12px radius, 48px tall. On focus the border turns navy with a 2px navy ring.
+The field colour, a 1px field-edge border, 12px radius, 48px tall. On focus the border turns blue ink with a 2px ring.
 
 ### Navigation
-- **Tab bar:** a white sheet with a hairline and a soft shadow along its top; four tabs, icon over a 12px label. The
-  active tab is navy (600) with an 18px navy underline; the List tab's count badge is navy. On desktop it's an inline
-  rounded white bar with tracked-caps tabs.
+- **Tab bar:** a sheet with a hairline and a soft shadow along its top; four tabs, icon over a 12px label. The active
+  tab's label is ink (600) with a 5px blue dot under it, the logo's dot; the List tab's count badge is blue with black
+  numbers. On desktop it's an inline rounded bar with tracked-caps tabs.
 
 ### The Placard (signature)
-A small white label on a room's photo, at its foot and start side: the room and its size, then the fit status in
+A small sheet-coloured label on a room's photo, at its foot and start side: the room and its size, then the fit status in
 tracked caps. It rises in half a second after the photo.
 
 ### The Area Schedule (signature)
-Column heads over a charcoal rule, one row per room (name and AED; size, free floor and fit), hairlines between, a
-Total row. The current room has a navy dot, a navy name and a navy-soft tint with round corners.
+Column heads over an ink rule, one row per room (name and AED; size, free floor and fit), hairlines between, a
+Total row. The current room has a blue dot, a blue-ink name and a blue-soft tint with round corners.
 
 ### Plan Drawing
-Charcoal walls on the warm floor, 50 cm dots, windows a blue-grey double line, doors a dashed swing. Pieces are drawn in
-their own colour with a hairline edge and a front-edge line; the selected one gets a navy outline, a navy size pill and
-a navy twist handle. A piece with a fit problem gets a dashed amber or brick outline.
+Ink walls on the plain floor (black on white in White, light grey on the black sheet in Black), 50 cm dots, windows a
+blue-grey double line, doors a dashed swing. Pieces are drawn in their own colour with a hairline edge and a front-edge
+line; the selected one gets a blue outline, a blue size pill with black words and a blue twist handle. A piece with a
+fit problem gets a dashed amber or brick outline, plus a soft blue halo when it is also selected.
 
 ### Dialogs, Toast, Loading
-Dialogs are white sheets with the float shadow; bottom sheets under 640px. The toast is charcoal with white words above
-the tab bar. Loading is a navy rule across a hairline track. The launch and scan-complete moments draw the walls, then
-settle the pieces, with a navy rule.
+Dialogs are sheets with the float shadow; bottom sheets under 640px. The toast is ink with sheet-coloured words above
+the tab bar. Loading is a blue rule across a hairline track. The launch and scan-complete moments draw the walls, then
+settle the pieces, with a blue rule.
 
 ### Motion
 Calm: one ease (cubic-bezier(.16,1,.3,1)), 150 to 400ms. The welcome photo fades in and its placard rises after it;
@@ -366,17 +431,19 @@ panes fade up 6px; pieces settle; walls draw. Reduced motion switches transition
 - **Do** give every room the same fact line in the same place, and every piece its name, size, fit and price.
 - **Do** make free floor each room's live figure.
 - **Do** show fit with its glyph, its colour and its words, every time.
-- **Do** keep navy for one primary action per screen and for whatever is current.
-- **Do** put content on white sheets with the lift shadow, and separate rows inside them with hairlines.
+- **Do** keep blue for whatever is live or current (and, in Black, the one main action per screen).
+- **Do** use #1A66C4 for blue words on white, never #3D9BFF.
+- **Do** put content on sheets with the lift shadow, and separate rows inside them with hairlines.
 - **Do** let photos and the plan be big: edge to edge on a phone.
 - **Do** keep every touch target at least 44px.
 - **Do** use logical properties so RTL mirrors itself, and set Arabic with no tracking and 13px small text.
+- **Do** check every screen in White and in Black, English and Arabic.
 
 ### Don't:
-- **Don't** bring back a dark mode for ordinary screens, or a dark cover band.
-- **Don't** use navy for decoration, illustration or secondary actions.
-- **Don't** use the logo's bronze or turquoise in the interface.
+- **Don't** use blue for decoration, illustration, secondary actions or fit.
+- **Don't** write a colour that only works in one appearance: add a token with both values.
+- **Don't** put more than one glowing dot on a screen.
+- **Don't** bring back bronze, turquoise or navy.
 - **Don't** put shadows on rows, or box a row a hairline can separate.
-- **Don't** use the deep navy on a dark screen; use light navy there.
 - **Don't** track or uppercase Arabic, or write "CM".
 - **Don't** let colour alone carry fit, error or state.

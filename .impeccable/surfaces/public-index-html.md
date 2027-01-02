@@ -11,22 +11,22 @@ Scope: the whole Arcasa web/iOS app UI: welcome and sign-in, homes, a home's roo
 
 Audience and job: UAE homeowners/renters and interior designers, equal weight. Phone-first, often standing in a room; the job is to place furniture and know it fits, then leave with a plan and list.
 
-User asks (2026-12-30): "redesign the front end using option B, white and navy" (docs/FRONTEND-DESIGN-OPTIONS.md). Drop the brown-on-dark look; a calm gallery, not a gadget; quiet colours so the furniture and rooms carry the colour. Always light: dark only for the camera scan, AR and walk mode. Rework the first screens too (welcome, guest demo, first room) with bigger photos and 3D views. Early access January 12: the first impression has to be great; deeper screens can follow. This replaces The Unit Plan's stone, basalt and bronze.
+User asks (2027-01-02): "proceed with the new color modes", from docs/whitemode.md as rewritten that day: "White mode and black mode: the ocean-blue dot". Two appearances from the newest logos: White (white and black) and Black (black and white), each with the ocean-blue dot. Settings > Appearance: Auto (follows the phone: White by day, Black by night), White, Black. These replace the navy look (2026-12-30), which itself replaced stone, basalt and bronze. Layouts and the first screens from the navy redesign stay; only colour changes.
 
-Still user-pinned: Alexandria for English and Arabic; 44 px touch targets; fit never by colour alone; calm motion (150 to 250 ms), the scan glow and the "Fits" tick the only showy moments; every feature kept.
+Still user-pinned: Alexandria for English and Arabic; 44 px touch targets; fit never by colour alone; calm motion (150 to 250 ms); every feature kept. Fit stays green, amber and red, never blue; in White the app's existing fit colours stay (they hold 5:1 on every tint; the doc's lighter green drops to 4.3:1 on hover grey), told to the user before they said proceed.
 
 ## Direction contract
 
-THESIS: Arcasa as a calm gallery for your rooms: white walls, and navy only for what you act on, so the furniture and the rooms carry the colour. It refuses the brown-on-dark gadget and the loud, bright startup look.
+THESIS: Arcasa in black and white, with one ocean-blue light: blue means live or current, exactly like the dot in the logo, so the one blue thing on a screen is where you are. It refuses a brand accent spread over buttons and chrome.
 
-OWN-WORLD: Warm white ground #F7F7F4, white sheets for cards, dialogs and the plan, charcoal ink #23262B, warm grey secondary, hairline rules #E5E5E0. Navy #1E2A4A is the one accent: the main button, the current room, tab and selected piece; navy-soft #E4E8F1 tints selected rows and chips. Walls in charcoal, furniture pale. Soft offset shadows on sheets only, 12 to 16 px corners, no heavy borders. Fit in green, amber and brick, each with its glyph and words. Dark (#0F1115, light navy #9DB2E6) only where the camera or 3D walk is the star.
+OWN-WORLD: White: ground #F7F7F4, white sheets, ink #0E1014, grey #5B6068, hairlines #E4E4E0; main buttons black with white text; blue #3D9BFF only as shapes (dot, outlines of the current room and selected piece, tab dot, progress), blue text #1A66C4. Black: ground #0B0D10, sheets #16191F, ink #F4F5F7, grey #A3A8B0; main buttons blue with black text. Badges blue with black numbers. Glow only on the one live thing.
 
-STORY: A visitor sees a real furnished room first, reads one sentence on what Arcasa does, signs in or tries it as a guest, opens the sample flat and sees its rooms drawn to scale, then its first room large in plan or 3D, with fit stated plainly.
+STORY: Unchanged from the navy build: a real room first, one sentence, sign in or try as a guest, the sample flat's rooms to scale, the first room large in plan or 3D, fit stated plainly. Appearance sits in Account beside Language.
 
-FIRST VIEWPORT: Phone welcome: wordmark and language at the top; the rendered living room full width and square, a white gallery placard at its foot (room, size, Everything fits); the headline "Furnish your home knowing every piece fits." large in charcoal, the rest of the lede below it; then the sign-in sheet with its one navy Sign in button, and Try it without an account under it. Desktop: the photo fills the left side edge to edge, the white sign-in side on the right.
+FIRST VIEWPORT: Unchanged composition (welcome: photo with its gallery placard, headline, the sign-in sheet with one main button, Try it without an account under it). In White the main button is black; in Black the page is #0B0D10 and the button ocean blue.
 
-FORM: seed: none (pinned), "redesign the front end using option B, white and navy", and "Also rework the first screens: the welcome screen, guest demo and first room also get new layouts, with bigger photos and 3D views". Signature: the gallery placard under every room photo, and the plan and 3D stage run edge to edge on a phone.
+FORM: seed: none (pinned), "White mode: white and black, with the ocean-blue dot", "Black mode: black and white, with the ocean-blue dot", "the app stays black and white, and blue means live or current". Signature: the selected tab's blue dot and the current room's blue outline.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
-Unresolved: native Arabic check of new labels; real catalog imagery comes with the retailer feed.
+Unresolved: app icon waits for the user's ocean-blue logo files (and which style, Scan wink or Framed a); the native launch screen stays light; native Arabic check of the new labels.

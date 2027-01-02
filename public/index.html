@@ -15,13 +15,16 @@
 <link rel="icon" href="/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preload" href="/fonts/alexandria-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/app.css">
 <script>
-  // Set language and direction before the first paint so Arabic never flashes left-to-right.
-  (function () { var l = null; try { l = localStorage.getItem("arcasa.lang"); } catch (e) {}
+  // Before the first paint: the language and direction, so Arabic never flashes left-to-right, and the appearance
+  // (White, Black, or Auto following the phone: js/theme.js), so a Black page never flashes white.
+  (function () { var l = null, t = null; try { l = localStorage.getItem("arcasa.lang"); t = localStorage.getItem("arcasa.theme"); } catch (e) {}
     if (l !== "ar" && l !== "en") l = (navigator.language || "en").toLowerCase().indexOf("ar") === 0 ? "ar" : "en";
-    document.documentElement.lang = l; document.documentElement.dir = l === "ar" ? "rtl" : "ltr"; })();
+    if (t !== "white" && t !== "black") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "black" : "white";
+    var d = document.documentElement; d.lang = l; d.dir = l === "ar" ? "rtl" : "ltr"; d.setAttribute("data-theme", t);
+    if (t === "black") { document.querySelector('meta[name="theme-color"]').content = "#0B0D10"; document.querySelector('meta[name="color-scheme"]').content = "dark"; } })();
 </script>
+<link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
 <!-- Launch: a room's walls draw and its furniture settles in while the app starts -->
@@ -270,6 +273,11 @@
     <p class="who" id="who"></p>
     <button class="btn big" id="signOut" type="button" data-i18n="signOut">Sign out</button>
     <div class="langrow"><span data-i18n="language">Language</span><button class="btn" type="button" data-setlang data-i18n="switchLang" data-i18n-attr="aria-label:switchLangAria" aria-label="Switch to Arabic" lang="ar">العربية</button></div>
+    <div class="themeset">
+      <div class="langrow"><span id="themeLabel" data-i18n="appearance">Appearance</span>
+        <div class="seg small" role="group" aria-labelledby="themeLabel"><button type="button" data-theme-pick="auto" aria-pressed="true" data-i18n="themeAuto">Auto</button><button type="button" data-theme-pick="white" aria-pressed="false" data-i18n="themeWhite">White</button><button type="button" data-theme-pick="black" aria-pressed="false" data-i18n="themeBlack">Black</button></div></div>
+      <p class="fine" data-i18n="themeNote">Auto follows your phone's light or dark setting.</p>
+    </div>
     <label class="switch setrow"><span data-i18n="sounds">Sounds and vibration</span><input type="checkbox" id="soundOn"></label>
     <div class="danger-zone" id="dangerZone">
       <p class="fine" data-i18n="deleteNote">Deleting your account removes every saved home and share link for good.</p>
@@ -426,7 +434,7 @@
     if (document.querySelector("#authView:not([hidden]), .page:not([hidden])")) return;
     var box = document.createElement("div");
     box.style.cssText = "max-width:420px;margin:40px auto;padding:20px;font:16px/1.5 Alexandria,system-ui,sans-serif";
-    box.innerHTML = "<p><strong>Arcasa didn't start.</strong> This usually happens right after an update.</p><button type='button' style='font:inherit;padding:12px 18px;border-radius:10px;border:0;background:#1E2A4A;color:#FFFFFF'>Reload the app</button>";
+    box.innerHTML = "<p><strong>Arcasa didn't start.</strong> This usually happens right after an update.</p><button type='button' style='font:inherit;padding:12px 18px;border-radius:10px;border:0;background:var(--accent,#0E1014);color:var(--on-accent,#FFFFFF)'>Reload the app</button>";
     box.querySelector("button").onclick = function () {
       var jobs = [];
       if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }));

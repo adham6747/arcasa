@@ -1,763 +1,977 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T09:55:00Z",
+  "generatedAt": "2027-01-02T11:29:05Z",
   "title": "Design System: Arcasa",
   "extensions": {
     "colorMeta": {
-      "bronze": {
-        "role": "primary",
-        "displayName": "Cast Bronze",
-        "canonical": "#8C6A3E",
-        "oklch": "oklch(54.8% 0.074 72.4)",
-        "tonalRamp": [
-          "#140800",
-          "#332107",
-          "#553D1C",
-          "#795B33",
-          "#9C7C53",
-          "#BCA07D",
-          "#DDC5A8",
-          "#FEEBD4"
-        ],
-        "dark": "#C79B5E"
-      },
-      "bronze-hi": {
-        "role": "primary",
-        "displayName": "Bronze Pressed",
-        "canonical": "#7E5F37",
-        "oklch": "oklch(50.8% 0.069 72.3)",
-        "tonalRamp": [
-          "#140800",
-          "#32210A",
-          "#543D20",
-          "#785B37",
-          "#9A7C57",
-          "#BAA080",
-          "#DBC5AB",
-          "#FDEBD6"
-        ],
-        "dark": "#D3A96C"
-      },
-      "bronze-ink": {
-        "role": "primary",
-        "displayName": "Bronze Ink",
-        "canonical": "#74552D",
-        "oklch": "oklch(47.3% 0.069 71.8)",
-        "tonalRamp": [
-          "#140800",
-          "#32210A",
-          "#543D20",
-          "#785B37",
-          "#9B7C57",
-          "#BBA080",
-          "#DCC5AA",
-          "#FDEBD6"
-        ],
-        "dark": "#D5AE76"
-      },
-      "on-bronze": {
-        "role": "primary",
-        "displayName": "On Bronze",
-        "canonical": "#FBF7F0",
-        "oklch": "oklch(97.7% 0.010 81.8)",
-        "tonalRamp": [
-          "#0C0B09",
-          "#272522",
-          "#44423D",
-          "#64615B",
-          "#85827C",
-          "#A7A59F",
-          "#CBC9C4",
-          "#F0EEEB"
-        ]
-      },
       "ground": {
         "role": "neutral",
-        "displayName": "Stone Ground",
-        "canonical": "#E4DED3",
-        "oklch": "oklch(90.2% 0.016 82.8)",
+        "displayName": "Ground",
+        "canonical": "#F7F7F4",
+        "oklch": "oklch(97.5% 0.004 106.5)",
         "tonalRamp": [
-          "#0D0B08",
-          "#27251F",
-          "#45413B",
-          "#656158",
-          "#878278",
-          "#A9A49C",
-          "#CCC9C2",
-          "#F1EEE9"
+          "#0B0B0B",
+          "#252524",
+          "#424240",
+          "#61615F",
+          "#828280",
+          "#A5A5A3",
+          "#C9C9C8",
+          "#EEEEEE"
         ],
-        "dark": "#1E1C19"
+        "black": "#0B0D10"
       },
       "sheet": {
         "role": "neutral",
-        "displayName": "Plan Sheet",
-        "canonical": "#ECE7DE",
-        "oklch": "oklch(92.9% 0.013 82.4)",
+        "displayName": "Sheet",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
         "tonalRamp": [
-          "#0C0B08",
-          "#272521",
-          "#45423C",
-          "#65615A",
-          "#86827A",
-          "#A8A49E",
-          "#CCC9C3",
-          "#F1EEEA"
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
         ],
-        "dark": "#282521"
+        "black": "#16191F"
       },
       "field": {
         "role": "neutral",
         "displayName": "Field",
-        "canonical": "#F1EDE6",
-        "oklch": "oklch(94.7% 0.010 81.8)",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
         "tonalRamp": [
-          "#0C0B09",
-          "#272522",
-          "#44423D",
-          "#64615B",
-          "#85827C",
-          "#A7A59F",
-          "#CBC9C4",
-          "#F0EEEB"
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
         ],
-        "dark": "#2E2A26"
+        "black": "#1C2027"
       },
       "hover": {
         "role": "neutral",
-        "displayName": "Hover Stone",
-        "canonical": "#DCD5C8",
-        "oklch": "oklch(87.5% 0.019 83.1)",
+        "displayName": "Hover Wash",
+        "canonical": "#EEEEEA",
+        "oklch": "oklch(94.8% 0.005 106.5)",
         "tonalRamp": [
-          "#0D0B07",
-          "#28251E",
-          "#464139",
-          "#666156",
-          "#888277",
-          "#AAA49B",
-          "#CDC9C0",
-          "#F1EEE8"
+          "#0B0B0A",
+          "#252524",
+          "#424240",
+          "#61615E",
+          "#82827F",
+          "#A5A5A3",
+          "#C9C9C7",
+          "#EEEEED"
         ],
-        "dark": "#2C2925"
+        "black": "#20242C"
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Track",
+        "canonical": "#EEEEEA",
+        "oklch": "oklch(94.8% 0.005 106.5)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#252524",
+          "#424240",
+          "#61615E",
+          "#82827F",
+          "#A5A5A3",
+          "#C9C9C7",
+          "#EEEEED"
+        ],
+        "black": "#20242C"
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised Segment",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ],
+        "black": "#2E333B"
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Charcoal Ink",
-        "canonical": "#24221F",
-        "oklch": "oklch(25.3% 0.006 78.2)",
+        "displayName": "Ink",
+        "canonical": "#0E1014",
+        "oklch": "oklch(17.3% 0.009 264.3)",
         "tonalRamp": [
-          "#0C0B0A",
-          "#262523",
-          "#43423F",
-          "#63615E",
-          "#84827E",
-          "#A7A5A2",
-          "#CAC9C6",
-          "#EFEEEC"
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6166",
+          "#808287",
+          "#A3A5A9",
+          "#C8C9CC",
+          "#EDEEF0"
         ],
-        "dark": "#ECE6DB"
+        "black": "#F4F5F7"
       },
       "ink-2": {
         "role": "neutral",
         "displayName": "Second Ink",
-        "canonical": "#5C574F",
-        "oklch": "oklch(45.9% 0.014 79.7)",
+        "canonical": "#5B6068",
+        "oklch": "oklch(48.7% 0.014 259.8)",
         "tonalRamp": [
-          "#0D0B08",
-          "#272520",
-          "#45413B",
-          "#656159",
-          "#87827A",
-          "#A9A49D",
-          "#CCC9C3",
-          "#F1EEE9"
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5D6169",
+          "#7E838A",
+          "#A1A5AB",
+          "#C6C9CE",
+          "#EDEEF1"
         ],
-        "dark": "#ABA396"
+        "black": "#A3A8B0"
       },
       "rule": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "#CCC4B6",
-        "oklch": "oklch(82.3% 0.021 81.8)",
+        "canonical": "#E4E4E0",
+        "oklch": "oklch(91.8% 0.005 106.5)",
         "tonalRamp": [
-          "#0D0B07",
-          "#28241E",
-          "#464138",
-          "#676055",
-          "#888175",
-          "#AAA49A",
-          "#CEC8C0",
-          "#F2EEE7"
+          "#0B0B0A",
+          "#252524",
+          "#424240",
+          "#61615E",
+          "#82827F",
+          "#A5A5A2",
+          "#C9C9C7",
+          "#EEEEED"
         ],
-        "dark": "#3B3732"
+        "black": "#2A2F37"
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "#DADBD6",
+        "oklch": "oklch(88.9% 0.007 115.7)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#252523",
+          "#42423F",
+          "#61625E",
+          "#82837F",
+          "#A5A5A2",
+          "#C9C9C7",
+          "#EEEEED"
+        ],
+        "black": "#2E333B"
       },
       "field-edge": {
         "role": "neutral",
         "displayName": "Field Edge",
-        "canonical": "#8A8276",
-        "oklch": "oklch(61.0% 0.020 78.2)",
+        "canonical": "#8A9099",
+        "oklch": "oklch(65.1% 0.015 258.4)",
         "tonalRamp": [
-          "#0D0B07",
-          "#29241E",
-          "#474139",
-          "#676056",
-          "#898176",
-          "#ABA49A",
-          "#CEC8C0",
-          "#F2EEE7"
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5D6269",
+          "#7D838B",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
         ],
-        "dark": "#7C7468"
+        "black": "#7A808A"
       },
-      "shell": {
-        "role": "neutral",
-        "displayName": "Basalt Shell",
-        "canonical": "#34302B",
-        "oklch": "oklch(31.2% 0.010 73.5)",
+      "accent": {
+        "role": "primary",
+        "displayName": "Main Action",
+        "canonical": "#0E1014",
+        "oklch": "oklch(17.3% 0.009 264.3)",
         "tonalRamp": [
-          "#0C0B09",
-          "#272522",
-          "#45413D",
-          "#65605B",
-          "#86827C",
-          "#A8A4A0",
-          "#CCC8C4",
-          "#F1EEEB"
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6166",
+          "#808287",
+          "#A3A5A9",
+          "#C8C9CC",
+          "#EDEEF0"
         ],
-        "dark": "#12110F"
+        "black": "#3D9BFF"
       },
-      "shell-ink": {
-        "role": "neutral",
-        "displayName": "Shell Ink",
-        "canonical": "#B5ADA0",
-        "oklch": "oklch(75.1% 0.020 80.1)",
+      "accent-hi": {
+        "role": "primary",
+        "displayName": "Main Action Pressed",
+        "canonical": "#2A2E35",
+        "oklch": "oklch(30.0% 0.014 261.7)",
         "tonalRamp": [
-          "#0D0B07",
-          "#28241E",
-          "#464139",
-          "#676055",
-          "#888176",
-          "#AAA49A",
-          "#CEC8C0",
-          "#F2EEE7"
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5D6169",
+          "#7E838A",
+          "#A2A5AB",
+          "#C7C9CE",
+          "#EDEEF1"
         ],
-        "dark": "#A39B8E"
+        "black": "#5AAEFF"
       },
-      "shell-on": {
-        "role": "neutral",
-        "displayName": "Shell On",
-        "canonical": "#F1ECE3",
-        "oklch": "oklch(94.5% 0.013 82.4)",
+      "on-accent": {
+        "role": "primary",
+        "displayName": "On Main Action",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
         "tonalRamp": [
-          "#0C0B08",
-          "#272521",
-          "#45423C",
-          "#65615A",
-          "#86827A",
-          "#A8A59E",
-          "#CCC9C3",
-          "#F1EEEA"
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ],
+        "black": "#0B0D10"
+      },
+      "blue": {
+        "role": "primary",
+        "displayName": "Ocean Blue",
+        "canonical": "#3D9BFF",
+        "oklch": "oklch(68.2% 0.172 252.9)",
+        "tonalRamp": [
+          "#000B1E",
+          "#042548",
+          "#0C4278",
+          "#1662AD",
+          "#3284DB",
+          "#6DA9ED",
+          "#A3CDFE",
+          "#E4F0FE"
         ]
       },
-      "shell-mark": {
-        "role": "neutral",
-        "displayName": "Shell Mark",
-        "canonical": "#C79B5E",
-        "oklch": "oklch(71.7% 0.095 74.4)",
+      "on-blue": {
+        "role": "primary",
+        "displayName": "On Blue",
+        "canonical": "#0E1014",
+        "oklch": "oklch(17.3% 0.009 264.3)",
         "tonalRamp": [
-          "#160700",
-          "#362000",
-          "#593B0A",
-          "#7E5920",
-          "#A27A43",
-          "#C19F71",
-          "#E1C49E",
-          "#FFEBCD"
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6166",
+          "#808287",
+          "#A3A5A9",
+          "#C8C9CC",
+          "#EDEEF0"
+        ]
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "Blue Ink",
+        "canonical": "#1A66C4",
+        "oklch": "oklch(51.9% 0.163 256.6)",
+        "tonalRamp": [
+          "#010B1D",
+          "#07244A",
+          "#12417C",
+          "#1F5FB2",
+          "#4382D8",
+          "#76A7EB",
+          "#A8CCFC",
+          "#E5F0FF"
+        ],
+        "black": "#6FB4FF"
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Blue Soft",
+        "canonical": "rgba(61,155,255,.1)",
+        "oklch": "oklch(68.2% 0.172 252.9)",
+        "tonalRamp": [
+          "#000B1E",
+          "#042548",
+          "#0C4278",
+          "#1662AD",
+          "#3284DB",
+          "#6DA9ED",
+          "#A3CDFE",
+          "#E4F0FE"
+        ],
+        "black": "rgba(61,155,255,.16)"
+      },
+      "accent-line": {
+        "role": "primary",
+        "displayName": "Blue Underline",
+        "canonical": "rgba(26,102,196,.35)",
+        "oklch": "oklch(51.9% 0.163 256.6)",
+        "tonalRamp": [
+          "#010B1D",
+          "#07244A",
+          "#12417C",
+          "#1F5FB2",
+          "#4382D8",
+          "#76A7EB",
+          "#A8CCFC",
+          "#E5F0FF"
         ]
       },
       "fits": {
         "role": "status",
-        "displayName": "Sage",
-        "canonical": "#3F4E33",
-        "oklch": "oklch(40.3% 0.047 131.8)",
+        "displayName": "Green",
+        "canonical": "#2A6E4C",
+        "oklch": "oklch(48.5% 0.088 158.6)",
         "tonalRamp": [
-          "#080D04",
-          "#202819",
-          "#3B4632",
-          "#58674D",
-          "#79886D",
-          "#9DAA92",
-          "#C2CEBA",
-          "#E9F2E2"
+          "#030E07",
+          "#112B1D",
+          "#224C36",
+          "#356F50",
+          "#579171",
+          "#85B197",
+          "#B3D2BF",
+          "#E2F4E9"
         ],
-        "dark": "#AFC293"
+        "black": "#6FCF97"
       },
       "tight": {
         "role": "status",
         "displayName": "Amber",
-        "canonical": "#7A5212",
-        "oklch": "oklch(47.2% 0.092 73.4)",
+        "canonical": "#7D5800",
+        "oklch": "oklch(48.7% 0.101 80.2)",
         "tonalRamp": [
-          "#160700",
-          "#362000",
-          "#593B0D",
-          "#7E5923",
-          "#A17A45",
-          "#C19F72",
-          "#E1C49F",
-          "#FFEBCE"
+          "#110A01",
+          "#312205",
+          "#553D0E",
+          "#7C5B19",
+          "#9F7C3F",
+          "#BCA173",
+          "#DAC6A6",
+          "#F8EDDA"
         ],
-        "dark": "#E2B261"
+        "black": "#F2B84B"
       },
       "big": {
         "role": "status",
         "displayName": "Brick",
-        "canonical": "#8A3322",
-        "oklch": "oklch(44.3% 0.123 33.0)",
+        "canonical": "#A33F29",
+        "oklch": "oklch(50.2% 0.137 34.0)",
         "tonalRamp": [
-          "#1E0000",
-          "#431209",
-          "#6C2B1E",
-          "#974535",
-          "#BC6755",
-          "#DA8F7E",
-          "#F8B7A9",
-          "#FFE1D5"
+          "#180503",
+          "#3F170E",
+          "#6B2C1D",
+          "#9A422E",
+          "#C0644F",
+          "#D98F7E",
+          "#F1BAAD",
+          "#FFE9E4"
         ],
-        "dark": "#EC9783"
+        "black": "#FF8A80"
       },
       "floor": {
         "role": "neutral",
         "displayName": "Plan Floor",
-        "canonical": "#ECE7DE",
-        "oklch": "oklch(92.9% 0.013 82.4)",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 89.9)",
         "tonalRamp": [
-          "#0C0B08",
-          "#272521",
-          "#45423C",
-          "#65615A",
-          "#86827A",
-          "#A8A49E",
-          "#CCC9C3",
-          "#F1EEEA"
-        ]
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ],
+        "black": "#16191F"
       },
       "dot": {
         "role": "neutral",
         "displayName": "Floor Dot",
-        "canonical": "#BDB4A5",
-        "oklch": "oklch(77.3% 0.023 80.7)",
+        "canonical": "#DADBD6",
+        "oklch": "oklch(88.9% 0.007 115.7)",
         "tonalRamp": [
-          "#0E0B06",
-          "#29241D",
-          "#474137",
-          "#686054",
-          "#898174",
-          "#ABA499",
-          "#CEC8BF",
-          "#F2EEE6"
+          "#0B0B0A",
+          "#252523",
+          "#42423F",
+          "#61625E",
+          "#82837F",
+          "#A5A5A2",
+          "#C9C9C7",
+          "#EEEEED"
         ],
-        "dark": "#4A453E"
+        "black": "#2E333B"
       },
       "wall": {
         "role": "neutral",
-        "displayName": "Wall Poché",
-        "canonical": "#24221F",
-        "oklch": "oklch(25.3% 0.006 78.2)",
+        "displayName": "Wall",
+        "canonical": "#0E1014",
+        "oklch": "oklch(17.3% 0.009 264.3)",
         "tonalRamp": [
-          "#0C0B0A",
-          "#262523",
-          "#43423F",
-          "#63615E",
-          "#84827E",
-          "#A7A5A2",
-          "#CAC9C6",
-          "#EFEEEC"
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6166",
+          "#808287",
+          "#A3A5A9",
+          "#C8C9CC",
+          "#EDEEF0"
         ],
-        "dark": "#8A8276"
+        "black": "#C9CDD3"
       },
       "window": {
         "role": "neutral",
-        "displayName": "Window Line",
-        "canonical": "#6F8591",
-        "oklch": "oklch(60.3% 0.031 231.8)",
+        "displayName": "Window",
+        "canonical": "#5F7886",
+        "oklch": "oklch(55.8% 0.036 232.8)",
         "tonalRamp": [
-          "#050C11",
-          "#1B272D",
+          "#070C0F",
+          "#1D272C",
           "#35454D",
-          "#51646F",
-          "#718691",
+          "#4F6571",
+          "#6F8693",
           "#96A8B2",
-          "#BDCCD4",
-          "#E5F1F7"
+          "#BFCBD3",
+          "#E8F0F4"
         ],
-        "dark": "#8FA6B2"
+        "black": "#7FB2E0"
       },
       "door": {
         "role": "neutral",
-        "displayName": "Door Swing",
-        "canonical": "#6B655C",
-        "oklch": "oklch(51.0% 0.016 78.2)",
+        "displayName": "Door",
+        "canonical": "#6B6F76",
+        "oklch": "oklch(54.1% 0.012 261.8)",
         "tonalRamp": [
-          "#0D0B08",
-          "#282520",
-          "#46413B",
-          "#666058",
-          "#878179",
-          "#A9A49D",
-          "#CDC8C2",
-          "#F1EEE9"
+          "#0A0B0D",
+          "#232528",
+          "#404246",
+          "#5E6167",
+          "#7F8289",
+          "#A2A5AA",
+          "#C7C9CD",
+          "#EDEEF1"
         ],
-        "dark": "#9C9488"
+        "black": "#8A9099"
       },
       "piece": {
         "role": "neutral",
-        "displayName": "Piece Fill",
-        "canonical": "#BCB4A6",
-        "oklch": "oklch(77.3% 0.022 81.8)",
+        "displayName": "Piece",
+        "canonical": "#E4E5E1",
+        "oklch": "oklch(92.0% 0.005 117.9)",
         "tonalRamp": [
-          "#0D0B07",
-          "#28241E",
-          "#474138",
-          "#676055",
-          "#888175",
-          "#AAA499",
-          "#CEC8BF",
-          "#F2EEE7"
-        ]
+          "#0B0B0B",
+          "#252524",
+          "#424240",
+          "#61625E",
+          "#82837F",
+          "#A5A5A3",
+          "#C9C9C7",
+          "#EEEEED"
+        ],
+        "black": "#2E333B"
       },
       "piece-on": {
-        "role": "neutral",
-        "displayName": "Piece Fill, Current",
-        "canonical": "#6E655A",
-        "oklch": "oklch(51.2% 0.020 72.9)",
-        "tonalRamp": [
-          "#0E0B07",
-          "#29241E",
-          "#474139",
-          "#686056",
-          "#8A8176",
-          "#ABA49A",
-          "#CEC8C0",
-          "#F3EEE7"
-        ]
-      },
-      "bronze-dark": {
         "role": "primary",
-        "displayName": "Cast Bronze (dark)",
-        "canonical": "#C79B5E",
-        "oklch": "oklch(71.7% 0.095 74.4)",
+        "displayName": "Current Room's Pieces",
+        "canonical": "#1A66C4",
+        "oklch": "oklch(51.9% 0.163 256.6)",
         "tonalRamp": [
-          "#160700",
-          "#362000",
-          "#593B0A",
-          "#7E5920",
-          "#A27A43",
-          "#C19F71",
-          "#E1C49E",
-          "#FFEBCD"
+          "#010B1D",
+          "#07244A",
+          "#12417C",
+          "#1F5FB2",
+          "#4382D8",
+          "#76A7EB",
+          "#A8CCFC",
+          "#E5F0FF"
+        ],
+        "black": "#A3A8B0"
+      },
+      "ground-black": {
+        "role": "neutral",
+        "displayName": "Ground (Black)",
+        "canonical": "#0B0D10",
+        "oklch": "oklch(15.8% 0.007 258.4)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6165",
+          "#808286",
+          "#A3A5A8",
+          "#C8C9CB",
+          "#EEEEF0"
         ]
       },
-      "bronze-hi-dark": {
+      "sheet-black": {
+        "role": "neutral",
+        "displayName": "Sheet (Black)",
+        "canonical": "#16191F",
+        "oklch": "oklch(21.3% 0.013 264.3)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#404247",
+          "#5E6168",
+          "#7F8289",
+          "#A2A5AB",
+          "#C7C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "field-black": {
+        "role": "neutral",
+        "displayName": "Field (Black)",
+        "canonical": "#1C2027",
+        "oklch": "oklch(24.3% 0.015 261.7)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5D6169",
+          "#7E838A",
+          "#A1A5AC",
+          "#C7C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "hover-black": {
+        "role": "neutral",
+        "displayName": "Hover Wash (Black)",
+        "canonical": "#20242C",
+        "oklch": "oklch(26.0% 0.016 264.2)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5D616A",
+          "#7E828B",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "track-black": {
+        "role": "neutral",
+        "displayName": "Track (Black)",
+        "canonical": "#20242C",
+        "oklch": "oklch(26.0% 0.016 264.2)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5D616A",
+          "#7E828B",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "raised-black": {
+        "role": "neutral",
+        "displayName": "Raised Segment (Black)",
+        "canonical": "#2E333B",
+        "oklch": "oklch(32.0% 0.016 259.8)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5D626A",
+          "#7D838B",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "ink-black": {
+        "role": "neutral",
+        "displayName": "Ink (Black)",
+        "canonical": "#F4F5F7",
+        "oklch": "oklch(97.0% 0.003 264.5)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#A4A5A6",
+          "#C9C9CA",
+          "#EEEEEF"
+        ]
+      },
+      "ink-2-black": {
+        "role": "neutral",
+        "displayName": "Second Ink (Black)",
+        "canonical": "#A3A8B0",
+        "oklch": "oklch(73.0% 0.013 259.8)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5D6168",
+          "#7E8389",
+          "#A2A5AB",
+          "#C7C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "rule-black": {
+        "role": "neutral",
+        "displayName": "Hairline (Black)",
+        "canonical": "#2A2F37",
+        "oklch": "oklch(30.4% 0.016 259.8)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5C626A",
+          "#7D838B",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "edge-black": {
+        "role": "neutral",
+        "displayName": "Edge (Black)",
+        "canonical": "#2E333B",
+        "oklch": "oklch(32.0% 0.016 259.8)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5D626A",
+          "#7D838B",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "field-edge-black": {
+        "role": "neutral",
+        "displayName": "Field Edge (Black)",
+        "canonical": "#7A808A",
+        "oklch": "oklch(59.8% 0.017 260.7)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3E4248",
+          "#5C616A",
+          "#7D838C",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF2"
+        ]
+      },
+      "accent-black": {
         "role": "primary",
-        "displayName": "Bronze Pressed (dark)",
-        "canonical": "#D3A96C",
-        "oklch": "oklch(76.0% 0.093 75.9)",
+        "displayName": "Main Action (Black)",
+        "canonical": "#3D9BFF",
+        "oklch": "oklch(68.2% 0.172 252.9)",
         "tonalRamp": [
-          "#160700",
-          "#352000",
-          "#583C0B",
-          "#7D5A21",
-          "#A07B44",
-          "#C09F71",
-          "#E0C59F",
-          "#FFEBCD"
+          "#000B1E",
+          "#042548",
+          "#0C4278",
+          "#1662AD",
+          "#3284DB",
+          "#6DA9ED",
+          "#A3CDFE",
+          "#E4F0FE"
         ]
       },
-      "bronze-ink-dark": {
+      "accent-hi-black": {
         "role": "primary",
-        "displayName": "Bronze Ink (dark)",
-        "canonical": "#D5AE76",
-        "oklch": "oklch(77.3% 0.086 75.9)",
+        "displayName": "Main Action Pressed (Black)",
+        "canonical": "#5AAEFF",
+        "oklch": "oklch(73.3% 0.144 249.7)",
         "tonalRamp": [
-          "#150800",
-          "#342101",
-          "#563C12",
-          "#7B5A28",
-          "#9E7C4A",
-          "#BEA075",
-          "#DEC5A2",
-          "#FFEBD0"
+          "#010C1B",
+          "#032645",
+          "#0A4474",
+          "#1364A7",
+          "#3D86CC",
+          "#74AAE1",
+          "#A7CDF5",
+          "#E3F0FE"
         ]
       },
-      "ground-dark": {
-        "role": "neutral",
-        "displayName": "Stone Ground (dark)",
-        "canonical": "#1E1C19",
-        "oklch": "oklch(22.8% 0.006 78.2)",
+      "on-accent-black": {
+        "role": "primary",
+        "displayName": "On Main Action (Black)",
+        "canonical": "#0B0D10",
+        "oklch": "oklch(15.8% 0.007 258.4)",
         "tonalRamp": [
-          "#0C0B0A",
-          "#262523",
-          "#43423F",
-          "#63615D",
-          "#84827E",
-          "#A7A5A1",
-          "#CAC9C6",
-          "#F0EEEC"
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6165",
+          "#808286",
+          "#A3A5A8",
+          "#C8C9CB",
+          "#EEEEF0"
         ]
       },
-      "sheet-dark": {
-        "role": "neutral",
-        "displayName": "Plan Sheet (dark)",
-        "canonical": "#282521",
-        "oklch": "oklch(26.6% 0.009 75.2)",
+      "accent-ink-black": {
+        "role": "primary",
+        "displayName": "Blue Ink (Black)",
+        "canonical": "#6FB4FF",
+        "oklch": "oklch(75.5% 0.129 251.7)",
         "tonalRamp": [
-          "#0C0B09",
-          "#272522",
-          "#44423E",
-          "#64615C",
-          "#85827D",
-          "#A7A4A0",
-          "#CBC9C5",
-          "#F0EEEB"
+          "#020C19",
+          "#0A2642",
+          "#18436F",
+          "#2763A1",
+          "#4A86C5",
+          "#7BA9DC",
+          "#ACCDF1",
+          "#E4F0FE"
         ]
       },
-      "field-dark": {
-        "role": "neutral",
-        "displayName": "Field (dark)",
-        "canonical": "#2E2A26",
-        "oklch": "oklch(28.8% 0.009 67.4)",
+      "accent-soft-black": {
+        "role": "primary",
+        "displayName": "Blue Soft (Black)",
+        "canonical": "rgba(61,155,255,.16)",
+        "oklch": "oklch(68.2% 0.172 252.9)",
         "tonalRamp": [
-          "#0C0B09",
-          "#272522",
-          "#45413E",
-          "#65605C",
-          "#86817D",
-          "#A8A4A0",
-          "#CCC8C5",
-          "#F1EEEB"
+          "#000B1E",
+          "#042548",
+          "#0C4278",
+          "#1662AD",
+          "#3284DB",
+          "#6DA9ED",
+          "#A3CDFE",
+          "#E4F0FE"
         ]
       },
-      "hover-dark": {
-        "role": "neutral",
-        "displayName": "Hover Stone (dark)",
-        "canonical": "#2C2925",
-        "oklch": "oklch(28.3% 0.008 75.2)",
-        "tonalRamp": [
-          "#0C0B09",
-          "#272522",
-          "#44423E",
-          "#64615C",
-          "#85827D",
-          "#A7A4A1",
-          "#CBC9C5",
-          "#F0EEEB"
-        ]
-      },
-      "ink-dark": {
-        "role": "neutral",
-        "displayName": "Charcoal Ink (dark)",
-        "canonical": "#ECE6DB",
-        "oklch": "oklch(92.7% 0.016 82.8)",
-        "tonalRamp": [
-          "#0D0B08",
-          "#272520",
-          "#45413B",
-          "#656158",
-          "#878278",
-          "#A9A49C",
-          "#CCC9C2",
-          "#F1EEE9"
-        ]
-      },
-      "ink-2-dark": {
-        "role": "neutral",
-        "displayName": "Second Ink (dark)",
-        "canonical": "#ABA396",
-        "oklch": "oklch(71.9% 0.021 80.1)",
-        "tonalRamp": [
-          "#0D0B07",
-          "#28241E",
-          "#474138",
-          "#676055",
-          "#888176",
-          "#AAA49A",
-          "#CEC8C0",
-          "#F2EEE7"
-        ]
-      },
-      "rule-dark": {
-        "role": "neutral",
-        "displayName": "Hairline (dark)",
-        "canonical": "#3B3732",
-        "oklch": "oklch(33.9% 0.010 73.6)",
-        "tonalRamp": [
-          "#0C0B09",
-          "#272522",
-          "#45413D",
-          "#65605B",
-          "#86827C",
-          "#A8A4A0",
-          "#CCC8C5",
-          "#F0EEEB"
-        ]
-      },
-      "field-edge-dark": {
-        "role": "neutral",
-        "displayName": "Field Edge (dark)",
-        "canonical": "#7C7468",
-        "oklch": "oklch(56.3% 0.021 78.1)",
-        "tonalRamp": [
-          "#0E0B07",
-          "#29241E",
-          "#474139",
-          "#676055",
-          "#898176",
-          "#ABA49A",
-          "#CEC8C0",
-          "#F2EEE7"
-        ]
-      },
-      "shell-dark": {
-        "role": "neutral",
-        "displayName": "Basalt Shell (dark)",
-        "canonical": "#12110F",
-        "oklch": "oklch(17.8% 0.004 84.6)",
-        "tonalRamp": [
-          "#0C0B0A",
-          "#262524",
-          "#434240",
-          "#62615F",
-          "#838280",
-          "#A6A5A3",
-          "#CAC9C7",
-          "#EFEEED"
-        ]
-      },
-      "shell-ink-dark": {
-        "role": "neutral",
-        "displayName": "Shell Ink (dark)",
-        "canonical": "#A39B8E",
-        "oklch": "oklch(69.3% 0.021 80.1)",
-        "tonalRamp": [
-          "#0D0B07",
-          "#28241E",
-          "#474138",
-          "#676055",
-          "#888176",
-          "#AAA49A",
-          "#CEC8C0",
-          "#F2EEE7"
-        ]
-      },
-      "fits-dark": {
+      "fits-black": {
         "role": "status",
-        "displayName": "Sage (dark)",
-        "canonical": "#AFC293",
-        "oklch": "oklch(78.7% 0.067 125.8)",
+        "displayName": "Green (Black)",
+        "canonical": "#6FCF97",
+        "oklch": "oklch(78.1% 0.123 156.5)",
         "tonalRamp": [
-          "#080D01",
-          "#202911",
-          "#3B4727",
-          "#586840",
-          "#798960",
-          "#9DAB88",
-          "#C2CFB1",
-          "#E9F3DB"
+          "#010F06",
+          "#042D19",
+          "#0C4F2F",
+          "#177346",
+          "#419667",
+          "#78B58F",
+          "#ABD5BA",
+          "#DDF6E5"
         ]
       },
-      "tight-dark": {
+      "tight-black": {
         "role": "status",
-        "displayName": "Amber (dark)",
-        "canonical": "#E2B261",
-        "oklch": "oklch(79.1% 0.114 79.0)",
+        "displayName": "Amber (Black)",
+        "canonical": "#F2B84B",
+        "oklch": "oklch(81.7% 0.140 80.1)",
         "tonalRamp": [
-          "#170700",
-          "#371F00",
-          "#5B3B00",
-          "#815900",
-          "#A47A2E",
-          "#C39F63",
-          "#E3C494",
-          "#FFEBC5"
+          "#120900",
+          "#332100",
+          "#573C01",
+          "#7F5A01",
+          "#A97802",
+          "#C59E5C",
+          "#E0C598",
+          "#FCECD2"
         ]
       },
-      "big-dark": {
+      "big-black": {
         "role": "status",
-        "displayName": "Brick (dark)",
-        "canonical": "#EC9783",
-        "oklch": "oklch(75.8% 0.107 33.9)",
+        "displayName": "Brick (Black)",
+        "canonical": "#FF8A80",
+        "oklch": "oklch(75.9% 0.144 26.1)",
         "tonalRamp": [
-          "#1C0200",
-          "#40160D",
-          "#672F23",
-          "#914A3A",
-          "#B66B5A",
-          "#D49282",
-          "#F2BAAC",
-          "#FFE3D8"
+          "#190404",
+          "#411512",
+          "#6D2925",
+          "#9D3E38",
+          "#C36058",
+          "#DC8C84",
+          "#F3B9B2",
+          "#FEE9E6"
         ]
       },
-      "dot-dark": {
+      "floor-black": {
         "role": "neutral",
-        "displayName": "Floor Dot (dark)",
-        "canonical": "#4A453E",
-        "oklch": "oklch(39.3% 0.013 76.5)",
+        "displayName": "Plan Floor (Black)",
+        "canonical": "#16191F",
+        "oklch": "oklch(21.3% 0.013 264.3)",
         "tonalRamp": [
-          "#0D0B08",
-          "#272521",
-          "#45413C",
-          "#65605A",
-          "#87817A",
-          "#A9A49E",
-          "#CCC8C3",
-          "#F1EEEA"
+          "#0A0B0D",
+          "#232528",
+          "#404247",
+          "#5E6168",
+          "#7F8289",
+          "#A2A5AB",
+          "#C7C9CD",
+          "#EDEEF1"
         ]
       },
-      "wall-dark": {
+      "dot-black": {
         "role": "neutral",
-        "displayName": "Wall Poché (dark)",
-        "canonical": "#8A8276",
-        "oklch": "oklch(61.0% 0.020 78.2)",
+        "displayName": "Floor Dot (Black)",
+        "canonical": "#2E333B",
+        "oklch": "oklch(32.0% 0.016 259.8)",
         "tonalRamp": [
-          "#0D0B07",
-          "#29241E",
-          "#474139",
-          "#676056",
-          "#898176",
-          "#ABA49A",
-          "#CEC8C0",
-          "#F2EEE7"
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5D626A",
+          "#7D838B",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
         ]
       },
-      "window-dark": {
+      "wall-black": {
         "role": "neutral",
-        "displayName": "Window Line (dark)",
-        "canonical": "#8FA6B2",
-        "oklch": "oklch(71.1% 0.031 230.5)",
+        "displayName": "Wall (Black)",
+        "canonical": "#C9CDD3",
+        "oklch": "oklch(84.7% 0.009 258.3)",
         "tonalRamp": [
-          "#050C10",
-          "#1B272D",
-          "#35454D",
-          "#51656F",
-          "#718691",
-          "#96A8B2",
-          "#BDCCD4",
-          "#E5F1F7"
+          "#0A0B0C",
+          "#242527",
+          "#404245",
+          "#5E6166",
+          "#7F8387",
+          "#A2A5A9",
+          "#C7C9CC",
+          "#EDEEF0"
         ]
       },
-      "door-dark": {
+      "window-black": {
         "role": "neutral",
-        "displayName": "Door Swing (dark)",
-        "canonical": "#9C9488",
-        "oklch": "oklch(67.0% 0.020 78.2)",
+        "displayName": "Window (Black)",
+        "canonical": "#7FB2E0",
+        "oklch": "oklch(74.5% 0.086 246.5)",
         "tonalRamp": [
-          "#0D0B07",
-          "#28241E",
-          "#474139",
-          "#676056",
-          "#888176",
-          "#AAA49B",
-          "#CEC8C0",
-          "#F2EEE7"
+          "#040C14",
+          "#132738",
+          "#264560",
+          "#3A658B",
+          "#5B87AE",
+          "#87A9C9",
+          "#B4CCE3",
+          "#E2F0FE"
+        ]
+      },
+      "door-black": {
+        "role": "neutral",
+        "displayName": "Door (Black)",
+        "canonical": "#8A9099",
+        "oklch": "oklch(65.1% 0.015 258.4)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5D6269",
+          "#7D838B",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "piece-black": {
+        "role": "neutral",
+        "displayName": "Piece (Black)",
+        "canonical": "#2E333B",
+        "oklch": "oklch(32.0% 0.016 259.8)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232529",
+          "#3F4248",
+          "#5D626A",
+          "#7D838B",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#EDEEF1"
+        ]
+      },
+      "piece-on-black": {
+        "role": "primary",
+        "displayName": "Current Room's Pieces (Black)",
+        "canonical": "#A3A8B0",
+        "oklch": "oklch(73.0% 0.013 259.8)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5D6168",
+          "#7E8389",
+          "#A2A5AB",
+          "#C7C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "dark": {
+        "role": "neutral",
+        "displayName": "Dark Screen",
+        "canonical": "#0F1115",
+        "oklch": "oklch(17.7% 0.009 264.3)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242527",
+          "#404245",
+          "#5F6166",
+          "#808287",
+          "#A3A5A9",
+          "#C8C9CC",
+          "#EEEEF0"
+        ]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Dark Screen Ink",
+        "canonical": "#F5F5F2",
+        "oklch": "oklch(96.9% 0.004 106.5)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252524",
+          "#424240",
+          "#61615F",
+          "#828280",
+          "#A5A5A3",
+          "#C9C9C8",
+          "#EEEEEE"
+        ]
+      },
+      "dark-ink-2": {
+        "role": "neutral",
+        "displayName": "Dark Screen Second Ink",
+        "canonical": "#A3A8B0",
+        "oklch": "oklch(73.0% 0.013 259.8)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#232528",
+          "#3F4247",
+          "#5D6168",
+          "#7E8389",
+          "#A2A5AB",
+          "#C7C9CD",
+          "#EDEEF1"
+        ]
+      },
+      "dark-accent": {
+        "role": "primary",
+        "displayName": "Ocean Blue on Dark",
+        "canonical": "#3D9BFF",
+        "oklch": "oklch(68.2% 0.172 252.9)",
+        "tonalRamp": [
+          "#000B1E",
+          "#042548",
+          "#0C4278",
+          "#1662AD",
+          "#3284DB",
+          "#6DA9ED",
+          "#A3CDFE",
+          "#E4F0FE"
         ]
       },
       "print-paper": {
@@ -800,48 +1014,62 @@
       },
       "wordmark": {
         "displayName": "Wordmark",
-        "purpose": "ARCASA on the welcome screen; the bar brandmark is 16px at 0.14em."
+        "purpose": "ARCASA on the welcome and homes bars, 16px at 0.2em."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "The welcome headline, the home name on Rooms, Your homes and pane titles."
       }
     },
     "shadows": [
       {
-        "name": "float",
-        "value": "0 18px 40px -18px rgba(36,34,31,.45), 0 2px 8px -4px rgba(36,34,31,.2)",
-        "purpose": "Dialogs and the toast only; never cards or rows."
+        "name": "lift",
+        "value": "0 14px 32px -18px rgba(14,16,20,.22), 0 1px 3px -1px rgba(14,16,20,.08)",
+        "purpose": "Sheets in White."
       },
       {
-        "name": "float-dark",
-        "value": "0 18px 40px -18px rgba(0,0,0,.75), 0 2px 8px -4px rgba(0,0,0,.4)",
-        "purpose": "The same float in dark mode."
+        "name": "lift-black",
+        "value": "0 14px 32px -18px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.03) inset",
+        "purpose": "Sheets in Black."
+      },
+      {
+        "name": "float",
+        "value": "0 18px 40px -18px rgba(14,16,20,.28), 0 2px 8px -4px rgba(14,16,20,.12)",
+        "purpose": "Dialogs and the toast in White; never cards or rows."
+      },
+      {
+        "name": "float-black",
+        "value": "0 18px 40px -18px rgba(0,0,0,.8), 0 2px 8px -4px rgba(0,0,0,.5)",
+        "purpose": "Dialogs and the toast in Black."
+      },
+      {
+        "name": "placard",
+        "value": "0 1px 2px rgb(var(--shade) / .08), 0 12px 28px -14px rgb(var(--shade) / .35)",
+        "purpose": "The label on a room's photo."
       },
       {
         "name": "scrim",
-        "value": "rgba(30,28,25,.42)",
-        "purpose": "Dialog backdrop."
+        "value": "rgba(14,16,20,.36) / rgba(0,0,0,.6)",
+        "purpose": "Dialog backdrop in White / Black."
       },
       {
         "name": "swatch-edge",
-        "value": "inset 0 0 0 1px rgba(0,0,0,.18)",
-        "purpose": "Keeps finish and photo-match chips legible on stone."
+        "value": "inset 0 0 0 1px rgb(var(--ink-rgb) / .14)",
+        "purpose": "Keeps finish and colour chips legible in both appearances."
       },
       {
-        "name": "swatch-edge-colour",
-        "value": "inset 0 0 0 1px rgba(0,0,0,.2)",
-        "purpose": "The edge on colour-option swatches."
-      },
-      {
-        "name": "photo-crop-scrim",
-        "value": "0 0 0 1.5px #24221F, 0 0 0 100vmax rgba(20,18,16,.5)",
-        "purpose": "Dims the photo outside the crop box in photo match."
+        "name": "live-glow",
+        "value": "radial-gradient(circle, rgba(61,155,255,.374) 0%, rgba(61,155,255,.22) 25%, rgba(61,155,255,.099) 50%, rgba(61,155,255,.028) 75%, rgba(61,155,255,0) 100%)",
+        "purpose": "The halo round the camera's live dot, 4.2 x its radius, screen-blended; one per screen."
       },
       {
         "name": "scanner-panel",
-        "value": "rgba(18,17,15,.8) / rgba(18,17,15,.84)",
-        "purpose": "Basalt glass behind camera-UI controls over live video."
+        "value": "rgba(15,17,21,.8) / rgba(15,17,21,.84)",
+        "purpose": "Glass behind camera-UI controls over live video."
       },
       {
         "name": "scanner-card",
-        "value": "0 24px 60px rgba(0,0,0,.5)",
+        "value": "0 24px 60px -12px rgba(0,0,0,.55)",
         "purpose": "The scanner's result card over live video."
       }
     ],
@@ -885,6 +1113,11 @@
         "name": "reduced-motion",
         "value": "transitions off; animations 0.01ms",
         "purpose": "End states land immediately and end events still fire."
+      },
+      {
+        "name": "tab-dot",
+        "value": "250ms scale 0 to 1",
+        "purpose": "The blue dot appearing under the chosen tab."
       }
     ],
     "breakpoints": [
@@ -914,163 +1147,153 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one next action per screen: bronze fill, 44px min height.",
-      "html": "<button class=\"ds-btn ds-btn-primary\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Add a room</button>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--rule,#CCC4B6);border-radius:10px;background:transparent;color:var(--ink,#24221F);font:500 16px/1 Alexandria,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .15s cubic-bezier(.16,1,.3,1),border-color .15s cubic-bezier(.16,1,.3,1),transform .12s cubic-bezier(.16,1,.3,1)} .ds-btn-primary{background:var(--bronze,#8C6A3E);border-color:var(--bronze,#8C6A3E);color:var(--on-bronze,#FBF7F0)} .ds-btn-primary:hover{background:var(--bronze-hi,#7E5F37);border-color:var(--bronze-hi,#7E5F37)} .ds-btn:active{transform:translateY(1px)} .ds-btn:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
+      "description": "The one next thing to do: black with white words in White, ocean blue with black words in Black.",
+      "html": "<button class=\"ds-btn\">Try it without an account</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--accent,#0E1014);border-radius:12px;background:var(--accent,#0E1014);color:var(--on-accent,#FFFFFF);font-family:Alexandria,'Segoe UI',system-ui,sans-serif;font-size:16px;font-weight:500;cursor:pointer;transition:background-color .15s cubic-bezier(.16,1,.3,1),transform .1s} .ds-btn:hover{background:var(--accent-hi,#2A2E35);border-color:var(--accent-hi,#2A2E35)} .ds-btn:active{transform:translateY(1px)} .ds-btn:focus-visible{outline:2px solid var(--accent-ink,#1A66C4);outline-offset:2px}"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Hairline-outlined quiet action; stone wash on hover.",
-      "html": "<button class=\"ds-btn2\">Copy shopping list</button>",
-      "css": ".ds-btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--rule,#CCC4B6);border-radius:10px;background:transparent;color:var(--ink,#24221F);font:500 16px/1 Alexandria,'Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color .15s cubic-bezier(.16,1,.3,1)} .ds-btn2:hover{background:var(--hover,#DCD5C8)} .ds-btn2:active{transform:translateY(1px)} .ds-btn2:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
-    },
-    {
-      "name": "Small Button",
-      "kind": "button",
-      "refersTo": "button-small",
-      "description": "Outlined, tracked caps at label size, still a 44px target.",
-      "html": "<button class=\"ds-btn-s\">Edit</button>",
-      "css": ".ds-btn-s{min-height:44px;padding:0 14px;border:1px solid var(--rule,#CCC4B6);border-radius:10px;background:transparent;color:var(--ink,#24221F);font:500 12px/1 Alexandria,'Segoe UI',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer} .ds-btn-s:hover{background:var(--hover,#DCD5C8)} .ds-btn-s:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
+      "description": "Every other action: the sheet with a 1px edge and ink words.",
+      "html": "<button class=\"ds-btn2\">Share list</button>",
+      "css": ".ds-btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--edge,#DADBD6);border-radius:12px;background:var(--sheet,#FFFFFF);color:var(--ink,#0E1014);font-family:Alexandria,'Segoe UI',system-ui,sans-serif;font-size:16px;font-weight:500;cursor:pointer;transition:background-color .15s cubic-bezier(.16,1,.3,1)} .ds-btn2:hover{background:var(--hover,#EEEEEA)} .ds-btn2:focus-visible{outline:2px solid var(--accent-ink,#1A66C4);outline-offset:2px}"
     },
     {
       "name": "Text Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "Field fill, field-edge border, tracked-cap label above, ink focus.",
-      "html": "<label class=\"ds-field\"><span>Room name</span><input placeholder=\"Living room\"></label>",
-      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-field span{font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2,#5C574F)} .ds-field input{min-height:48px;padding:0 14px;border:1px solid var(--field-edge,#8A8276);border-radius:10px;background:var(--field,#F1EDE6);color:var(--ink,#24221F);font:400 16px Alexandria,'Segoe UI',system-ui,sans-serif;caret-color:var(--bronze,#8C6A3E)} .ds-field input::placeholder{color:var(--ink-2,#5C574F)} .ds-field input:focus{border-color:var(--ink,#24221F);outline:2px solid var(--ink,#24221F);outline-offset:-1px}"
+      "description": "A labelled field; focus turns its edge blue ink.",
+      "html": "<label class=\"ds-field\"><span>Home name</span><input placeholder=\"e.g. 2BR, Dubai Marina\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-field span{font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2,#5B6068)} .ds-field input{min-height:48px;padding:0 14px;border:1px solid var(--field-edge,#8A9099);border-radius:12px;background:var(--field,#FFFFFF);color:var(--ink,#0E1014);font:inherit;font-size:16px} .ds-field input:focus{outline:2px solid var(--accent-ink,#1A66C4);outline-offset:-1px;border-color:var(--accent-ink,#1A66C4)}"
     },
     {
       "name": "Segmented Control",
-      "kind": "chip",
+      "kind": "custom",
       "refersTo": "segmented-active",
-      "description": "Hairline frame; the chosen segment is filled ink.",
-      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">Plan</button><button aria-pressed=\"false\">3D</button></div>",
-      "css": ".ds-seg{display:inline-flex;border:1px solid var(--rule,#CCC4B6);border-radius:10px;padding:3px;gap:2px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-seg button{min-height:40px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--ink-2,#5C574F);font:500 16px/1 inherit;cursor:pointer;transition:background-color .2s,color .2s} .ds-seg button:not([aria-pressed=true]):hover{background:var(--hover,#DCD5C8);color:var(--ink,#24221F)} .ds-seg button[aria-pressed=true]{background:var(--ink,#24221F);color:var(--ground,#E4DED3)} .ds-seg button:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
+      "description": "A quiet track; the chosen segment lifts out with blue-ink words. Account > Appearance uses it.",
+      "html": "<div class=\"ds-seg\" role=\"group\"><button aria-pressed=\"false\">Auto</button><button aria-pressed=\"true\">White</button><button aria-pressed=\"false\">Black</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--track,#EEEEEA);font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-seg button{min-height:38px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--ink-2,#5B6068);font:inherit;font-size:16px;font-weight:500;cursor:pointer} .ds-seg button:hover{color:var(--ink,#0E1014)} .ds-seg button[aria-pressed=true]{background:var(--raised,#FFFFFF);color:var(--accent-ink,#1A66C4);font-weight:600;box-shadow:0 1px 3px rgba(14,16,20,.12)} .ds-seg button:focus-visible{outline:2px solid var(--accent-ink,#1A66C4);outline-offset:2px}"
     },
     {
       "name": "Tab Bar",
       "kind": "nav",
       "refersTo": "tab-bar",
-      "description": "Basalt shell, four tabs, bronze underline on the active one.",
-      "html": "<nav class=\"ds-tabs\"><button aria-pressed=\"true\">Rooms</button><button>Plan</button><button>Furniture</button><button>List<span>8</span></button></nav>",
-      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(4,1fr);height:64px;padding:4px 8px;background:var(--shell,#34302B);font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-tabs button{position:relative;border:0;border-radius:10px;background:transparent;color:var(--shell-ink,#B5ADA0);font-weight:500;font-size:12px;letter-spacing:.04em;cursor:pointer;transition:color .2s} .ds-tabs button::after{content:'';position:absolute;left:50%;bottom:4px;width:18px;height:2px;margin-left:-9px;border-radius:1px;background:var(--shell-mark,#C79B5E);transform:scaleX(0);transition:transform .25s cubic-bezier(.16,1,.3,1)} .ds-tabs button[aria-pressed=true],.ds-tabs button:hover{color:var(--shell-on,#F1ECE3)} .ds-tabs button[aria-pressed=true]::after{transform:none} .ds-tabs span{margin-left:4px;display:inline-block;min-width:18px;height:18px;border-radius:9px;background:var(--shell-mark,#C79B5E);color:#1E1C19;font-weight:600;line-height:18px} .ds-tabs button:focus-visible{outline:2px solid var(--shell-on,#F1ECE3);outline-offset:-3px}"
+      "description": "Four tabs; the chosen one is ink with the logo's blue dot under it; counts are blue badges with black numbers.",
+      "html": "<nav class=\"ds-tabs\"><button aria-pressed=\"true\">Rooms</button><button>Plan</button><button>Furniture</button><button>List<b>8</b></button></nav>",
+      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(4,1fr);height:64px;padding:4px 8px;background:var(--sheet,#FFFFFF);box-shadow:0 -1px 0 var(--rule,#E4E4E0);font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-tabs button{position:relative;border:0;background:transparent;color:var(--ink-2,#5B6068);font:inherit;font-size:12px;font-weight:500;letter-spacing:.04em;cursor:pointer} .ds-tabs button:hover{color:var(--ink,#0E1014)} .ds-tabs button[aria-pressed=true]{color:var(--ink,#0E1014);font-weight:600} .ds-tabs button[aria-pressed=true]::after{content:'';position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--blue,#3D9BFF)} .ds-tabs b{position:absolute;top:4px;margin-left:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue,#3D9BFF);color:var(--on-blue,#0E1014);font-size:12px;line-height:18px}"
     },
     {
       "name": "Area Schedule",
       "kind": "custom",
-      "refersTo": "",
-      "description": "Signature: one fixed fact line per room under a charcoal head rule; hairline rows; bronze dot on the current room.",
-      "html": "<div class=\"ds-sched\"><div class=\"h\"><span>Room</span><span>AED</span></div><button class=\"r cur\"><span class=\"n\">Living room</span><span class=\"a\">5,290</span><span class=\"s\">520 × 410 cm · 17.4 m² free</span><span class=\"st\">✓ Fits</span></button><button class=\"r\"><span class=\"n\">Study</span><span class=\"a\">1,240</span><span class=\"s\">260 × 240 cm · 5.1 m² free</span><span class=\"st tight\">Tight</span></button></div>",
-      "css": ".ds-sched{display:flex;flex-direction:column;font-family:Alexandria,'Segoe UI',system-ui,sans-serif;color:var(--ink,#24221F);font-variant-numeric:tabular-nums} .ds-sched .h{display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--ink,#24221F);color:var(--ink-2,#5C574F);font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase} .ds-sched .r{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:baseline;padding:14px 0;border:0;border-bottom:1px solid var(--rule,#CCC4B6);background:transparent;text-align:start;font:inherit;color:inherit;cursor:pointer;transition:background-color .15s} .ds-sched .r:hover{background:var(--hover,#DCD5C8)} .ds-sched .r:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px} .ds-sched .n,.ds-sched .a{font-weight:500} .ds-sched .a{text-align:end} .ds-sched .cur .n{color:var(--bronze-ink,#74552D)} .ds-sched .cur .n::before{content:'';display:inline-block;width:6px;height:6px;border-radius:3px;background:var(--bronze,#8C6A3E);margin-right:10px;vertical-align:middle} .ds-sched .s{font-size:12px;color:var(--ink-2,#5C574F);letter-spacing:.02em} .ds-sched .st{justify-self:end;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--fits,#3F4E33)} .ds-sched .st.tight{color:var(--tight,#7A5212)}"
+      "refersTo": null,
+      "description": "One row per room; the current room has a blue dot, a blue-ink name and a blue-soft tint.",
+      "html": "<div class=\"ds-sched\"><div class=\"h\"><span>Room</span><span>AED</span></div><div class=\"r cur\"><span class=\"n\">Living room</span><span>5,290</span></div><div class=\"r\"><span class=\"n\">Bedroom</span><span>2,940</span></div></div>",
+      "css": ".ds-sched{display:flex;flex-direction:column;font-family:Alexandria,'Segoe UI',system-ui,sans-serif;color:var(--ink,#0E1014);font-variant-numeric:tabular-nums} .ds-sched .h{display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--ink,#0E1014);font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2,#5B6068)} .ds-sched .r{display:flex;justify-content:space-between;padding:14px 10px;border-bottom:1px solid var(--rule,#E4E4E0);font-weight:500} .ds-sched .cur{background:var(--accent-soft,rgba(61,155,255,.1));border-radius:10px;border-bottom-color:transparent} .ds-sched .cur .n{color:var(--accent-ink,#1A66C4);font-weight:600} .ds-sched .cur .n::before{content:'';display:inline-block;width:6px;height:6px;margin-inline-end:10px;border-radius:3px;background:var(--blue,#3D9BFF);vertical-align:middle}"
     },
     {
       "name": "Key Strip",
       "kind": "custom",
-      "refersTo": "",
-      "description": "Signature: every room drawn to one scale, bottom-aligned; the current room in bronze; 44px targets.",
-      "html": "<div class=\"ds-keys\"><button aria-pressed=\"true\"><svg width=\"104\" height=\"82\" viewBox=\"0 0 520 410\"><rect width=\"520\" height=\"410\" fill=\"#ECE7DE\"/><rect x=\"150\" y=\"300\" width=\"214\" height=\"88\" fill=\"#6E655A\"/><rect x=\"7\" y=\"7\" width=\"506\" height=\"396\" fill=\"none\" stroke=\"#8C6A3E\" stroke-width=\"14\"/></svg><span>Living</span></button><button aria-pressed=\"false\"><svg width=\"76\" height=\"68\" viewBox=\"0 0 380 340\"><rect width=\"380\" height=\"340\" fill=\"#ECE7DE\"/><rect x=\"40\" y=\"40\" width=\"160\" height=\"200\" fill=\"#BCB4A6\"/><rect x=\"7\" y=\"7\" width=\"366\" height=\"326\" fill=\"none\" stroke=\"#24221F\" stroke-width=\"14\"/></svg><span>Bedroom</span></button><button aria-pressed=\"false\"><svg width=\"52\" height=\"48\" viewBox=\"0 0 260 240\"><rect width=\"260\" height=\"240\" fill=\"#ECE7DE\"/><rect x=\"7\" y=\"7\" width=\"246\" height=\"226\" fill=\"none\" stroke=\"#24221F\" stroke-width=\"14\"/></svg><span>Study</span></button></div>",
-      "css": ".ds-keys{display:flex;align-items:flex-end;gap:12px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-keys button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:44px;min-height:44px;border:0;background:none;padding:0;color:var(--ink-2,#5C574F);border-radius:6px;cursor:pointer} .ds-keys span{font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase} .ds-keys button[aria-pressed=true] span{color:var(--bronze-ink,#74552D);font-weight:600} .ds-keys button:hover:not([aria-pressed=true]) span{color:var(--ink,#24221F)} .ds-keys button:focus-visible{outline:2px solid var(--ink,#24221F);outline-offset:2px}"
+      "refersTo": null,
+      "description": "Every room drawn to one scale; the current one has blue walls.",
+      "html": "<div class=\"ds-keys\"><button class=\"on\"><i style=\"width:96px;height:76px\"></i>Living room</button><button><i style=\"width:70px;height:62px\"></i>Bedroom</button></div>",
+      "css": ".ds-keys{display:flex;align-items:flex-end;gap:12px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-keys button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;border:0;background:none;color:var(--ink-2,#5B6068);font:inherit;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;cursor:pointer} .ds-keys i{display:block;background:var(--floor,#FFFFFF);border:3px solid var(--wall,#0E1014)} .ds-keys .on{color:var(--accent-ink,#1A66C4);font-weight:600} .ds-keys .on i{border-color:var(--blue,#3D9BFF)}"
     },
     {
       "name": "Fit Status",
       "kind": "chip",
-      "refersTo": "",
-      "description": "Glyph + colour + words, never colour alone.",
-      "html": "<div class=\"ds-fits\"><span class=\"f\"><svg viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.6\"/><path d=\"M5 8.3l2.1 2.1L11.2 6\"/></svg>Fits</span><span class=\"f tight\"><svg viewBox=\"0 0 16 16\"><path d=\"M8 1.8l6.6 11.6H1.4z\"/><path d=\"M8 6.4v3M8 11.6v.1\"/></svg>Tight</span><span class=\"f big\"><svg viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.6\"/><path d=\"M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8\"/></svg>Too big</span></div>",
-      "css": ".ds-fits{display:flex;gap:18px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-fits .f{display:inline-flex;align-items:center;gap:6px;color:var(--fits,#3F4E33);font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase} .ds-fits .tight{color:var(--tight,#7A5212)} .ds-fits .big{color:var(--big,#8A3322)} .ds-fits svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}"
+      "refersTo": null,
+      "description": "Fit is a glyph, a colour and words, never blue.",
+      "html": "<div class=\"ds-fits\"><span class=\"f\">✓ Fits</span><span class=\"t\">! Tight</span><span class=\"b\">× Too big</span></div>",
+      "css": ".ds-fits{display:flex;gap:18px;font-family:Alexandria,'Segoe UI',system-ui,sans-serif;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase} .ds-fits .f{color:var(--fits,#2A6E4C)} .ds-fits .t{color:var(--tight,#7D5800)} .ds-fits .b{color:var(--big,#A33F29)}"
     },
     {
       "name": "Toast",
       "kind": "custom",
       "refersTo": "toast",
-      "description": "Ink on ground, floats above the tab bar with the one float shadow.",
-      "html": "<div class=\"ds-toast\">Sofa placed. 17.4 m² free.</div>",
-      "css": ".ds-toast{display:inline-block;background:var(--ink,#24221F);color:var(--ground,#E4DED3);padding:12px 18px;border-radius:10px;font:500 16px Alexandria,'Segoe UI',system-ui,sans-serif;box-shadow:0 18px 40px -18px rgba(36,34,31,.45),0 2px 8px -4px rgba(36,34,31,.2)}"
+      "description": "Ink with sheet-coloured words above the tab bar.",
+      "html": "<div class=\"ds-toast\">Saved on this device</div>",
+      "css": ".ds-toast{display:inline-block;padding:12px 18px;border-radius:12px;background:var(--ink,#0E1014);color:var(--sheet,#FFFFFF);font-family:Alexandria,'Segoe UI',system-ui,sans-serif;font-size:16px;font-weight:500;box-shadow:0 18px 40px -18px rgba(14,16,20,.28)}"
     }
   ],
   "narrative": {
-    "northStar": "The Unit Plan",
-    "overview": "Arcasa lays a home out the way a Dubai developer's brochure lays out a unit: one clean plan and one area schedule, with nothing else on the page. Each room is a line in a schedule with its size, its free floor, its fit and its cost. Each room is also a plan drawn in charcoal poché on a pale floor. You switch rooms from a strip of plans drawn to one shared scale. The look is calm, dense and exact. Rows are separated by hairline rules, figures sit in one tabular column, and labels are set in small tracked capitals.\n\nThe light is warm and low-glare. In the day the ground is stone, with a slightly lighter sheet tone for floors, fields and dialogs. At night the same stone dims to warm basalt and follows the phone's setting. Bronze is the one accent. It marks the primary action and whatever is current: the current room, the selected piece, the open tab. Basalt is kept for the tab bar, the shell's one solid colour field. The system does not use cushioned tiles, chips, shadows on cards, or a white retailer canvas.\n\nArabic and English share one typeface, Alexandria, self-hosted as variable woff2 (weights 400 to 600) with Arabic, Latin and Latin-ext subsets. RTL is mirrored with logical properties throughout.",
+    "northStar": "The Calm Gallery",
+    "overview": "Arcasa hangs your rooms like a gallery hangs its prints: plain walls, plain sheets and nothing loud, so the furniture and the rooms carry the colour. Since January 2027 the gallery is black and white with one light in it: the ocean-blue dot from the logo (`docs/whitemode.md`). Blue means live or current, exactly like the dot, so the one blue thing on a screen is where you are: the selected tab, the current room, the selected piece, whatever is running. It replaced the navy look of December 2026, which itself replaced The Unit Plan's stone, basalt and bronze.\n\nThere are two appearances, chosen in Account > Appearance: **White** (white sheets on a white ground, black ink) and **Black** (black sheets on a black ground, white ink). **Auto**, the default, follows the phone: White when it is light, Black when it is dark. The page sets its appearance before the first paint (the script in `index.html`'s head, then `js/theme.js`), and the iPhone app follows it (`AppearancePlugin` in `MainViewController.swift`), so the status bar stays readable. The screens where the camera or the room is the star are dark in both: the camera scan, AR measuring, Auto Scan, \"Step inside\", and the note over the in-app Walk view. The layout sheet always prints White.\n\nWhat stayed from The Unit Plan is the product's own language: each room is a line in a schedule with its size, free floor, fit and cost; each room is a plan drawn on a plain floor; rooms switch from a strip of plans drawn to one shared scale; fit is always a glyph, a colour and words.\n\nArabic and English share one typeface, Alexandria, self-hosted as variable woff2 (weights 400 to 600) with Arabic, Latin and Latin-ext subsets. RTL is mirrored with logical properties throughout.",
     "keyCharacteristics": [
-      "Stone ground, charcoal ink, hairline rules, and no box around any row.",
-      "One accent, bronze, used for the primary action and the current state.",
-      "Three type sizes. Rank comes from weight and tracked caps, not from size.",
-      "The key strip: every room drawn to one scale, which also works as the room switcher.",
-      "A fixed fact line for every room and every piece, always in the same place.",
-      "Fit status always shown with a glyph, a colour and words.",
-      "Warm basalt dark mode in which walls turn mid stone."
+      "Black and white, nothing else: white or black sheets with a soft shadow under them, hairline rules inside sheets.",
+      "One light, ocean blue, for what is live or current; in Black it also carries the main action.",
+      "Big, calm pictures: the welcome room edge to edge, the plan and the 3D room edge to edge on a phone.",
+      "The gallery placard: a small label on a room's photo that says what it is, how big, and that it fits.",
+      "The key strip, the area schedule and the fixed fact line, unchanged.",
+      "Dark only for the camera and walking in White; the same dark screens in Black."
     ],
     "rules": [
       {
-        "name": "The One Accent Rule",
-        "body": "Bronze is the only accent. It marks the primary action and the current room, piece or tab, and nothing decorative. If something is bronze, it is either the next thing to do or the thing you are on.",
+        "name": "The One Light Rule",
+        "body": "Ocean blue means live or current, like the dot in the logo. If something is blue it is where you are or what is running; in Black it is also the main action. Never decoration, never illustration, never fit.",
         "section": "colors"
       },
       {
-        "name": "The No Stark White Rule",
-        "body": "No surface on screen is pure white. Grounds are warm stone (lightest: field), and text on bronze is warm off-white. White paper (print-paper) appears only in print, where the sheet is real paper.",
+        "name": "The Logo's Dot Rule",
+        "body": "The blue comes from the logo's dot and nowhere else; the old bronze, turquoise and navy stay out of the interface.",
         "section": "colors"
       },
       {
-        "name": "The Mid-Stone Walls Rule",
-        "body": "In dark mode, walls are drawn in mid stone (wall-dark), not in light ink. A bright outline on basalt glares, while a mid-stone wall still reads as a wall.",
+        "name": "The Two Appearances Rule",
+        "body": "White and Black are the whole set, with Auto following the phone. Every colour is a token with a value in both; nothing is written as a literal that only works in one.",
         "section": "colors"
       },
       {
-        "name": "The Three Sizes Rule",
-        "body": "On screen there are three sizes: 26px, 16px and 12px (13px in Arabic). Rank comes from weight (400, 500, 600) and tracked caps, never from a fourth size.",
+        "name": "The Four Sizes Rule",
+        "body": "Display, 26px, 16px and 12px (13px in Arabic). Rank comes from weight and tracked caps.",
         "section": "typography"
       },
       {
         "name": "The Tracked Caps Rule",
-        "body": "Tracked uppercase is only for labels and small buttons. In Arabic, all letter-spacing is zeroed (`html[lang=\"ar\"] *`), the small size rises to 13px, and body line-height opens to 1.65. Arabic has no case, and tracking pulls its letters apart.",
+        "body": "Tracked uppercase only for labels and small buttons. Arabic has all letter-spacing zeroed, 13px small text and 1.65 line-height.",
         "section": "typography"
       },
       {
         "name": "The Lowercase cm Rule",
-        "body": "Dimensions are written as width × depth with a lowercase \"cm\" (\"520 × 410 cm\", Arabic \"سم\"), with tabular numerals. Areas are written in m² to one decimal.",
+        "body": "\"520 × 410 cm\", Arabic \"سم\", tabular numerals; areas in m² to one decimal.",
         "section": "typography"
       },
       {
         "name": "The One Area Rule",
-        "body": "Each screen has one working area. The home name and facts step down when the work is elsewhere. Nothing competes with the plan or the schedule.",
+        "body": "Each screen has one working area; the home name steps down when the work is elsewhere.",
         "section": "layout"
       },
       {
         "name": "The Key Strip Rule",
-        "body": "Every room in the home is drawn to one shared scale, bottom-aligned, in a row that scrolls sideways. The current room has bronze walls and a bronze-ink label. Each room is a button with at least a 44px target, even when its drawing is smaller. The strip switches rooms on Rooms and on Plan (where it is compact, without labels).",
+        "body": "Every room drawn to one shared scale, bottom-aligned, in a row that scrolls sideways. The current room has blue walls. Each room is a 44px target at least.",
         "section": "layout"
       },
       {
         "name": "The Hairline Rule",
-        "body": "Rows are separated by 1px rules and never boxed. A charcoal rule opens a list or table, and hairlines separate its rows. No card shadows.",
+        "body": "Rows are separated by 1px rules inside a sheet and never boxed. An ink rule opens a list or table. Shadows belong to sheets, never to rows.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** give every room the same fact line in the same place: name and AED, then \"W × D cm · N m² free\", then fit status. Give every piece the name, then \"W × D cm\", fit, then price.",
-      "**Do** make free floor (m² free, one decimal) each room's live figure, and recompute it as pieces move. Rugs take no floor.",
-      "**Do** show fit with its glyph, its colour and its words, every time.",
-      "**Do** use one label size per plan, never under 11px on screen. When a name can't fit, fall back to its first two words, then the piece's size (\"Ø90\", \"72×76\"), then no label (the inspector names it).",
-      "**Do** fade every other piece to a faint outline (fill 0.1, stroke 0.4) when a piece is selected on the Plan tab, and show the selected size in a bronze pill placed where it covers the least.",
-      "**Do** number pieces on the printed layout sheet instead of naming them on the plan, with the same numbers leading the table rows.",
-      "**Do** keep every touch target at least 44px, including key-strip rooms, swatches and icon actions.",
-      "**Do** use bronze for exactly one primary action per screen and for whatever is current.",
-      "**Do** separate rows with 1px hairlines and open lists and tables with a charcoal rule.",
-      "**Do** use logical properties so RTL mirrors itself, and set Arabic with no tracking and 13px small text."
+      "Do give every room the same fact line in the same place, and every piece its name, size, fit and price.",
+      "Do make free floor each room's live figure.",
+      "Do show fit with its glyph, its colour and its words, every time.",
+      "Do keep blue for whatever is live or current (and, in Black, the one main action per screen).",
+      "Do use #1A66C4 for blue words on white, never #3D9BFF.",
+      "Do put content on sheets with the lift shadow, and separate rows inside them with hairlines.",
+      "Do let photos and the plan be big: edge to edge on a phone.",
+      "Do keep every touch target at least 44px.",
+      "Do use logical properties so RTL mirrors itself, and set Arabic with no tracking and 13px small text.",
+      "Do check every screen in White and in Black, English and Arabic."
     ],
     "donts": [
-      "**Don't** add a fourth type size. Rank by weight and tracked caps.",
-      "**Don't** track or uppercase Arabic text.",
-      "**Don't** write \"CM\" or \"Cm\". Dimensions are lowercase \"cm\".",
-      "**Don't** put shadows on cards, rows or tiles, or box a row that a hairline can separate.",
-      "**Don't** use pure white on screen or a cool grey ground. Grounds stay warm stone or basalt.",
-      "**Don't** use bronze for decoration, secondary actions or illustration accents.",
-      "**Don't** draw dark-mode walls in bright ink. Use mid stone.",
-      "**Don't** let colour alone carry fit, error or state."
+      "Don't use blue for decoration, illustration, secondary actions or fit.",
+      "Don't write a colour that only works in one appearance: add a token with both values.",
+      "Don't put more than one glowing dot on a screen.",
+      "Don't bring back bronze, turquoise or navy.",
+      "Don't put shadows on rows, or box a row a hairline can separate.",
+      "Don't track or uppercase Arabic, or write \"CM\".",
+      "Don't let colour alone carry fit, error or state."
     ]
   }
 }

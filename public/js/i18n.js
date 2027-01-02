@@ -69,6 +69,11 @@ const S = {
   switchLangAria: ["Switch to Arabic", "التبديل إلى الإنجليزية"],
   language: ["Language", "اللغة"],
   sounds: ["Sounds and vibration", "الأصوات والاهتزاز"],
+  appearance: ["Appearance", "المظهر"],
+  themeAuto: ["Auto", "تلقائي"],
+  themeWhite: ["White", "أبيض"],
+  themeBlack: ["Black", "أسود"],
+  themeNote: ["Auto follows your phone's light or dark setting.", "«تلقائي» يتبع الوضع الفاتح أو الداكن في هاتفك."],
   // homes
   account: ["Account", "الحساب"],
   yourHomes: ["Your homes", "منازلك"],

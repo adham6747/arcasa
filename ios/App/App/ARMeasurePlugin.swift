@@ -275,8 +275,8 @@ class ARMeasureViewController: UIViewController, ARSessionDelegate {
     fileprivate static let steepest: Float = 0.34 // the cosine of 70 degrees: looking up more steeply, a small tilt is a big error
     fileprivate static let snap: Float = 0.12 // metres: aiming this close under the ceiling means the ceiling
     fileprivate static let found = UIColor(red: 0.45, green: 0.85, blue: 0.5, alpha: 1)
-    // Light navy (#9DB2E6) for what you act on, over the camera; the app's dark screens are #0F1115.
-    fileprivate static let gold = UIColor(red: 0.616, green: 0.698, blue: 0.902, alpha: 1)
+    // Ocean blue (#3D9BFF), the logo's dot, for what is live or what you act on over the camera; the dark screens are #0F1115.
+    fileprivate static let gold = UIColor(red: 0.239, green: 0.608, blue: 1.0, alpha: 1)
     fileprivate static let shade = UIColor(red: 0.059, green: 0.067, blue: 0.082, alpha: 0.8)
 
     fileprivate let mode: ARMeasureMode
@@ -3054,7 +3054,7 @@ final class ARAutoScanViewController: ARMeasureViewController {
         if let angle = toward { arrow.transform = CGAffineTransform(rotationAngle: CGFloat(angle - heading)) }
     }
 
-    /// The small plan: the walls found (light navy), the sides still missing (dashed), the room so far, and the phone.
+    /// The small plan: the walls found (ocean blue), the sides still missing (dashed), the room so far, and the phone.
     private func drawPlan() {
         let box = planView.bounds.insetBy(dx: 10, dy: 10)
         guard box.width > 0, box.height > 0 else { return }

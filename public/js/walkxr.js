@@ -29,7 +29,7 @@ function overlay(L, map) {
 
 /**
  * Walks through `room` with the phone. pieces: { u: [name, line] }, said when the phone points at one. colours:
- * { accent, bad, ink, ground, sky }, the CSS light navy (it's over the camera), brick, wall ink, ground and the sky past the windows.
+ * { accent, bad, ink, ground, sky }, the CSS ocean blue (it's over the camera), brick, wall ink, ground and the sky past the windows.
  * Closing it rejects with { code: "cancelled" }, as the measuring tools do; anything else rejects with a sentence. Call it straight from a tap.
  */
 export function xrWalk({ room, pieces = {}, colours = {}, labels = {} } = {}) {

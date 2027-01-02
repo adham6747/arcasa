@@ -123,7 +123,7 @@ final class RoomScanViewController: UIViewController, RoomCaptureViewDelegate {
 
     private func layOutControls() {
         let cancel = pill(labels.cancel, background: UIColor(white: 0.07, alpha: 0.8), text: .white) { [weak self] in self?.cancelTapped() }
-        let done = pill(labels.done, background: UIColor(red: 0.616, green: 0.698, blue: 0.902, alpha: 1), text: UIColor(white: 0.07, alpha: 1)) { [weak self] in self?.doneTapped() }
+        let done = pill(labels.done, background: UIColor(red: 0.239, green: 0.608, blue: 1.0, alpha: 1), text: UIColor(white: 0.07, alpha: 1)) { [weak self] in self?.doneTapped() }
         doneButton = done
 
         hintLabel.text = labels.hint
