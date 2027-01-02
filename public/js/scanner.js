@@ -250,11 +250,15 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     if (!surf.complete && !surf.floor && surf.done / surf.cells.length >= 0.7) completeWall(surf);
   }
 
+  // Lock-on: what was just found snaps in from slightly too big to its outline (1.15 to 1 in 200 ms), like the logo's corners.
+  const locks = [];
+  const lock = (o) => { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; o.scale.setScalar(1.15); locks.push({ o, t: performance.now() }); };
+
   function completeWall(surf) {
     surf.complete = true; S.found.walls += 1;
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(surf.len, surf.ht)), lineMat);
     edges.position.copy(surf.mesh.position); edges.rotation.copy(surf.mesh.rotation); edges.renderOrder = 15;
-    world.add(edges);
+    world.add(edges); lock(edges);
     const lb = label(`${surf.len} cm`);
     lb.position.set(...surf.pos(surf.len / 2, surf.ht - 25));
     world.add(lb);
@@ -265,7 +269,7 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     o.found = true; S.found[o.type === "door" ? "doors" : "windows"] += 1;
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(o.w, o.oh)), lineMat);
     e.position.copy(o.mesh.position); e.rotation.copy(o.mesh.rotation); e.renderOrder = 15;
-    world.add(e);
+    world.add(e); lock(e);
     const lb = label(t(o.type === "door" ? "scDoor" : "scWindow", { w: o.w }));
     lb.position.set(...o.surf.pos(o.off + o.w / 2, o.y0 + o.oh / 2));
     world.add(lb);
@@ -276,7 +280,7 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     it.found = true; S.found.items += 1;
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(it.fw + 4, it.fh + 4, it.fd + 4)), lineMat);
     e.position.copy(it.mesh.position); e.renderOrder = 15;
-    world.add(e);
+    world.add(e); lock(e);
     const lb = label(`${it.p.name.split(",")[0]} · ${it.p.w} cm`);
     lb.position.set(it.mesh.position.x, it.fh + 30, it.mesh.position.z);
     world.add(lb);
@@ -387,6 +391,11 @@ export function openScanner({ onDone, onManual, toast = () => {} }) {
     if (S.phase === "scan") scanStep(now);
     for (const s of S.surfaces) for (const c of s.cells) {
       if (c.on && c.mesh.scale.x < 1) c.mesh.scale.setScalar(Math.min(1, 0.2 + (now - c.mesh.userData.t) / 260));
+    }
+    for (let i = locks.length - 1; i >= 0; i--) {
+      const k = Math.min(1, (now - locks[i].t) / 200);
+      locks[i].o.scale.setScalar(1.15 - 0.15 * (1 - Math.pow(1 - k, 3)));
+      if (k >= 1) locks.splice(i, 1);
     }
     if (S.anim) {
       const k = Math.min(1, (now - S.anim.t0) / 1300), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;

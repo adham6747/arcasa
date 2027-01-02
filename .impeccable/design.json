@@ -1092,7 +1092,7 @@
       {
         "name": "pane-in",
         "value": "300ms fade + 6px rise",
-        "purpose": "Switching panes."
+        "purpose": "Switching panes in code; a tapped switch cross-fades instead."
       },
       {
         "name": "sheet-up",
@@ -1102,7 +1102,7 @@
       {
         "name": "settle",
         "value": "500-900ms",
-        "purpose": "Pieces settling onto the plan; launch and scan-complete pieces."
+        "purpose": "Launch and scan-complete pieces settling onto the plan."
       },
       {
         "name": "draw",
@@ -1116,8 +1116,53 @@
       },
       {
         "name": "tab-dot",
-        "value": "250ms scale 0 to 1",
-        "purpose": "The blue dot appearing under the chosen tab."
+        "value": "200ms translateX",
+        "purpose": "The blue dot under the tabs sliding to the chosen tab."
+      },
+      {
+        "name": "breathe",
+        "value": "1.6s opacity 100% to 45%, looping",
+        "purpose": "Loading, the camera's live dot; only while something is live, paused in the background."
+      },
+      {
+        "name": "screen",
+        "value": "320ms view-transition cross-fade",
+        "purpose": "A tab, room or list someone taps for; the appearance switch opens as a circle from the button."
+      },
+      {
+        "name": "sheet-down",
+        "value": "200ms fade + 20px sink",
+        "purpose": "Dialogs closing, where the browser can keep them up meanwhile."
+      },
+      {
+        "name": "place",
+        "value": "200ms scale 1.03 to 1, shadow fading",
+        "purpose": "A piece placed on the plan."
+      },
+      {
+        "name": "lift-land",
+        "value": "scale 1.02 with a shadow while held; 200ms back to 1",
+        "purpose": "Dragging a piece on the plan."
+      },
+      {
+        "name": "fit",
+        "value": "tick 200ms clip reveal; tight 2 x 120ms 2px nudge; too big 2 x 300ms outline pulse",
+        "purpose": "The fit answer when a piece is placed or its fit changes."
+      },
+      {
+        "name": "bump",
+        "value": "200ms scale 1 to 1.2 to 1",
+        "purpose": "The list's count when a piece goes in."
+      },
+      {
+        "name": "walls-rise",
+        "value": "600ms scaleY 0 to 1",
+        "purpose": "A new room's walls the first time it's seen in 3D; the only self-running 3D frames."
+      },
+      {
+        "name": "lock-on",
+        "value": "200ms scale 1.15 to 1",
+        "purpose": "A wall, door or piece the camera scanner finds."
       }
     ],
     "breakpoints": [
@@ -1179,7 +1224,7 @@
       "name": "Tab Bar",
       "kind": "nav",
       "refersTo": "tab-bar",
-      "description": "Four tabs; the chosen one is ink with the logo's blue dot under it; counts are blue badges with black numbers.",
+      "description": "Four tabs; the chosen one is ink, with the logo's blue dot sliding under it; counts are blue badges with black numbers.",
       "html": "<nav class=\"ds-tabs\"><button aria-pressed=\"true\">Rooms</button><button>Plan</button><button>Furniture</button><button>List<b>8</b></button></nav>",
       "css": ".ds-tabs{display:grid;grid-template-columns:repeat(4,1fr);height:64px;padding:4px 8px;background:var(--sheet,#FFFFFF);box-shadow:0 -1px 0 var(--rule,#E4E4E0);font-family:Alexandria,'Segoe UI',system-ui,sans-serif} .ds-tabs button{position:relative;border:0;background:transparent;color:var(--ink-2,#5B6068);font:inherit;font-size:12px;font-weight:500;letter-spacing:.04em;cursor:pointer} .ds-tabs button:hover{color:var(--ink,#0E1014)} .ds-tabs button[aria-pressed=true]{color:var(--ink,#0E1014);font-weight:600} .ds-tabs button[aria-pressed=true]::after{content:'';position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--blue,#3D9BFF)} .ds-tabs b{position:absolute;top:4px;margin-left:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue,#3D9BFF);color:var(--on-blue,#0E1014);font-size:12px;line-height:18px}"
     },

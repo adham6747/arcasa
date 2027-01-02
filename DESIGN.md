@@ -418,12 +418,25 @@ fit problem gets a dashed amber or brick outline, plus a soft blue halo when it 
 
 ### Dialogs, Toast, Loading
 Dialogs are sheets with the float shadow; bottom sheets under 640px. The toast is ink with sheet-coloured words above
-the tab bar. Loading is a blue rule across a hairline track. The launch and scan-complete moments draw the walls, then
+the tab bar. Loading is the blue dot breathing (100% to 45%, 1.6s). The launch and scan-complete moments draw the walls, then
 settle the pieces, with a blue rule.
 
 ### Motion
-Calm: one ease (cubic-bezier(.16,1,.3,1)), 150 to 400ms. The welcome photo fades in and its placard rises after it;
-panes fade up 6px; pieces settle; walls draw. Reduced motion switches transitions off and runs animations for 0.01ms.
+Calm and light (`docs/ANIMATIONS.md`): one ease (cubic-bezier(.16,1,.3,1)), four durations (120ms taps, 200ms small
+moves, 320ms screens and sheets, 600ms a room building), and only transform, opacity and stroke-dashoffset, with a
+ready-made glow faded rather than a shadow or blur animated. No animation library.
+- **The dot:** the blue dot under the tabs slides to the chosen tab; loading is the dot breathing; the camera's live
+  dot breathes with its glow. Loops run only while something is live and pause in the background.
+- **Screens:** a tab, room or list someone taps for cross-fades (View Transitions, 320ms); elsewhere the pane fades up
+  6px. The appearance switch opens as a circle from the button. Dialogs rise 20px and, where the browser can, sink
+  back faster (200ms) when closed.
+- **Pieces:** a placed piece drops in (1.03 to 1) with a soft shadow that tightens; a dragged one lifts (1.02, shadow)
+  and lands when let go. Fit answers back: the tick draws, tight nudges twice, too big pulses its outline twice.
+  The list's count bumps when a piece goes in; room-idea photos fade in as they arrive.
+- **Rooms:** launch and scan-complete draw the walls; a new room's walls rise from the floor the first time it's seen
+  in 3D (600ms), the only time the 3D view draws frame after frame on its own. A wall, door or piece the camera
+  scanner finds snaps in from 1.15 to its outline.
+- **Reduced motion:** transitions off, animations 0.01ms, no cross-fades or reveals: state, colour and words stay.
 
 ## Do's and Don'ts
 

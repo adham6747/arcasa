@@ -157,6 +157,9 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
   --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.6'/%3E%3Cpath d='M5 8.3l2.1 2.1L11.2 6'/%3E%3C/svg%3E")}
 .fit.tight{color:var(--tight);--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.8l6.6 11.6H1.4z'/%3E%3Cpath d='M8 6.4v3M8 11.6v.1'/%3E%3C/svg%3E")}
 .fit.big{color:var(--big);--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.6'/%3E%3Cpath d='M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8'/%3E%3C/svg%3E")}
+.fit.now:not(.tight):not(.big)::before{animation:tick .2s var(--ease) var(--fxd,0ms) both}
+.fit.tight.now{animation:nudge .12s ease-in-out var(--fxd,0ms) 2}
+.fit.big.now{animation:blink2 .3s ease-in-out var(--fxd,0ms) 2}
 .fit.none{color:var(--ink-2)}
 .fit.none::before{display:none}
 
@@ -354,7 +357,12 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:40px!important
 #plan:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px;border-radius:6px}
 #plan{display:block;width:100%;height:auto;aspect-ratio:var(--ar,4/3);max-height:min(50dvh,460px);touch-action:none}
 #plan .pc{transition:opacity .2s var(--ease)}
-#plan .pc.fresh{transform-box:fill-box;transform-origin:center;animation:settle .5s var(--ease) both}
+#plan .pc{transform-box:fill-box;transform-origin:center}
+#plan .pc.lift{transform:scale(1.02)}
+#plan .pc.land{animation:land .2s var(--ease) both}
+#plan .pc.fresh{animation:place .2s var(--ease) both}
+#plan .pc.land .pcsh,#plan .pc.fresh .pcsh{animation:fadeOut .2s var(--ease) both}
+#plan .pulse{opacity:0;animation:pulse2 .3s ease-in-out 2;pointer-events:none}
 .fp-dots{fill:none;stroke:var(--dot);stroke-linecap:round}
 #three{display:block;position:relative;width:100%;height:min(54dvh,500px);overflow:hidden;touch-action:none;background:var(--ground)}
 #three canvas{display:block}
@@ -497,9 +505,13 @@ kbd{font:500 var(--fs-s) var(--font);border:1px solid var(--rule);border-radius:
 .tabbar{position:fixed;z-index:15;inset-inline:0;inset-block-end:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding:4px max(8px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(8px,env(safe-area-inset-left,0px));
   background:var(--sheet);box-shadow:0 -1px 0 var(--rule),0 -10px 28px -20px rgb(var(--shade) / .22);display:grid;grid-template-columns:repeat(4,1fr)}
 .tabbar button{position:relative;border:0;border-radius:var(--r);background:transparent;color:var(--ink-2);font-weight:500;font-size:var(--fs-s);letter-spacing:.04em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:color .2s var(--ease)}
-.tabbar button::after{content:"";position:absolute;inset-block-end:5px;width:5px;height:5px;border-radius:50%;background:var(--blue);transform:scale(0);transition:transform .25s var(--ease)}
+/* The logo's dot under the chosen tab: one dot that slides between the tabs (--ti, set by setMTab) in 200 ms. */
+.tabbar::before{content:"";position:absolute;z-index:1;pointer-events:none;inset-block-end:calc(env(safe-area-inset-bottom,0px) + 5px);height:5px;
+  left:max(8px,env(safe-area-inset-left,0px));width:calc((100% - max(8px,env(safe-area-inset-left,0px)) - max(8px,env(safe-area-inset-right,0px))) / 4);
+  background:radial-gradient(circle closest-side,var(--blue) 86%,transparent) center / 5px 5px no-repeat;transform:translateX(calc(var(--ti,0) * 100%))}
+[dir="rtl"] .tabbar::before{left:auto;right:max(8px,env(safe-area-inset-right,0px));transform:translateX(calc(var(--ti,0) * -100%))}
+.tabbar.slides::before{transition:transform .2s var(--ease)}
 .tabbar button[aria-pressed="true"]{color:var(--ink);font-weight:600}
-.tabbar button[aria-pressed="true"]::after{transform:none}
 .tabbar button:not([aria-pressed="true"]):hover{color:var(--ink)}
 .tabbar button:focus-visible{outline-offset:-3px}
 .tabbar .count{position:absolute;inset-block-start:4px;inset-inline-start:calc(50% + 4px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue);color:var(--on-blue);font-size:var(--fs-s);font-weight:600;letter-spacing:0;display:flex;align-items:center;justify-content:center}
@@ -510,6 +522,11 @@ body:has(#editorView:not([hidden])){--tab-h:64px}
 dialog{border:0;padding:0;background:var(--sheet);color:var(--ink);border-radius:var(--r-l);width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 40px);box-shadow:var(--float)}
 dialog[open]{animation:sheetUp .4s var(--ease) both}
 dialog::backdrop{background:var(--scrim)}
+@supports (overlay:auto){
+  dialog:not([open]){opacity:0;transform:translateY(20px);transition:opacity .2s var(--ease),transform .2s var(--ease),overlay .2s allow-discrete,display .2s allow-discrete}
+  dialog::backdrop{transition:opacity .2s var(--ease)}
+  dialog:not([open])::backdrop{opacity:0}
+}
 @media (max-width:640px){dialog.sheetdlg{margin:auto auto 0;width:100%;max-width:100%;border-radius:var(--r-l) var(--r-l) 0 0;max-height:92dvh;padding-bottom:env(safe-area-inset-bottom,0px)}}
 .dhead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 14px 4px 22px;margin-inline:0}
 [dir="rtl"] .dhead{padding:18px 22px 4px 14px}
@@ -700,7 +717,8 @@ html[lang="ar"] .wc-head{line-height:1.3;max-width:15ch}
 .idea:hover{box-shadow:0 1px 2px rgb(var(--shade) / .06),0 18px 36px -18px rgb(var(--shade) / .28)}
 .idea:active{transform:scale(.985)}
 .idea:focus-visible{border-radius:var(--r-l)}
-.idea img,.ideapic img{display:block;width:100%;height:auto;aspect-ratio:4 / 3;object-fit:cover;border-radius:12px;background:var(--floor)}
+.idea img,.ideapic img{display:block;width:100%;height:auto;aspect-ratio:4 / 3;object-fit:cover;border-radius:12px;background:var(--floor);transition:opacity .2s var(--ease)}
+.idea img.arriving,.ideapic img.arriving{opacity:0}
 .idea .hn{font-weight:500;line-height:1.3;margin:12px 10px 0}
 .idea .meta{font-size:var(--fs-s);color:var(--ink-2);letter-spacing:.02em;margin:3px 10px 0}
 .idea .foot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:auto 10px 0;padding-top:12px;font-size:var(--fs-s);color:var(--ink-2)}
@@ -796,9 +814,7 @@ button.fit:hover{text-decoration-style:solid}
 
 /* ---------- loading: a rule draws itself ---------- */
 .loading{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:32px 0;color:var(--ink-2)}
-.loadbar{display:block;width:120px;height:2px;background:var(--rule);overflow:hidden;border-radius:1px}
-.loadbar i{display:block;height:100%;width:40%;background:var(--blue);animation:slide 1.4s var(--ease) infinite}
-[dir="rtl"] .loadbar i{animation-name:slideRtl}
+.loaddot{display:block;width:8px;height:8px;border-radius:50%;background:var(--blue);animation:breathe 1.6s ease-in-out infinite}
 
 /* ---------- launch: the room's walls draw, its pieces settle ---------- */
 .splash{position:fixed;inset:0;z-index:90;background:var(--ground);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -832,14 +848,29 @@ button.fit:hover{text-decoration-style:solid}
 @keyframes settle{from{opacity:0;transform:translateY(-10px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes draw{to{stroke-dashoffset:0}}
 @keyframes grow{to{transform:scaleX(1)}}
-@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
-@keyframes slideRtl{0%{transform:translateX(100%)}100%{transform:translateX(-250%)}}
-@keyframes breathe{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.45}}
 @keyframes paneIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes sheetUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
 @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes fadeOut{to{opacity:0}}
+@keyframes land{from{transform:scale(1.02)}to{transform:none}}
+@keyframes place{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
+@keyframes pulse2{50%{opacity:1}}
+@keyframes tick{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes nudge{25%{transform:translateX(2px)}75%{transform:translateX(-2px)}}
+@keyframes blink2{50%{opacity:.35}}
+/* Loops pause while the app is in the background. */
+.app-hidden *,.app-hidden *::before,.app-hidden *::after{animation-play-state:paused!important}
+/* Screen changes someone taps for cross-fade (crossFade in app.js). The tab bar stays out of it so its dot can slide,
+   and the pane's own fade-in takes no time meanwhile (so it doesn't fade in twice, and has finished when it returns). */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:var(--ease)}
+.vt-tab .tabbar{view-transition-name:tabbar}
+.vt-tab::view-transition-old(tabbar){display:none}
+.vt-tab::view-transition-new(tabbar){animation:none}
+.vt-tab .ws[data-mtab="rooms"] .rooms,.vt-tab .ws[data-mtab="plan"] .plan,.vt-tab .ws[data-mtab="cat"] .cat,.vt-tab .ws[data-mtab="list"] .list,.vt-tab .ws[data-mtab="plan"] .board{animation-duration:0s}
+/* The theme switch: the new appearance opens as a circle from the button (app.js), with no cross-fade under it. */
+.vt-theme::view-transition-old(root),.vt-theme::view-transition-new(root){animation:none;mix-blend-mode:normal}
 @keyframes deal{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
 .building-plan .bp-piece{transform-box:fill-box;transform-origin:center}
 
@@ -861,7 +892,8 @@ button.fit:hover{text-decoration-style:solid}
   #homesView .fine.center{text-align:start}
   .tabbar{position:relative;inset:auto;height:56px;padding:4px;margin:20px 0 24px;border-radius:var(--r)}
   .tabbar button{flex-direction:row;gap:8px;font-size:var(--fs-s);letter-spacing:.06em;text-transform:uppercase}
-  .tabbar button::after{inset-block-end:6px}
+  .tabbar::before{inset-block-end:10px;left:4px;width:calc((100% - 8px) / 4)}
+  [dir="rtl"] .tabbar::before{left:auto;right:4px}
   .tabbar .count{position:static;margin-inline-start:2px}
   body:has(#editorView:not([hidden])){--tab-h:0px}
   #editorView{display:grid;grid-template-columns:var(--col) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:clamp(32px,4vw,56px)}
@@ -915,6 +947,7 @@ body.scanning{overflow:hidden}
 .sc-reticle{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border:1.5px solid rgba(245,245,242,.9);border-radius:50%;z-index:2;pointer-events:none}
 .sc-reticle::before{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--dark-glow);mix-blend-mode:screen}
 .sc-reticle::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--dark-accent)}
+.sc-reticle::before,.sc-reticle::after{animation:breathe 1.6s ease-in-out infinite} /* live while the camera runs */
 .sc-bottom{position:absolute;inset-inline:12px;inset-block-end:calc(12px + env(safe-area-inset-bottom,0px));z-index:2;display:flex;flex-direction:column;align-items:center;gap:12px;
   padding:18px 16px;border-radius:var(--r-l);background:rgba(15,17,21,.84);max-width:480px;margin-inline:auto}
 .sc-hint{margin:0;font-weight:500;text-align:center;text-wrap:balance;min-height:1.5em}
@@ -972,5 +1005,4 @@ body.scanning{overflow:hidden}
   .buildbar i{transform:none}
   .splash-home .sh-line{stroke-dashoffset:0}
   .splash-home .sh-piece,.splash-home .sh-door,.splash-text,.splash-head{opacity:1}
-  .loadbar i{width:100%;transform:none}
 }

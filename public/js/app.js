@@ -21,7 +21,7 @@ import { roomPieces, placePiece, roomShell } from "./room3d.js";
 import { brandLines } from "./brand.js";
 import { routePath, parseRoute } from "./route.js";
 import { fitReport, roomReport, roomOrigin, scanAccuracy } from "./fitwhy.js";
-import { startTheme, setTheme, themeChoice } from "./theme.js";
+import { startTheme, setTheme, themeChoice, resolveTheme } from "./theme.js";
 import { needThree } from "./three-load.js";
 
 const $ = (s) => document.querySelector(s);
@@ -202,13 +202,64 @@ window.addEventListener("popstate", () => {
 let tt;
 function toast(m, ms = 3200) { const t = $("#toast"); t.hidden = true; void t.offsetWidth; t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), ms); }
 const icon = (id, cls = "ic") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
-const loader = (text) => `<div class="loading"><span class="loadbar" aria-hidden="true"><i></i></span>${esc(text)}</div>`;
+const loader = (text) => `<div class="loading"><span class="loaddot" aria-hidden="true"></span>${esc(text)}</div>`;
 const attention = (n) => (n === 1 ? t("needsAttention1") : t("needAttention", { pieces: count(n, "piece") }));
 const FIT = { fits: ["fit", t("fits")], tight: ["fit tight", t("tight")], big: ["fit big", t("big")] };
 /** A placed piece's word: fits, tight, or doesn't fit. */
 const PLACED = { fits: ["fit", t("fits")], tight: ["fit tight", t("tightShort")], big: ["fit big", t("doesntFit")] };
 /** A fit badge, a button that opens why it says what it says. */
-const fitBtn = (cls, label, what) => `<button class="${cls}" type="button" data-fit="${esc(what)}" aria-haspopup="dialog" aria-label="${esc(t("fitWhyAria", { fit: label }))}">${esc(label)}</button>`;
+const fitBtn = (cls, label, what, style = "") => `<button class="${cls}" type="button" data-fit="${esc(what)}"${style ? ` style="${style}"` : ""} aria-haspopup="dialog" aria-label="${esc(t("fitWhyAria", { fit: label }))}">${esc(label)}</button>`;
+
+/* ---------- motion (docs/ANIMATIONS.md): transform and opacity, one curve, and no moves under reduced motion ---------- */
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const EASE = "cubic-bezier(.16,1,.3,1)";
+/** A screen change someone tapped for: a 320 ms cross-fade where the browser has view transitions, at once elsewhere.
+    Only for taps: the update runs a frame later, so code that measures right after a switch can't use it. */
+function crossFade(update) {
+  if (!document.startViewTransition || calm() || document.visibilityState !== "visible") return update();
+  const html = document.documentElement;
+  html.classList.add("vt-tab"); // the tab bar stays put, so its dot can slide
+  document.startViewTransition(update).finished.finally(() => html.classList.remove("vt-tab"));
+}
+/** The list's count when a piece goes in: 1 to 1.2 to 1 in 200 ms. */
+const bump = (el) => { if (el && el.animate && !calm()) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }], { duration: 200, easing: EASE }); };
+/** Pictures still on their way fade in when they arrive (200 ms); ones already there just show. */
+function fadeInImages(root) {
+  for (const img of root.querySelectorAll("img")) {
+    if (img.complete) continue;
+    img.classList.add("arriving");
+    const done = () => img.classList.remove("arriving");
+    img.addEventListener("load", done, { once: true }); img.addEventListener("error", done, { once: true });
+  }
+}
+/* A piece's moments on the plan: lifted while dragged, settling when dropped or placed, and its outline pulsing twice
+   when it stops fitting. The plan is redrawn on every move, so each moment is stamped with its start and drawn again
+   with a negative delay: it carries on where it was instead of starting over. */
+const FX = { lift: null, land: null, place: null, pulse: new Map(), fit: new Map(), word: new Map() };
+const since = (m, u) => (m && m.u === u ? performance.now() - m.t : Infinity);
+function pieceFx(u, bad) {
+  const now = performance.now();
+  // Mid-drag the check waits: pieces the dragged one passes over don't pulse, only what it's dropped onto.
+  if (!FX.lift) {
+    const was = FX.fit.get(u);
+    FX.fit.set(u, bad);
+    if (bad && !FX.pulse.has(u) && (was === false || since(FX.place, u) < 200)) FX.pulse.set(u, now);
+  }
+  let cls = "", delay = 0;
+  if (FX.lift === u) cls = " lift";
+  else if (since(FX.land, u) < 200) { cls = " land"; delay = since(FX.land, u); }
+  else if (since(FX.place, u) < 200) { cls = " fresh"; delay = since(FX.place, u); }
+  const p0 = FX.pulse.get(u), pulse = p0 === undefined ? -1 : now - p0;
+  if (pulse >= 600) FX.pulse.delete(u);
+  return { cls, delay: Math.round(delay), pulse: pulse >= 0 && pulse < 600 ? Math.round(pulse) : -1 };
+}
+/** The fit word when a piece's fit changes, or it has just been placed: the tick draws, tight nudges, too big pulses. */
+function wordFx(u, status) {
+  const now = performance.now(), w = FX.word.get(u);
+  if (!w || w.s !== status) FX.word.set(u, { s: status, t: w || since(FX.place, u) < 300 ? now : -Infinity });
+  const age = now - FX.word.get(u).t;
+  return age < 250 ? { cls: " now", style: `--fxd:-${Math.round(age)}ms` } : { cls: "", style: "" };
+}
 /** A placed piece's colour: matched from a photo, or the catalog's. */
 const colorOf = (it) => { const p = prodOf(it); return it.finish && /^#[0-9a-f]{6}$/i.test(it.finish.color) ? it.finish.color : p ? p.color : "#888888"; };
 /** The catalog colour a placed piece is in ({ name, hex }), or null: a piece with one colour, or one in a photo's colour. */
@@ -611,6 +662,7 @@ function renderIdeas() {
     <span class="meta num">${styleName(o.style, STYLES[o.style])} · ${o.w} × ${cm(o.d)}</span>
     <span class="foot num"><span>${count(o.items.length, "piece")}</span><span class="price">${AED(ideaTotal(o))}</span></span>
   </button>`).join("");
+  fadeInImages($("#ideasList"));
 }
 $("#ideasList").addEventListener("click", (e) => { const b = e.target.closest("[data-idea]"); if (b) showIdea(IDEAS.find((o) => o.id === b.dataset.idea)); });
 function showIdea(o) {
@@ -632,7 +684,21 @@ $("#ideaDlg").addEventListener("click", (e) => { if (e.target === e.currentTarge
 $("#acctBtn").onclick = () => { $("#soundOn").checked = soundOn(); showTheme(); $("#acctDlg").showModal(); };
 // Appearance: Auto, White or Black (theme.js); the choice shows at once.
 function showTheme() { const c = themeChoice(); document.querySelectorAll("[data-theme-pick]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themePick === c))); }
-document.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => { setTheme(b.dataset.themePick); showTheme(); }));
+document.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => {
+  const pick = () => { setTheme(b.dataset.themePick); showTheme(); }, html = document.documentElement;
+  const next = resolveTheme(b.dataset.themePick, window.matchMedia("(prefers-color-scheme: dark)").matches);
+  if (next === html.dataset.theme || !document.startViewTransition || calm()) return pick();
+  // The new appearance opens as a circle from the button (320 ms), over the whole screen.
+  const box = b.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  html.classList.add("vt-theme");
+  const vt = document.startViewTransition(pick);
+  vt.ready.then(() => html.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
+    { duration: 320, easing: EASE, pseudoElement: "::view-transition-new(root)" })).catch(() => {});
+  vt.finished.finally(() => html.classList.remove("vt-theme"));
+}));
+// Loops (the breathing dots) pause while the app is in the background.
+document.addEventListener("visibilitychange", () => document.documentElement.classList.toggle("app-hidden", document.visibilityState === "hidden"));
 // The plan works out its labels' colours, and the 3D view its background and outlines, when drawn: draw them again.
 addEventListener("arcasa:theme", () => { if (U.home && room() && !$("#editorView").hidden) { renderPlan(); if (U.mode === "3d") build3D(); } });
 $("#soundOn").addEventListener("change", (e) => setSound(e.target.checked));
@@ -814,9 +880,9 @@ $("#roomEdit").addEventListener("click", (e) => {
   const sum = $("#roomEdit summary"); if (sum) sum.focus();
 });
 $("#roomList").addEventListener("click", (e) => {
-  if (e.target.closest("[data-golist]")) { setMTab("list"); window.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-golist]")) return crossFade(() => { setMTab("list"); window.scrollTo(0, 0); });
   const b = e.target.closest("[data-goroom]"); if (!b) return;
-  U.active = b.dataset.goroom; U.sel = null; setMTab("plan"); renderEditor(); window.scrollTo(0, 0);
+  crossFade(() => { U.active = b.dataset.goroom; U.sel = null; setMTab("plan"); renderEditor(); window.scrollTo(0, 0); });
 });
 
 /* ---------- plan SVG ---------- */
@@ -833,7 +899,7 @@ function planMarkup(r, opts = {}) {
   // The floor: a dot every 50 cm, where the old grid lines crossed.
   // In a shaped room the dots stop at its walls: the corners it doesn't have stay bare.
   const shaped = isShaped(r);
-  let s = `${shaped ? `<clipPath id="fpc${k}"><path d="${polyPath(r.outline)}"/></clipPath>` : ""}<path class="fp-dots" d="${dotGrid(r.w, r.d)}" stroke-width="${r1(Math.max(4, fs * 0.28))}"${shaped ? ` clip-path="url(#fpc${k})"` : ""}/>`;
+  let s = `${opts.edit ? `<defs><filter id="pcBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${r1(fs * 0.5)}"/></filter></defs>` : ""}${shaped ? `<clipPath id="fpc${k}"><path d="${polyPath(r.outline)}"/></clipPath>` : ""}<path class="fp-dots" d="${dotGrid(r.w, r.d)}" stroke-width="${r1(Math.max(4, fs * 0.28))}"${shaped ? ` clip-path="url(#fpc${k})"` : ""}/>`;
   const ordered = r.items.filter((i) => prodOf(i)).sort((a, b) => (prodOf(a).cat === "rug" ? 0 : 1) - (prodOf(b).cat === "rug" ? 0 : 1));
   // Labels: the name, or its first two words. When neither fits, or two different pieces would read the same
   // ("طاولة قهوة" twice), the piece shows its size instead ("Ø90", "72×76"), which is never ambiguous.
@@ -868,10 +934,15 @@ function planMarkup(r, opts = {}) {
     const p = prodOf(it), f = footprintOf(p, it), a = f.box, iss = issues(r, it), bad = iss.some((i) => i.lvl === "bad"), warn = iss.length && !bad, on = opts.edit && U.sel === it.u;
     const stroke = bad ? "var(--big)" : warn ? "var(--tight)" : on ? "var(--blue)" : "var(--wall)", color = colorOf(it), dim = selOn && !on;
     const fo = on ? 0.95 : dim ? 0.1 : p.cat === "rug" ? 0.35 : 0.5;
-    s += `<g data-uid="${esc(it.u)}" class="pc${on ? " on" : ""}${U.fresh === it.u ? " fresh" : ""}" style="cursor:${opts.edit ? "grab" : "default"}">`;
+    const fx = opts.edit ? pieceFx(it.u, bad) : null, fxd = fx && fx.delay ? `;animation-delay:-${fx.delay}ms` : "";
+    s += `<g data-uid="${esc(it.u)}" class="pc${on ? " on" : ""}${fx ? fx.cls : ""}" style="cursor:${opts.edit ? "grab" : "default"}${fxd}">`;
+    // Held, dropped or just placed: a soft shadow under it, there while it's held and tightening away as it lands.
+    if (fx && fx.cls) s += `<g class="pcsh" filter="url(#pcBlur)" transform="translate(0 ${r1(fs * 0.55)})"${fxd ? ` style="${fxd.slice(1)}"` : ""}>${shapeEl(p, it, `fill="rgb(var(--shade))" fill-opacity=".38"`)}</g>`;
     // A selected piece with a problem keeps its status dashes and gains a soft blue halo, so both read.
     if (on && (bad || warn)) s += shapeEl(p, it, `fill="none" stroke="var(--blue)" stroke-opacity=".3" stroke-width="12"`);
     s += shapeEl(p, it, `fill="${color}" fill-opacity="${fo}" stroke="${stroke}" stroke-opacity="${on || bad || warn ? 1 : dim ? 0.4 : 0.6}" stroke-width="${on ? 4 : bad || warn ? 4 : 1.5}" ${bad || warn ? 'stroke-dasharray="10 6"' : ""} stroke-linejoin="round"`);
+    // Just stopped fitting: a wider brick outline pulses twice over the dashed one, which stays.
+    if (fx && fx.pulse >= 0) s += shapeEl(p, it, `class="pulse" fill="none" stroke="var(--big)" stroke-opacity=".45" stroke-width="12" stroke-linejoin="round" style="animation-delay:-${fx.pulse}ms"`);
     const { lab, ok, lb } = labels.get(it.u);
     // Labels sit on the piece's colour as drawn (its tint over the floor): light text on dark, dark on light.
     const fill = dim ? "var(--ink-2)" : p.cat === "rug" ? "var(--ink)" : mixLum(color, floorHex, fo) < 0.5 ? "#FFFFFF" : "#0E1014";
@@ -1002,11 +1073,13 @@ svg.addEventListener("pointermove", (e) => {
   const r = room(), p = toSvg(e), a = rectOf(drag.it);
   let x = Math.round((p.x - drag.ox) / 5) * 5, y = Math.round((p.y - drag.oy) / 5) * 5;
   x = Math.max(-a.w * 0.6, Math.min(r.w - a.w * 0.4, x)); y = Math.max(-a.d * 0.6, Math.min(r.d - a.d * 0.4, y));
-  if (x !== drag.it.x || y !== drag.it.y) { if (!drag.moved) sfx.lift(); drag.it.x = Math.round(x); drag.it.y = Math.round(y); drag.moved = true; renderPlan(); }
+  if (x !== drag.it.x || y !== drag.it.y) { if (!drag.moved) { sfx.lift(); FX.lift = drag.it.u; } drag.it.x = Math.round(x); drag.it.y = Math.round(y); drag.moved = true; renderPlan(); }
 });
 const endDrag = () => {
   if (twist) { const { moved } = twist; twist = null; if (moved) commit(); return; }
-  if (!drag) return; const { moved, it } = drag; drag = null; if (moved) { sfx.drop(doesntFit(it)); commit(); } };
+  if (!drag) return; const { moved, it } = drag; drag = null;
+  if (FX.lift) { FX.land = { u: FX.lift, t: performance.now() }; FX.lift = null; }
+  if (moved) { sfx.drop(doesntFit(it)); commit(); } };
 svg.addEventListener("pointerup", endDrag);
 svg.addEventListener("pointercancel", endDrag);
 svg.addEventListener("keydown", (e) => {
@@ -1211,7 +1284,8 @@ function renderInspector() {
   if (it && p) {
     const iss = issues(r, it), alts = similar(p), isL = shapeOf(p) === "L";
     const bad = iss.some((i) => i.lvl === "bad"), open = U.altsFor === it.u && alts.length > 0;
-    const fitWord = fitBtn(...PLACED[bad ? "big" : iss.length ? "tight" : "fits"], "piece");
+    const status = bad ? "big" : iss.length ? "tight" : "fits", wf = wordFx(it.u, status);
+    const fitWord = fitBtn(PLACED[status][0] + wf.cls, PLACED[status][1], "piece", wf.style);
     // Why it doesn't fit, only when it doesn't.
     const why = iss.map((i) => `<p class="issue">${esc(issueText(i, CAT))}</p>`).join("");
     el.classList.remove("collapsed");
@@ -1306,7 +1380,10 @@ function renderBoard() {
 }
 function renderBasket() {
   const { by, total, n, mine } = basketData(U.home);
-  $("#mCount").textContent = n ? String(n) : "";
+  const mc = $("#mCount"), had = +mc.textContent || 0;
+  mc.textContent = n ? String(n) : "";
+  if (n > had && renderBasket.home === U.home.id) bump(mc); // a piece went in (not a different home opening)
+  renderBasket.home = U.home.id;
   const shops = Object.keys(by).length;
   // A preview, said plainly at the top: the retailers and prices are samples, and buying comes later. What works today
   // (sharing the list, saving it as a PDF) sits right under it; each piece's Buy button is there, marked as coming.
@@ -1394,13 +1471,15 @@ function setMTab(tab, nav = "push") {
   U.mtab = tab; $("#app").dataset.mtab = tab;
   requestAnimationFrame(fitName); // the title changes size between tabs
   document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mtab === tab));
-  $(".tabbar").style.setProperty("--ti", ["rooms", "plan", "cat", "list"].indexOf(tab));
+  const tb = $(".tabbar");
+  tb.style.setProperty("--ti", ["rooms", "plan", "cat", "list"].indexOf(tab)); // the blue dot slides to it (app.css)
+  if (!tb.classList.contains("slides")) requestAnimationFrame(() => tb.classList.add("slides")); // not on the first showing
   if (tab === "list") renderShareBox();
   if (U.home) requestAnimationFrame(renderTabs); // the key strips measure their width now that they are visible
   if (tab === "plan" || U.mode !== "3d") requestAnimationFrame(() => { if (U.mode === "3d") draw3D(); else renderPlan(); }); // measured now that it's visible; leaving Plan lifts the fade
   if (nav && U.home) syncRoute(nav);
 }
-document.querySelector(".tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-mtab]"); if (b) { setMTab(b.dataset.mtab); window.scrollTo(0, 0); } });
+document.querySelector(".tabbar").addEventListener("click", (e) => { const b = e.target.closest("[data-mtab]"); if (b) crossFade(() => { setMTab(b.dataset.mtab); window.scrollTo(0, 0); }); });
 
 /* ---------- 3D: orbit, and drag furniture across the floor; or walk through the room ---------- */
 const T = { ok: false, groups: {}, pick: [] };
@@ -1544,6 +1623,24 @@ function build3D() {
   if (T.walk && T.walk.room === r.id) Object.assign(T.walk, keepInside(r, T.walk.x, T.walk.y));
   T.r.shadowMap.needsUpdate = true;
   draw3D();
+  if (U.rise === r.id && !U.walk) { U.rise = null; riseWalls(); }
+}
+/** A new room's walls rise from the floor (600 ms): frames only for that long, then drawing on change again. */
+function riseWalls() {
+  if (calm() || !T.walls) return;
+  const walls = T.walls.flatMap((wl) => [wl.full, wl.stub]), mine = T.walls;
+  let t0 = null;
+  const step = (now) => {
+    if (T.walls !== mine || U.mode !== "3d") { for (const w of walls) w.scale.y = 1; return; } // rebuilt or left meanwhile
+    if (t0 === null) t0 = now;
+    const u = Math.min(1, (now - t0) / 600);
+    for (const w of walls) w.scale.y = Math.max(0.001, ease(u));
+    T.r.shadowMap.needsUpdate = true; draw3D();
+    if (u < 1) requestAnimationFrame(step);
+  };
+  for (const w of walls) w.scale.y = 0.001;
+  draw3D();
+  requestAnimationFrame(step);
 }
 onTextureLoad(() => draw3D()); // a photo finish's texture has loaded: show it
 function draw3D() {
@@ -1716,7 +1813,7 @@ $("#ownForm").addEventListener("submit", (e) => {
 // Every "add your own piece" button (the board's tile, the catalog's banner) opens it with that shape.
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-own]"); if (b) openOwn(b.dataset.own); });
 /** A piece just placed settles onto the plan once. */
-function markFresh(u) { U.fresh = u; clearTimeout(markFresh.t); markFresh.t = setTimeout(() => { U.fresh = null; }, 700); }
+function markFresh(u) { FX.place = { u, t: performance.now() }; }
 
 /* ---------- add room ---------- */
 const dlg = $("#scanDlg");
@@ -1776,6 +1873,7 @@ function addRoom(r) {
   const items = (r.items || []).map((it) => copyPiece(it, uid("i")));
   // A scanned room has only a name, so its type is read from that; the user can change it in the inspector.
   U.home.rooms.push({ id, ...r, type: roomType(r), items });
+  U.rise = id; // its walls rise from the floor the first time it's seen in 3D
   U.active = id; U.sel = null; commit();
 }
 async function launchScanner() {
