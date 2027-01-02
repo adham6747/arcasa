@@ -4,7 +4,7 @@
 // it appears and the sandbox scanner (scanner.js) runs as before.
 import { convertRoomPlan, rescanChanges, floorArea } from "./roomplan.js";
 import { ROOM_TYPES } from "./geometry.js";
-import { t, cm, m2, roomTypeName } from "./i18n.js";
+import { t, cm, m2, count, roomTypeName } from "./i18n.js";
 import { LS } from "./api.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -38,7 +38,7 @@ export const debugOn = () => LS.get(DEBUG, false) === true;
 
 /** Names in the user's language: what the scanner recognised, and the room it guessed from that. */
 export const NAMES = {
-  pieceName: (c) => t("rp_" + c),
+  pieceName: (c, v) => t("rp_" + (v || c)), // v: what kind of sofa, table, chair or storage (iOS 17), e.g. "sofa_l"
   roomName: (k) => (ROOM_TYPES[k] ? roomTypeName(k, ROOM_TYPES[k]) : t("rm_" + k)),
 };
 
@@ -107,9 +107,23 @@ const detailsBtn = (debug) => (debug ? `<button class="linkbtn" type="button" da
 /** Auto Scan's "Save scan file", when the card is given `save`: what the phone measured, for a room that came out wrong. */
 const saveBtn = (save) => (save ? `<p class="fine">${t("asSaveNote")}</p><button class="linkbtn" type="button" data-savescan>${t("asSave")}</button>` : "");
 
+/** One scan, two rooms (docs/LIDAR-SCAN-PLAN.md): Empty room (walls, doors and windows only) or As it is (with the
+    furniture it found, as the user's own pieces). Shown when the scan found furniture; `on` is the starting choice. */
+const resultSwitch = (on = "asis") => `<div class="seg" role="group" aria-label="${t("scResult")}">
+  <button type="button" data-result="empty" aria-pressed="${on === "empty"}">${t("scEmpty")}</button>
+  <button type="button" data-result="asis" aria-pressed="${on === "asis"}">${t("scAsIs")}</button></div>`;
+/** Wires the switch: fn(empty) runs on every change. Returns a getter for the current choice. */
+function wireResult(card, fn) {
+  const btns = [...card.querySelectorAll("[data-result]")];
+  const isEmpty = () => btns.some((b) => b.dataset.result === "empty" && b.getAttribute("aria-pressed") === "true");
+  for (const b of btns) b.onclick = () => { for (const x of btns) x.setAttribute("aria-pressed", String(x === b)); fn(isEmpty()); };
+  fn(isEmpty());
+  return isEmpty;
+}
+
 /**
  * What the scan found, before it becomes a room: its name (editable), size, ceiling, doors, windows and furniture,
- * with a switch to keep that furniture in the plan as the user's own pieces.
+ * with the Empty room / As it is switch when it found furniture.
  */
 export function reviewScan({ raw, room, note = "", debug = false, toast = () => {}, save = null, onAdd, onAgain }) {
   const items = room.items;
@@ -121,21 +135,22 @@ export function reviewScan({ raw, room, note = "", debug = false, toast = () => 
       <dt>${t("scFloorArea")}</dt><dd class="mono">${(floorArea(room) / 10000).toFixed(1)} ${m2}</dd>
       <dt>${t("scDoors")}</dt><dd class="mono">${room.doors.length}</dd><dt>${t("scWindows")}</dt><dd class="mono">${room.windows.length}</dd></dl>
     ${note ? `<p class="fine scannote">${esc(note)}</p>` : ""}
-    ${items.length ? `<div><h3>${t("scFurnFound")}</h3>
+    ${items.length ? `${resultSwitch()}
+      <div data-asis><h3>${t("scFurnFound")}</h3>
       <ul class="sc-list">${items.map((i) => `<li><span dir="auto">${esc(i.own.name)}</span><span class="mono">${i.own.w}×${i.own.d}</span></li>`).join("")}</ul>
-      <label class="toggle"><input type="checkbox" data-keep checked> ${t("nsKeep")}</label>
-      <p class="fine">${t("nsOwnNote")}</p></div>` : `<p class="fine">${t("scNoFurn")}</p>`}
+      <p class="fine">${t("nsOwnNote")}</p></div>
+      <p class="fine" data-emptynote>${t("scEmptyNote", { pieces: count(items.length, "piece") })}</p>` : `<p class="fine">${t("scNoFurn")}</p>`}
     <button class="btn primary big" type="button" data-add>${t("addRoomBtn")}</button>
     <button class="btn big" type="button" data-again>${t("scAgain")}</button>
     <button class="linkbtn" type="button" data-cancel>${t("scCancel")}</button>
     ${saveBtn(save)}
     ${detailsBtn(debug)}`, () => close());
   const $ = (s) => card.querySelector(s);
+  const empty = items.length ? wireResult(card, (e) => { $("[data-asis]").hidden = e; $("[data-emptynote]").hidden = !e; }) : () => false;
   $("[data-add]").onclick = () => {
-    const keep = $("[data-keep]");
     const name = $("[data-name]").value.trim().slice(0, 40) || room.name;
     close();
-    onAdd({ ...room, name, items: keep && keep.checked ? items : [] });
+    onAdd({ ...room, name, items: empty() ? [] : items });
   };
   $("[data-again]").onclick = () => { close(); onAgain(); };
   $("[data-cancel]").onclick = () => close();
@@ -162,7 +177,7 @@ export function reviewNoRoom({ message, save = null, onAgain }) {
  * Updating is the caller's (roomplan.js applyRescan): planned pieces stay where they were.
  */
 export function reviewRescan({ old, raw, room, note = "", debug = false, toast = () => {}, save = null, onUpdate }) {
-  const c = rescanChanges(old, room);
+  const c = rescanChanges(old, room), furn = (room.items || []).length > 0;
   // Before and after read left to right in both languages.
   const pair = ([a, b], unit = false) => `<span dir="ltr">${a ?? "–"} → ${unit ? cm(b) : b}</span>`;
   const { card, close } = sheet(t("rsTitle", { room: old.name }), `<h2 dir="auto">${esc(t("rsTitle", { room: old.name }))}</h2>
@@ -172,13 +187,16 @@ export function reviewRescan({ old, raw, room, note = "", debug = false, toast =
       <dt>${t("scDoors")}</dt><dd class="mono">${pair(c.doors)}</dd><dt>${t("scWindows")}</dt><dd class="mono">${pair(c.windows)}</dd>
       ${room.source === "corners" || room.source === "autoscan" ? "" : `<dt>${t("scFurnFound")}</dt><dd class="mono">${c.found}</dd>`}</dl>
     ${note ? `<p class="fine scannote">${esc(note)}</p>` : ""}
-    <p class="fine">${t(room.source !== "corners" && room.source !== "autoscan" ? "rsNote" : (old.items || []).some((i) => i.scanned) ? "crRescanGone" : "crRescanNote")}</p>
+    ${furn ? resultSwitch() : ""}
+    <p class="fine" data-rsnote>${t(furn ? "rsNote" : room.source !== "corners" && room.source !== "autoscan" ? "rsNote" : (old.items || []).some((i) => i.scanned) ? "crRescanGone" : "crRescanNote")}</p>
     <button class="btn primary big" type="button" data-update>${t("rsUpdate")}</button>
     <button class="btn big" type="button" data-keepold>${t("rsKeepOld")}</button>
     ${saveBtn(save)}
     ${detailsBtn(debug)}`, () => close());
   const $ = (s) => card.querySelector(s);
-  $("[data-update]").onclick = () => { close(); onUpdate(); };
+  // Empty room: the last scan's furniture goes and this scan's isn't added; pieces the user planned stay either way.
+  const empty = furn ? wireResult(card, (e) => { $("[data-rsnote]").textContent = t(e ? "rsEmptyNote" : "rsNote"); }) : () => false;
+  $("[data-update]").onclick = () => { close(); onUpdate(empty() ? { ...room, items: [] } : room); };
   $("[data-keepold]").onclick = () => close();
   if (save) $("[data-savescan]").onclick = () => save(card);
   if (debug) $("[data-details]").onclick = () => copyDetails(card, { raw, room }, toast);

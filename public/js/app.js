@@ -1900,7 +1900,7 @@ async function nativeScan(old = null) {
   if (!res) return; // cancelled
   if (!res.room) { sfx.warn(); toast(t("nsNoWalls")); return; }
   const opts = { ...res, debug: debugOn(), toast };
-  if (old) reviewRescan({ ...opts, old, onUpdate: () => updateScannedRoom(old.id, res.room) });
+  if (old) reviewRescan({ ...opts, old, onUpdate: (r) => updateScannedRoom(old.id, r) });
   else reviewScan({ ...opts, onAdd: placeScannedRoom, onAgain: () => nativeScan() });
 }
 /** A room tapped corner by corner: a new one, or `old` measured again. */
@@ -1912,7 +1912,7 @@ async function cornerScan(old = null) {
   if (!res.tapped) { sfx.warn(); toast(t("crBadOutline")); return; }
   const opts = { ...res, debug: debugOn(), toast };
   reviewTapped({ ...opts, old, onAgain: () => cornerScan(old),
-    onAdd: (r) => (old ? reviewRescan({ ...opts, old, room: r, onUpdate: () => updateScannedRoom(old.id, r) }) : placeScannedRoom(r)) });
+    onAdd: (r) => (old ? reviewRescan({ ...opts, old, room: r, onUpdate: (u) => updateScannedRoom(old.id, u) }) : placeScannedRoom(r)) });
 }
 /**
  * An Auto Scan: a new room, or `old` again. It finds no furniture yet, so a room scanned again loses the furniture an
@@ -1933,7 +1933,7 @@ async function walkScan(old = null) {
   const room = old ? { ...res.room, name: old.name, ...(!res.room.h && old.h && { h: old.h }) } : res.room;
   const save = (card) => saveScanFile(card, { raw: res.raw, room }, toast);
   const opts = { ...res, room, note: res.closed ? "" : t("asOpenSide"), debug: debugOn(), toast, save };
-  if (old) reviewRescan({ ...opts, old, onUpdate: () => updateScannedRoom(old.id, room) });
+  if (old) reviewRescan({ ...opts, old, onUpdate: (r) => updateScannedRoom(old.id, r) });
   else reviewScan({ ...opts, onAdd: placeScannedRoom, onAgain: () => walkScan() });
 }
 /** Puts a rescan into its room. Planned pieces never move: anything that no longer fits gets the usual warning. */

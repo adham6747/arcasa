@@ -1,9 +1,10 @@
 // Apple RoomPlan scans turned into Arcasa rooms, rescans, and the server keeping what a scan adds. Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { convertRoomPlan, applyRescan, rescanChanges, copyPiece, floorArea, guessRoom } from "../public/js/roomplan.js";
-import { OWN } from "../public/js/catalog.js";
-import { issues } from "../public/js/geometry.js";
+import { convertRoomPlan, applyRescan, rescanChanges, copyPiece, floorArea, guessRoom, RP_VARIANTS } from "../public/js/roomplan.js";
+import { OWN, ownProduct, ownModel } from "../public/js/catalog.js";
+import { issues, footprintOf } from "../public/js/geometry.js";
+import { hasBoth } from "../public/js/i18n.js";
 import { validateHome } from "../server/validate.mjs";
 import { sampleHome } from "../public/js/sample.js";
 
@@ -280,4 +281,113 @@ test("a piece copied from a scan keeps its size and mark, and nothing else", () 
   const c = copyPiece({ sku: OWN, own, x: 0, y: 0, scanned: true }, "b");
   assert.deepEqual(c, { u: "b", sku: OWN, own, x: 0, y: 0, rot: 0, scanned: true });
   assert.notEqual(c.own, own);
+});
+
+/* ---------- LiDAR scan 2.0, steps 1 and 2 (docs/LIDAR-SCAN-PLAN.md): optional fields, old scans unchanged ---------- */
+// A 500 x 400 room. `more` adds the new optional fields to the objects, by index.
+const ROOM = (objects, more = {}, opts = {}) => {
+  const raw = scanOf(500, 400, { objects, ...opts });
+  for (const [i, f] of Object.entries(more)) Object.assign(raw.objects[i], f);
+  return raw;
+};
+// A point on the plan of the unturned 500 x 400 room, where RoomPlan would put it.
+const W0 = (x, y) => ({ cx: x - 250, cz: y - 200 });
+const footOfItem = (it) => footprintOf(ownProduct(it.own), it);
+const covers = (f, x, y) => f.rects.some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.d);
+
+test("old scans load exactly as before, and junk in the new fields changes nothing", () => {
+  const objects = [{ category: "sofa", x: 10, y: 20, w: 210, d: 90 }, { category: "chair", x: 300, y: 250, w: 50, d: 50 }, { category: "table", x: 120, y: 200, w: 100, d: 60 }];
+  const plain = convertRoomPlan(ROOM(objects));
+  const junk = convertRoomPlan(ROOM(objects, {
+    0: { attributes: null, shape: "hexagon", parts: "two", facing: NaN, id: 7 },
+    1: { attributes: { chair: "<b>x</b>", sofa: 12 }, facing: "north" },
+    2: { attributes: { tableShape: "triangle" }, shape: "rect", parts: [{ cx: 0 }] },
+  }));
+  assert.deepEqual(junk, plain);
+  assert.ok(plain.items.every((i) => i.own.shape === "box" && !("flip" in i) && !("seat" in i.own)));
+});
+
+test("RoomPlan's attributes name the piece: dining chair, stool, office chair, shelves, cabinet", () => {
+  const kinds = [["chair", { chair: "dining" }, "Dining chair"], ["chair", { chair: "stool" }, "Stool"], ["chair", { chair: "swivel" }, "Office chair"],
+    ["storage", { storage: "shelf" }, "Shelves"], ["storage", { storage: "cabinet" }, "Cabinet"], ["chair", { chair: "unidentified" }, "Chair"],
+    ["sofa", { sofa: "rectangular" }, "Sofa"], ["table", { table: "coffee" }, "Table"]];
+  const r = convertRoomPlan(ROOM(kinds.map(([category], i) => ({ category, x: 20 + i * 55, y: 150, w: 50, d: 45 })), Object.fromEntries(kinds.map(([, attributes], i) => [i, { attributes }]))));
+  assert.deepEqual(r.items.map((i) => i.own.name), kinds.map((k) => k[2]));
+  // The app names them in the user's language: every variant has its English and Arabic.
+  for (const v of Object.keys(RP_VARIANTS)) assert.ok(hasBoth("rp_" + v), `rp_${v} needs both languages`);
+});
+
+test("a round table (RoomPlan's table shape, or the phone's own circle) is round, and drawn with a round model", () => {
+  const r = convertRoomPlan(ROOM([{ category: "table", x: 200, y: 150, w: 100, d: 100 }, { category: "table", x: 50, y: 250, w: 120, d: 80 }, { category: "storage", x: 350, y: 20, w: 60, d: 60 }],
+    { 0: { attributes: { tableShape: "circularElliptic" } }, 1: { shape: "circle" }, 2: { attributes: { tableShape: "circularElliptic" } } }));
+  assert.deepEqual(r.items.map((i) => [i.own.name, i.own.shape]), [["Round table", "round"], ["Round table", "round"], ["Storage", "box"]]);
+  assert.deepEqual(r.items.slice(0, 2).map((i) => ownModel(i.own)), ["coffee-table-round-wood", "coffee-table-oval"]);
+});
+
+test("an L-sofa RoomPlan gives as one box sits in its corner: back to the wall, return against the nearer side wall", () => {
+  const r = convertRoomPlan(ROOM([{ category: "sofa", x: 0, y: 0, w: 260, d: 180 }, { category: "sofa", x: 240, y: 300, w: 250, d: 90 }],
+    { 0: { attributes: { sofa: "lShaped" } }, 1: { attributes: { sofa: "lShaped" } } }));
+  const [L, long] = r.items;
+  assert.deepEqual({ ...L.own, color: 0 }, { name: "Corner sofa", shape: "L", w: 260, d: 180, h: 80, color: 0, kind: "sofa", seat: 90 });
+  assert.deepEqual([L.x, L.y, L.rot, L.flip], [0, 0, 0, true]);
+  const f = footOfItem(L);
+  assert.ok(covers(f, 5, 5) && covers(f, 255, 5) && covers(f, 5, 175), "along the top wall and down the left one");
+  assert.ok(!covers(f, 255, 175), "the open corner faces into the room");
+  assert.equal(ownModel(L.own), "sofa-corner");
+  // 90 cm deep can't be an L: it stays the long run it is (its short side wasn't found).
+  assert.deepEqual([long.own.shape, long.own.name, long.flip], ["box", "Sofa", undefined]);
+});
+
+test("an L-sofa's short side joins its sofa, by RoomPlan's parent id or by touching, at any turn of the room", () => {
+  const objects = [{ category: "sofa", x: 0, y: 0, w: 260, d: 90 }, { category: "sofa", x: 0, y: 90, w: 110, d: 90, rot: 90 }, { category: "table", x: 300, y: 250, w: 100, d: 60 }];
+  const byId = { 0: { id: "A", attributes: { sofa: "lShaped" } }, 1: { id: "B", parent: "A", attributes: { sofa: "lShapedExtension" } } };
+  const touching = { 0: { attributes: { sofa: "lShaped" } }, 1: { attributes: { sofa: "lShapedExtension" } } };
+  for (const r of [convertRoomPlan(ROOM(objects, byId, { turn: 30, ox: 100, oz: -50 })), convertRoomPlan(ROOM(objects, touching))]) {
+    assert.equal(r.items.length, 2, "the short side isn't a piece of its own");
+    const L = r.items[0];
+    assert.deepEqual([L.own.name, L.own.shape, L.own.w, L.own.d, L.own.seat, L.x, L.y, L.rot, L.flip], ["Corner sofa", "L", 260, 200, 90, 0, 0, 0, true]);
+    const f = footOfItem(L);
+    assert.ok(covers(f, 250, 45) && covers(f, 45, 190) && !covers(f, 200, 150));
+  }
+  // A short side with no sofa near it is just a sofa.
+  const alone = convertRoomPlan(ROOM([{ category: "sofa", x: 300, y: 250, w: 110, d: 90 }], { 0: { attributes: { sofa: "lShapedExtension" } } }));
+  assert.deepEqual([alone.items[0].own.name, alone.items[0].own.shape], ["Sofa", "box"]);
+});
+
+test("an L the phone measured as two parts becomes that L", () => {
+  const raw = ROOM([{ category: "sofa", x: 0, y: 0, w: 260, d: 200 }], {
+    0: { shape: "L", parts: [{ ...W0(130, 45), yaw: 0, w: 260, d: 90 }, { ...W0(45, 145), yaw: Math.PI / 2, w: 110, d: 90 }] },
+  });
+  const L = convertRoomPlan(raw).items[0];
+  assert.deepEqual([L.own.shape, L.own.w, L.own.d, L.own.seat, L.rot, L.flip], ["L", 260, 200, 90, 0, true]);
+});
+
+test("a chair faces the table it's at; one the phone saw the backrest of faces that way; others face into the room", () => {
+  const objects = [
+    { category: "table", x: 200, y: 300, w: 120, d: 80 },
+    { category: "chair", x: 230, y: 240, w: 50, d: 50 }, // above the table
+    { category: "chair", x: 140, y: 315, w: 50, d: 50 }, // at its left end (RoomPlan's box says nothing about which way)
+    { category: "chair", x: 400, y: 100, w: 50, d: 50 }, // away from it, facing -x by its backrest
+    { category: "chair", x: 30, y: 60, w: 50, d: 50 }, // away from it
+  ];
+  const r = convertRoomPlan(ROOM(objects, { 3: { facing: Math.PI } }));
+  assert.deepEqual(r.items.slice(1).map((i) => i.rot), [0, 90, 270, 0]); // down to it, right to it, -x, into the room
+});
+
+test("scanned L pieces keep their flip through a rescan and are accepted by the server", () => {
+  const scan = convertRoomPlan(ROOM([{ category: "sofa", x: 0, y: 0, w: 260, d: 180 }], { 0: { attributes: { sofa: "lShaped" } } }));
+  const copy = copyPiece(scan.items[0], "i1");
+  assert.equal(copy.flip, true);
+  assert.equal(copy.own.seat, 90);
+  assert.doesNotThrow(() => validateHome({ name: "Flat", rooms: [{ id: "r1", ...scan, items: [copy] }] }));
+  const out = applyRescan({ id: "r1", ...scan, items: [copy] }, scan, () => "i2");
+  assert.deepEqual([out.items[0].flip, out.items[0].own.shape], [true, "L"]);
+});
+
+test("Empty room: a rescan with no furniture takes the last scan's out and keeps the planned pieces", () => {
+  const first = convertRoomPlan(ROOM([{ category: "sofa", x: 10, y: 20, w: 210, d: 90 }]));
+  const room = { id: "r1", ...first, items: [copyPiece(first.items[0], "i1"), { u: "i2", sku: "chair-accent", x: 300, y: 200, rot: 0 }] };
+  const again = convertRoomPlan(ROOM([{ category: "sofa", x: 10, y: 20, w: 210, d: 90 }]));
+  const out = applyRescan(room, { ...again, items: [] }, () => "i3");
+  assert.deepEqual(out.items.map((i) => i.u), ["i2"]);
 });

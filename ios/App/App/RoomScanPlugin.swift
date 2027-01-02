@@ -9,7 +9,8 @@ import RoomPlan
 /// From JavaScript (registered in MainViewController):
 ///   Capacitor.Plugins.RoomScan.isSupported()  -> { supported: Bool }
 ///   Capacitor.Plugins.RoomScan.scan({ hint, done, cancel, building })
-///     resolves with { walls, doors, windows, openings, objects, floors, ios }, in centimetres (see roomplan.js);
+///     resolves with { walls, doors, windows, openings, objects, floors, ios }, in centimetres (see roomplan.js), with
+///     each object's id, parent and attributes (what kind of sofa, table, chair or storage) on iOS 17;
 ///     rejects with "cancelled" when the user cancels, or with a plain sentence when something goes wrong.
 @objc(RoomScanPlugin)
 public class RoomScanPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -264,7 +265,59 @@ enum RoomScanExport {
         o["d"] = cm(b.dimensions.z)
         o["category"] = category(b.category)
         o["confidence"] = confidence(b.confidence)
+        if #available(iOS 17.0, *) { kinds(b, into: &o) }
         return o
+    }
+
+    /// What kind of piece it is, where RoomPlan can tell (iOS 17), in plain words roomplan.js reads; and the ids that
+    /// tie an L-sofa's short side (lShapedExtension) to its sofa.
+    @available(iOS 17.0, *)
+    private static func kinds(_ b: CapturedRoom.Object, into o: inout [String: Any]) {
+        o["id"] = b.identifier.uuidString
+        if let p = b.parentIdentifier { o["parent"] = p.uuidString }
+        var a: [String: String] = [:]
+        if let v = b.attribute(of: SofaType.self) {
+            switch v {
+            case .rectangular: a["sofa"] = "rectangular"
+            case .singleSeat: a["sofa"] = "singleSeat"
+            case .lShaped: a["sofa"] = "lShaped"
+            case .lShapedExtension: a["sofa"] = "lShapedExtension"
+            default: break
+            }
+        }
+        if let v = b.attribute(of: TableShapeType.self) {
+            switch v {
+            case .rectangular: a["tableShape"] = "rectangular"
+            case .circularElliptic: a["tableShape"] = "circularElliptic"
+            case .lShaped: a["tableShape"] = "lShaped"
+            default: break
+            }
+        }
+        if let v = b.attribute(of: TableType.self) {
+            switch v {
+            case .dining: a["table"] = "dining"
+            case .coffee: a["table"] = "coffee"
+            default: break
+            }
+        }
+        if let v = b.attribute(of: ChairType.self) {
+            switch v {
+            case .dining: a["chair"] = "dining"
+            case .stool: a["chair"] = "stool"
+            case .swivel: a["chair"] = "swivel"
+            default: break
+            }
+        }
+        if let v = b.attribute(of: ChairArmType.self) { a["chairArm"] = v == .existing ? "existing" : "missing" }
+        if let v = b.attribute(of: ChairBackType.self) { a["chairBack"] = v == .existing ? "existing" : "missing" }
+        if let v = b.attribute(of: StorageType.self) {
+            switch v {
+            case .cabinet: a["storage"] = "cabinet"
+            case .shelf: a["storage"] = "shelf"
+            default: break
+            }
+        }
+        if !a.isEmpty { o["attributes"] = a }
     }
 
     private static func pose(_ t: simd_float4x4) -> [String: Any] {
